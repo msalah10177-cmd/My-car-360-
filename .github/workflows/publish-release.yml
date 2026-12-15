@@ -1,4 +1,4 @@
-name: Publish SEAT Android Release
+name: Publish SEAT Android Debug Build
 
 on:
   push:
@@ -27,39 +27,24 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Configure release signing
-        env:
-          ANDROID_RELEASE_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
-        run: |
-          test -n "$ANDROID_RELEASE_KEYSTORE_BASE64" || { echo "Missing ANDROID_RELEASE_KEYSTORE_BASE64 secret" >&2; exit 1; }
-          printf '%s' "$ANDROID_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/seat-release.jks"
-
       - name: Extract project source
         run: unzip -q AeroDrive-3D-Native-APK-Project.zip -d "$RUNNER_TEMP/seat-source"
 
-      - name: Build optimized release APK
+      - name: Build debug APK
         working-directory: ${{ runner.temp }}/seat-source
-        env:
-          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/seat-release.jks
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
-          test -n "$RELEASE_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_RELEASE_KEYSTORE_PASSWORD secret" >&2; exit 1; }
-          test -n "$RELEASE_KEY_ALIAS" || { echo "Missing ANDROID_RELEASE_KEY_ALIAS secret" >&2; exit 1; }
-          test -n "$RELEASE_KEY_PASSWORD" || { echo "Missing ANDROID_RELEASE_KEY_PASSWORD secret" >&2; exit 1; }
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          gradle assembleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-release.apk"
-          sha256sum "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-release.apk" > "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-release.apk.sha256"
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk"
+          sha256sum "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk" > "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk.sha256"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: SEAT ${{ github.ref_name }}
+          name: SEAT ${{ github.ref_name }} (Debug APK)
           generate_release_notes: true
           make_latest: true
           files: |
-            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-release.apk
-            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-release.apk.sha256
+            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk
+            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk.sha256
             AeroDrive-3D-Native-APK-Project.zip
