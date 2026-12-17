@@ -1,0 +1,3 @@
+AndroidManifest.xml export-ignore
+After*Failure*.txt export-ignore
+classes*.dex export-ignore
