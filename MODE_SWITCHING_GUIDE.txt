@@ -1,0 +1,338 @@
+
+════════════════════════════════════════════════════════════════════════════
+                    MULTI-MODE SWITCHING VISUAL GUIDE
+                            v1.0.34
+════════════════════════════════════════════════════════════════════════════
+
+
+SCENARIO 1: Normal Reverse (No CarPlay)
+─────────────────────────────────────────────────────────────────────────
+
+User drives normally:
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+│  (Nothing camera-related)                                             │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+                              ↓
+                    (Put car in reverse)
+                              ↓
+CAN bus detects reverse signal
+        ↓
+dispatchCanbusSnapshot() called
+        ↓
+onReverseTriggered() called
+        ↓
+switchToMode(CAMERA) called
+        ↓
+┌──────────────┬──────────────────────────┐
+│   30%        │        70%               │
+│ GLB+Sensors  │   Camera Preview         │
+│              │                          │
+│ Speed 40km/h │  Rear Camera 1280×720    │
+│ Gear R       │  Real-time Feed          │
+│ Temp 85°C    │                          │
+│ Fuel 50%     │                          │
+│              │  [🏠 Home]               │
+│ [🏠 Home] ◄──┤                          │
+│              │                          │
+└──────────────┴──────────────────────────┘
+            GPU: 40-50% (OPTIMIZED!)
+                       ↓
+                (Exit reverse)
+                       ↓
+onReverseExited() called
+        ↓
+switchToMode(HOME) called
+        ↓
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+
+
+SCENARIO 2: CarPlay Connected
+─────────────────────────────────────────────────────────────────────────
+
+User in car, driving normally:
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+                              ↓
+                    (Phone connects)
+                              ↓
+Broadcast: "CARPLAY_CONNECTED"
+        ↓
+BroadcastReceiver.onReceive()
+        ↓
+onCarPlayConnected() called
+        ↓
+switchToMode(CARPLAY) called
+        ↓
+┌──────────────┬──────────────────────────┐
+│   30%        │        70%               │
+│ GLB          │   CarPlay/CarLink        │
+│              │                          │
+│ Car View     │  Navigation              │
+│              │  Music Control           │
+│              │  Phone Integration       │
+│              │                          │
+│              │  [🔗 CarLink] ←─────────┐│
+│              │  [🏠 Home] ←────────────┐││
+│ [🏠 Home]    │                         ││
+└──────────────┴──────────────────────────┘
+            GPU: 50-60%
+                       ↓
+        (User presses Home button)
+                       ↓
+switchToMode(HOME) called
+        ↓
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+
+
+SCENARIO 3: CarPlay + Reverse (NO CAMERA!)
+─────────────────────────────────────────────────────────────────────────
+
+User connected to CarPlay, now puts car in reverse:
+┌──────────────┬──────────────────────────┐
+│   30%        │        70%               │
+│ GLB          │   CarPlay/CarLink        │
+│              │                          │
+│ Car View     │  Navigation              │
+│              │  Music Control           │
+│              │  Phone Integration       │
+│              │                          │
+│              │  [🔗 CarLink]            │
+│              │  [🏠 Home]               │
+│ [🏠 Home]    │                          │
+└──────────────┴──────────────────────────┘
+            GPU: 50-60%
+                       ↓
+                (Put car in reverse)
+                       ↓
+CAN bus detects reverse signal
+        ↓
+dispatchCanbusSnapshot() called
+        ↓
+onReverseTriggered() called
+        ↓
+Check: isCarPlayConnected == TRUE
+        ↓
+❌ DO NOT SWITCH TO CAMERA!
+   (Keep in CARPLAY mode)
+        ↓
+        STAYS IN CARPLAY MODE!
+        
+┌──────────────┬──────────────────────────┐
+│   30%        │        70%               │
+│ GLB          │   CarPlay/CarLink        │
+│              │                          │
+│ Car View     │  NO CAMERA!              │
+│              │  CarPlay still active    │
+│              │  Reverse blocked camera  │
+│              │                          │
+│              │  [🔗 CarLink]            │
+│              │  [🏠 Home]               │
+│ [🏠 Home]    │                          │
+└──────────────┴──────────────────────────┘
+            GPU: 50-60% (stays same)
+
+   KEY POINT: CarPlay takes priority!
+   Reverse signal is IGNORED for camera when CarPlay active!
+                       ↓
+                (Exit reverse)
+                       ↓
+        Still in CARPLAY mode
+   (No change because we never switched)
+
+
+
+SCENARIO 4: Ambient Light Control
+─────────────────────────────────────────────────────────────────────────
+
+User in home mode, presses ambient icon:
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+│  (Ambient light icon visible in GLB UI)                               │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+                              ↓
+        (User clicks Ambient Light icon)
+                              ↓
+JavaScript: AeroDriveNative.openAmbientLightMode()
+        ↓
+showAmbientLightControls() called
+        ↓
+onAmbientIconPressed() called
+        ↓
+switchToMode(AMBIENT) called
+        ↓
+┌──────────────┬──────────────────────────┐
+│   30%        │        70%               │
+│ GLB          │   Ambient Light Control  │
+│              │                          │
+│ Car View     │  Power:                  │
+│              │    [On] [Off]            │
+│              │                          │
+│              │  Colors:                 │
+│              │  [Red] [Green] [Blue]    │
+│              │  [Yellow] [Cyan] [Purple]│
+│              │  [Warm] [White]          │
+│              │                          │
+│              │  Brightness:             │
+│              │  [━━━━━━━ 80%            │
+│              │                          │
+│              │  [🏠 Home]               │
+│ [🏠 Home]    │                          │
+└──────────────┴──────────────────────────┘
+            GPU: 50-60%
+                       ↓
+        (User presses Home button)
+                       ↓
+switchToMode(HOME) called
+        ↓
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                         │
+│                     100% GLB (HOME MODE)                               │
+│                     Car 3D Full Screen                                 │
+│                     GPU: 70-80%                                        │
+│                                                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+
+
+SCENARIO 5: Complex Flow (Ambient → Reverse → CarPlay)
+─────────────────────────────────────────────────────────────────────────
+
+Start: HOME
+       ↓
+Press Ambient icon → AMBIENT
+       ↓
+Trigger reverse (no CarPlay) → CAMERA (reverse priority!)
+       ↓
+Phone connects → CARPLAY (highest priority!)
+       ↓
+        (CarPlay is now blocking camera)
+       ↓
+Press Home button → HOME
+       ↓
+Back to 100% GLB fullscreen
+
+
+RULE SUMMARY:
+─────────────────────────────────────────────────────────────────────────
+
+Priority System:
+  1. CARPLAY (phone connected) ← HIGHEST
+  2. CAMERA (reverse only if no CarPlay)
+  3. AMBIENT (manual toggle)
+  4. HOME (default) ← LOWEST
+
+Automatic Transitions:
+  • Reverse → CAMERA (only if no CarPlay)
+  • Phone connects → CARPLAY (overrides all)
+  • Ambient icon → AMBIENT (manual)
+  • Home button → HOME (always works)
+
+What Takes Over What:
+  • CarPlay blocks CAMERA (even if reverse)
+  • Reverse blocks AMBIENT (reverse has priority)
+  • Manual can't block automatic (priority wins)
+  • Home always available (except in HOME mode)
+
+
+
+BUTTON LOCATIONS:
+─────────────────────────────────────────────────────────────────────────
+
+Right Container Buttons (in split modes):
+
+Top-Right Corner:
+  [🔗 CarLink] ← Only in CARPLAY mode
+
+Bottom-Left Corner:
+  [🏠 Home] ← In all split modes (CAMERA, CARPLAY, AMBIENT)
+
+
+
+MODE QUICK REFERENCE:
+─────────────────────────────────────────────────────────────────────────
+
+HOME
+  ├─ Trigger: Default / Home button
+  ├─ Layout: 100% fullscreen GLB
+  ├─ Buttons: None
+  ├─ GPU: 70-80%
+  └─ Transitions to: CAMERA, CARPLAY, AMBIENT
+
+CARPLAY
+  ├─ Trigger: Phone connects (broadcast)
+  ├─ Layout: 30% GLB | 70% CarPlay
+  ├─ Buttons: Home, CarLink
+  ├─ GPU: 50-60%
+  └─ Blocks: CAMERA (even if reverse!)
+
+CAMERA
+  ├─ Trigger: Reverse (if no CarPlay)
+  ├─ Layout: 30% GLB+Sensors | 70% Camera
+  ├─ Buttons: Home
+  ├─ GPU: 40-50% ⭐ OPTIMIZED
+  └─ Blocked by: CARPLAY
+
+AMBIENT
+  ├─ Trigger: Ambient icon (manual)
+  ├─ Layout: 30% GLB | 70% Ambient
+  ├─ Buttons: Home
+  ├─ GPU: 50-60%
+  └─ Can be interrupted by: Reverse, CarPlay
+
+
+
+GPU PERFORMANCE COMPARISON:
+─────────────────────────────────────────────────────────────────────────
+
+HOME:    ████████████████████ 70-80%  (Full 3D rendering)
+CARPLAY: ██████████████ 50-60%        (30% GLB + 70% CarPlay)
+CAMERA:  ██████████ 40-50%            (GLB paused, camera on top) ⭐
+AMBIENT: ██████████████ 50-60%        (30% GLB + 70% Ambient UI)
+
+Best Performance: CAMERA mode (40-50%)
+  • GLB rendering paused (keeps state)
+  • WebView hidden (not rendering)
+  • Camera just displays 2D texture
+  • Result: Significant GPU savings!
+
+
+
+════════════════════════════════════════════════════════════════════════════
+                        END OF VISUAL GUIDE
+════════════════════════════════════════════════════════════════════════════
+
+For detailed information, see:
+  • MULTI_MODE_NAVIGATION_v1034.md (technical details)
+  • IMPLEMENTATION_MULTI_MODE_v1034.md (how-to guide)
+  • QUICK_REFERENCE_v1034.md (quick lookup)
+

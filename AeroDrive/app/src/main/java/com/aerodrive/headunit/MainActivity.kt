@@ -89,6 +89,10 @@ class MainActivity : ComponentActivity() {
     // Split camera 50/50 view
     private var splitCameraController: SplitCameraController? = null
     
+    // UI Navigation Controller for multi-mode support
+    private var uiNavigationController: UINavigationController? = null
+    private var mainContainer: android.widget.FrameLayout? = null
+    
     private var activeBleDeviceName: String? = null
     private var ambientLightDialog: AlertDialog? = null
     private var ambientDiagnosticView: TextView? = null
@@ -325,6 +329,15 @@ class MainActivity : ComponentActivity() {
         fun startBleDiscovery() {
             runOnUiThread { handleBleShortcut() }
         }
+
+        @JavascriptInterface
+        fun openAmbientLightMode() {
+            runOnUiThread {
+                showAmbientLightControls()
+                // Trigger navigation to ambient mode
+                uiNavigationController?.onAmbientIconPressed()
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -364,6 +377,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         webView = WebView(this).apply {
+            id = R.id.glb_view
             setBackgroundColor(Color.BLACK)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
@@ -444,8 +458,21 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        setContentView(webView)
+        // Create main container for multi-mode UI
+        mainContainer = android.widget.FrameLayout(this).apply {
+            id = R.id.main_container
+            addView(webView, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+        }
+        
+        setContentView(mainContainer)
         applyImmersiveFullscreen()
+        
+        // Initialize navigation controller
+        uiNavigationController = UINavigationController(this, mainContainer!!)
+        
         canbusManager.start()
         webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
     }
@@ -472,6 +499,7 @@ class MainActivity : ComponentActivity() {
         removeFloatingReturnButton()
         canbusManager.stop()
         webView.destroy()
+        uiNavigationController?.destroy()
         super.onDestroy()
     }
 
@@ -969,16 +997,20 @@ class MainActivity : ComponentActivity() {
             splitCameraController?.updateSensorsFromCAN(jsonPayload)
         }
         
-        // Handle camera state transitions
+        // Handle camera state transitions using navigation controller
         if (isReverse && !reverseCameraActive) {
             reverseCameraActive = true
             Handler(Looper.getMainLooper()).postDelayed({
                 optimizeGpuForCamera()
+                // Trigger camera mode via navigation controller
+                uiNavigationController?.onReverseTriggered()
             }, 100)
         } else if (!isReverse && reverseCameraActive) {
             reverseCameraActive = false
             Handler(Looper.getMainLooper()).postDelayed({
                 resumeNormalRendering()
+                // Return to home mode via navigation controller
+                uiNavigationController?.onReverseExited()
             }, 100)
         }
     }
