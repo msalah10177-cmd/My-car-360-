@@ -925,7 +925,21 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             false
         }
-        reverseCameraActive = isReverse
+        
+        // Handle camera state transitions
+        if (isReverse && !reverseCameraActive) {
+            // Camera just activated - optimize GPU
+            reverseCameraActive = true
+            Handler(Looper.getMainLooper()).postDelayed({
+                optimizeGpuForCamera()
+            }, 100)
+        } else if (!isReverse && reverseCameraActive) {
+            // Camera just deactivated - resume normal rendering and restore view
+            reverseCameraActive = false
+            Handler(Looper.getMainLooper()).postDelayed({
+                resumeNormalRendering()
+            }, 100)
+        }
     }
 
     private fun showLaunchableApps() {
@@ -1137,6 +1151,10 @@ class MainActivity : ComponentActivity() {
             """
             (function() {
               try {
+                // Save current view state before switching to camera
+                if (typeof window.saveViewState === 'function') {
+                  window.saveViewState();
+                }
                 // Pause 3D model rendering
                 if (typeof window.pauseModelRotation === 'function') {
                   window.pauseModelRotation();
@@ -1168,7 +1186,11 @@ class MainActivity : ComponentActivity() {
             """
             (function() {
               try {
-                // Resume 3D model rendering
+                // Restore previous view state
+                if (typeof window.restoreViewState === 'function') {
+                  window.restoreViewState();
+                }
+                // Resume 3D model rendering from saved position
                 if (typeof window.resumeModelRotation === 'function') {
                   window.resumeModelRotation();
                 }
@@ -1179,6 +1201,12 @@ class MainActivity : ComponentActivity() {
                 // Reset animation frame rate
                 if (typeof window.setCameraRenderMode === 'function') {
                   window.setCameraRenderMode('normal');
+                }
+                // Dispatch event to notify app that camera has closed
+                if (typeof window.dispatchEvent === 'function') {
+                  window.dispatchEvent(new CustomEvent('aerodrive:camera-closed', { 
+                    detail: { timestamp: Date.now() } 
+                  }));
                 }
               } catch (e) {
                 console.error('Resume rendering failed:', e);
