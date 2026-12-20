@@ -86,6 +86,9 @@ class MainActivity : ComponentActivity() {
     @Volatile
     private var reverseCameraActive = false
     
+    // Split camera 50/50 view
+    private var splitCameraController: SplitCameraController? = null
+    
     private var activeBleDeviceName: String? = null
     private var ambientLightDialog: AlertDialog? = null
     private var ambientDiagnosticView: TextView? = null
@@ -945,7 +948,6 @@ class MainActivity : ComponentActivity() {
                 if (typeof window.setReverseCameraActive === 'function') {
                   window.setReverseCameraActive(Boolean(payload.reverse));
                 }
-                // Optimize GPU when reverse camera is active
                 if (typeof window.setRenderingMode === 'function') {
                   window.setRenderingMode(payload.reverse ? 'camera-idle' : 'normal');
                 }
@@ -955,22 +957,25 @@ class MainActivity : ComponentActivity() {
             null
         )
         
-        // Update native reverse camera state for performance optimization
+        // Update native reverse camera state
         val isReverse = try {
             JSONObject(jsonPayload).optBoolean("reverse", false)
         } catch (e: Exception) {
             false
         }
         
+        // Update split camera sensor data if active
+        if (reverseCameraActive && splitCameraController != null) {
+            splitCameraController?.updateSensorsFromCAN(jsonPayload)
+        }
+        
         // Handle camera state transitions
         if (isReverse && !reverseCameraActive) {
-            // Camera just activated - optimize GPU
             reverseCameraActive = true
             Handler(Looper.getMainLooper()).postDelayed({
                 optimizeGpuForCamera()
             }, 100)
         } else if (!isReverse && reverseCameraActive) {
-            // Camera just deactivated - resume normal rendering and restore view
             reverseCameraActive = false
             Handler(Looper.getMainLooper()).postDelayed({
                 resumeNormalRendering()
@@ -1183,23 +1188,44 @@ class MainActivity : ComponentActivity() {
 
     private fun optimizeGpuForCamera() {
         if (!reverseCameraActive) return
+        
+        // Hide the WebView and show split camera view
+        Handler(Looper.getMainLooper()).post {
+            webView.visibility = android.view.View.GONE
+            
+            // Initialize split camera controller if not already done
+            if (splitCameraController == null) {
+                splitCameraController = SplitCameraController(
+                    context = this@MainActivity,
+                    parentContainer = window.decorView.findViewById(android.R.id.content),
+                    onCameraClose = {
+                        // Camera was closed via close button
+                        reverseCameraActive = false
+                        resumeNormalRendering()
+                    }
+                )
+                splitCameraController?.initialize()
+            }
+            
+            // Show split camera view
+            splitCameraController?.show()
+            
+            Log.d("AeroDrive", "Split camera view activated - 50/50 mode")
+        }
+        
         webView.evaluateJavascript(
             """
             (function() {
               try {
-                // Completely unload the GLB model to free GPU memory
                 if (typeof window.unloadGLBModel === 'function') {
                   window.unloadGLBModel();
                 }
-                // Switch to camera-only idle mode
                 if (typeof window.setAppState === 'function') {
                   window.setAppState('camera-idle');
                 }
-                // Trigger GPU memory cleanup and disposal
                 if (typeof window.cleanupGpuResources === 'function') {
                   window.cleanupGpuResources();
                 }
-                // Hide 3D scene completely
                 if (typeof window.hideModelScene === 'function') {
                   window.hideModelScene();
                 }
@@ -1214,23 +1240,32 @@ class MainActivity : ComponentActivity() {
 
     private fun resumeNormalRendering() {
         if (reverseCameraActive) return
+        
+        // Hide and destroy split camera view
+        Handler(Looper.getMainLooper()).post {
+            splitCameraController?.hide()
+            splitCameraController?.destroy()
+            splitCameraController = null
+            
+            // Show the WebView again
+            webView.visibility = android.view.View.VISIBLE
+            
+            Log.d("AeroDrive", "Split camera view deactivated - returning to full screen")
+        }
+        
         webView.evaluateJavascript(
             """
             (function() {
               try {
-                // Reload the GLB model after camera is closed
                 if (typeof window.reloadGLBModel === 'function') {
                   window.reloadGLBModel();
                 }
-                // Show 3D scene
                 if (typeof window.showModelScene === 'function') {
                   window.showModelScene();
                 }
-                // Switch back to normal mode
                 if (typeof window.setAppState === 'function') {
                   window.setAppState('normal');
                 }
-                // Dispatch event to notify app that camera has closed
                 if (typeof window.dispatchEvent === 'function') {
                   window.dispatchEvent(new CustomEvent('aerodrive:camera-closed', { 
                     detail: { timestamp: Date.now() } 
