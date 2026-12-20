@@ -23,8 +23,8 @@ android {
         applicationId = "com.aerodrive.headunit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 123
-        versionName = "1.0.23"
+        versionCode = 125
+        versionName = "1.0.35"
     }
 
     buildFeatures {
@@ -63,7 +63,19 @@ android {
 }
 
 dependencies {
+    // Core Android
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    
+    // OpenGL ES 3.0
+    implementation("androidx.opengl:opengl:1.0.0")
+    
+    // Camera2 API (for camera preview texture)
+    implementation("androidx.camera:camera-camera2:1.3.0")
+    implementation("androidx.camera:camera-lifecycle:1.3.0")
+    
+    // Coroutines (for async rendering)
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3")
 }
