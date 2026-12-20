@@ -521,6 +521,7 @@ class MainActivity : ComponentActivity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
+            setBackgroundColor(Color.BLACK)
         }
         content.addView(TextView(this).apply {
             text = "Connected to ${activeBleDeviceName ?: "Ambient Light controller"}"
@@ -574,6 +575,7 @@ class MainActivity : ComponentActivity() {
             content.addView(row)
         }
 
+        // Create a floating window that respects split-screen and full-screen modes
         ambientLightDialog = AlertDialog.Builder(this)
             .setTitle("Ambient Light Control")
             .setView(content)
@@ -587,6 +589,40 @@ class MainActivity : ComponentActivity() {
                         ambientDiagnosticView = null
                     }
                 }
+                // Detect current window size and adjust dialog accordingly
+                val windowManager = getSystemService(WindowManager::class.java)
+                val displayMetrics = resources.displayMetrics
+                val screenWidth = displayMetrics.widthPixels
+                val screenHeight = displayMetrics.heightPixels
+                
+                // Check if app is in split-screen mode (width is less than typical full-screen)
+                val isInSplitScreen = screenWidth < 800 // Adjust threshold based on your devices
+                
+                if (isInSplitScreen) {
+                    // Window mode: smaller dialog that doesn't take full screen
+                    dialog.window?.apply {
+                        setLayout(
+                            (screenWidth * 0.95).toInt(),
+                            (screenHeight * 0.6).toInt()
+                        )
+                        setGravity(Gravity.CENTER)
+                        setBackgroundDrawable(GradientDrawable().apply {
+                            setColor(Color.BLACK)
+                            setStroke((2 * density).toInt(), Color.GRAY)
+                            cornerRadius = (8 * density)
+                        })
+                    }
+                } else {
+                    // Full-screen mode: maximize the dialog
+                    dialog.window?.apply {
+                        setLayout(
+                            (screenWidth * 0.98).toInt(),
+                            (screenHeight * 0.95).toInt()
+                        )
+                        setGravity(Gravity.CENTER)
+                    }
+                }
+                
                 dialog.show()
             }
     }
@@ -1151,25 +1187,21 @@ class MainActivity : ComponentActivity() {
             """
             (function() {
               try {
-                // Save current view state before switching to camera
-                if (typeof window.saveViewState === 'function') {
-                  window.saveViewState();
-                }
-                // Pause 3D model rendering
-                if (typeof window.pauseModelRotation === 'function') {
-                  window.pauseModelRotation();
+                // Completely unload the GLB model to free GPU memory
+                if (typeof window.unloadGLBModel === 'function') {
+                  window.unloadGLBModel();
                 }
                 // Switch to camera-only idle mode
                 if (typeof window.setAppState === 'function') {
                   window.setAppState('camera-idle');
                 }
-                // Reduce animation frame rate for camera view
-                if (typeof window.setCameraRenderMode === 'function') {
-                  window.setCameraRenderMode('optimized');
-                }
-                // Trigger GPU memory cleanup
+                // Trigger GPU memory cleanup and disposal
                 if (typeof window.cleanupGpuResources === 'function') {
                   window.cleanupGpuResources();
+                }
+                // Hide 3D scene completely
+                if (typeof window.hideModelScene === 'function') {
+                  window.hideModelScene();
                 }
               } catch (e) {
                 console.error('Camera GPU optimization failed:', e);
@@ -1186,21 +1218,17 @@ class MainActivity : ComponentActivity() {
             """
             (function() {
               try {
-                // Restore previous view state
-                if (typeof window.restoreViewState === 'function') {
-                  window.restoreViewState();
+                // Reload the GLB model after camera is closed
+                if (typeof window.reloadGLBModel === 'function') {
+                  window.reloadGLBModel();
                 }
-                // Resume 3D model rendering from saved position
-                if (typeof window.resumeModelRotation === 'function') {
-                  window.resumeModelRotation();
+                // Show 3D scene
+                if (typeof window.showModelScene === 'function') {
+                  window.showModelScene();
                 }
                 // Switch back to normal mode
                 if (typeof window.setAppState === 'function') {
                   window.setAppState('normal');
-                }
-                // Reset animation frame rate
-                if (typeof window.setCameraRenderMode === 'function') {
-                  window.setCameraRenderMode('normal');
                 }
                 // Dispatch event to notify app that camera has closed
                 if (typeof window.dispatchEvent === 'function') {
