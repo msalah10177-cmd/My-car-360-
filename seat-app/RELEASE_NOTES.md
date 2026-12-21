@@ -1,4 +1,17 @@
-# SEAT v1.0.46
+# SEAT v1.0.47
+
+- Reserves space for the volume controls in full and split-screen layouts.
+- Adds independent, draggable ambient and green launcher shortcuts. Their positions are saved; tapping the green shortcut backgrounds the app rather than launching CarPlay. The 3D/Road button now only switches modes.
+- Tapping the low-fuel range or oil-service warning stops its 3D animation without clearing the flashing warning. It returns after the warning clears and recurs.
+- Shows an experimental possible vehicle oil-service distance in Headunit settings. Compare it with the car's oil-service display, not running mileage, and opt in only if it matches. If unavailable, the manual countdown is used. Neither resets the vehicle's service interval.
+
+Please test while parked, especially shortcut dragging, volume spacing, fuel
+and service alerts, and the experimental reading. Vehicle compatibility is
+not confirmed. Android or the launcher may reclaim or restart the app.
+Debug APKs signed with a different key may require uninstalling the old app,
+potentially erasing settings.
+
+## Previous: v1.0.46
 
 - Holding the 3D/Road button now moves the app to the background instead of closing its activity. Returning should resume the current view when Android keeps the app in memory.
 - Keeps the existing background and reverse rendering pauses.

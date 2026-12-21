@@ -57486,24 +57486,8 @@ function MuteButton({ sound, onCommand }) {
 		})
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, onLongPressBack, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
-	const modeLongPressTimerRef = (0, import_react.useRef)(null);
-	const modeLongPressTriggeredRef = (0, import_react.useRef)(false);
-	const clearModeLongPress = () => {
-		if (modeLongPressTimerRef.current !== null) {
-			window.clearTimeout(modeLongPressTimerRef.current);
-			modeLongPressTimerRef.current = null;
-		}
-	};
-	const handleModePointerDown = (event) => {
-		if (!onLongPressBack || event.button !== 0) return;
-		modeLongPressTriggeredRef.current = false;
-		modeLongPressTimerRef.current = window.setTimeout(() => {
-			modeLongPressTriggeredRef.current = true;
-			onLongPressBack();
-		}, 700);
-	};
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
 			if (!document.hidden && !document.body.classList.contains("render-suspended")) setCurrentTime(/* @__PURE__ */ new Date());
@@ -57639,37 +57623,14 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				type: "button",
 				onClick: (e) => {
 					e.stopPropagation();
-					if (modeLongPressTriggeredRef.current) {
-						modeLongPressTriggeredRef.current = false;
-						return;
-					}
 					onToggleAppMode();
 				},
-				onPointerDown: handleModePointerDown,
-				onPointerUp: clearModeLongPress,
-				onPointerLeave: clearModeLongPress,
-				onPointerCancel: clearModeLongPress,
-				onContextMenu: (e) => e.preventDefault(),
-				title: appMode === "showroom" ? "3D Showroom mode (tap to switch; hold to leave)" : "Road mode (tap to switch; hold to leave)",
-				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes; hold to leave the app.`,
+				title: appMode === "showroom" ? "3D Showroom mode (tap to switch)" : "Road mode (tap to switch)",
+				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes.`,
 				className: "hud-dock-button hud-mode-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: [
 					appMode === "showroom" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-						className: "w-3.5 h-3.5 text-emerald-400 shrink-0",
-						viewBox: "0 0 24 24",
-						fill: "none",
-						stroke: "currentColor",
-						strokeWidth: 2,
-						strokeLinecap: "round",
-						strokeLinejoin: "round",
-						"aria-hidden": true,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M6 8h5v4H6zM14 8h4M14 11h4M6 16h12" })
-						]
-					})
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
 				]
 			}),
 			volumeSound && quickViews,
@@ -58042,7 +58003,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, serviceRemainingKm = 1e4, isServiceAlert = false, onSetServiceRemainingKm, onResetServiceCheck, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, serviceRemainingKm = 1e4, isServiceAlert = false, onSetServiceRemainingKm, onResetServiceCheck, candidateOil, useCandidateOil, onToggleCandidateOil, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [showIOSGuide, setShowIOSGuide] = (0, import_react.useState)(false);
 	const [fuelInputKm, setFuelInputKm] = (0, import_react.useState)("");
@@ -58557,7 +58518,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: `w-3.5 h-3.5 ${isServiceAlert ? "text-amber-400 animate-pulse" : "text-cyan-400"}` }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-xs font-semibold text-white",
-														children: "Oil & Service Check"
+														children: "Oil & Service Check (manual)"
 													}),
 													isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: "px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-bold text-amber-300 animate-pulse",
@@ -58621,6 +58582,18 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 												})
 											]
 										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "p-2 rounded-lg border border-amber-400/40 text-xs text-zinc-200 space-y-1",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: candidateOil ? `Experimental vehicle oil distance: ${Math.round(candidateOil.km).toLocaleString()} km ${candidateOil.overdue ? "overdue" : "remaining"}` : "Experimental vehicle oil distance: unavailable" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Compare with the car's oil-service distance, not its odometer. If unavailable, the manual countdown is used." }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button", disabled: !useCandidateOil && !candidateOil, onClick: onToggleCandidateOil,
+												className: "px-2 py-1 rounded bg-zinc-700 text-white disabled:opacity-40",
+												children: useCandidateOil ? "Use manual countdown" : "I confirmed this matches; use for alerts"
+											})
+										]
 									})
 								]
 							}),
@@ -58768,7 +58741,78 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false, alignRight = false }) => {
+function FloatingShortcut({ storageKey, label, defaultOffset, isDayMode, onActivate, onStorageError, children }) {
+	const [position, setPosition] = (0, import_react.useState)(() => {
+		try {
+			const saved = window.localStorage.getItem(storageKey);
+			if (!saved) return null;
+			const value = JSON.parse(saved);
+			if (Number.isFinite(value.x) && value.x >= 0 && value.x <= 1 && Number.isFinite(value.y) && value.y >= 0 && value.y <= 1) return value;
+			console.warn("Invalid floating shortcut position", storageKey);
+		} catch (error) {
+			console.warn("Unable to read floating shortcut position", error);
+		}
+		return null;
+	});
+	const dragRef = (0, import_react.useRef)(null);
+	const suppressClickRef = (0, import_react.useRef)(false);
+	const pointStyle = position ? {
+		left: `calc(${position.x * 100}vw - ${position.x * 48}px)`,
+		top: `calc(${position.y * 100}vh - ${position.y * 48}px)`
+	} : { right: 20, top: `calc(50% + ${defaultOffset}px)` };
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+		type: "button", title: `${label} (drag to move)`, "aria-label": label,
+		className: `hud-shortcut hud-floating-shortcut flex h-12 w-12 items-center justify-center rounded-full border shadow-lg transition-colors cursor-pointer ${isDayMode ? "text-white border-zinc-700" : "text-zinc-200 border-white/15"}`,
+		style: { position: "fixed", zIndex: 50, touchAction: "none", ...pointStyle },
+		onPointerDown: (event) => {
+			if (event.button !== 0) return;
+			event.stopPropagation();
+			const rect = event.currentTarget.getBoundingClientRect();
+			suppressClickRef.current = false;
+			dragRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, width: rect.width, height: rect.height, start: position, moved: false, latest: position };
+			event.currentTarget.setPointerCapture(event.pointerId);
+		},
+		onPointerMove: (event) => {
+			const drag = dragRef.current;
+			if (!drag || drag.pointerId !== event.pointerId) return;
+			event.stopPropagation();
+			const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+			if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+			drag.moved = true;
+			const maxX = Math.max(0, window.innerWidth - drag.width), maxY = Math.max(0, window.innerHeight - drag.height);
+			drag.latest = { x: maxX ? Math.max(0, Math.min(1, (drag.left + dx) / maxX)) : 0, y: maxY ? Math.max(0, Math.min(1, (drag.top + dy) / maxY)) : 0 };
+			setPosition(drag.latest);
+		},
+		onPointerUp: (event) => {
+			const drag = dragRef.current;
+			if (!drag || drag.pointerId !== event.pointerId) return;
+			event.stopPropagation();
+			dragRef.current = null;
+			if (drag.moved) {
+				suppressClickRef.current = true;
+				try {
+					window.localStorage.setItem(storageKey, JSON.stringify(drag.latest));
+				} catch (error) {
+					console.error("Unable to save floating shortcut position", error);
+					onStorageError();
+				}
+			}
+		},
+		onPointerCancel: () => {
+			const drag = dragRef.current;
+			if (drag?.moved) setPosition(drag.start);
+			dragRef.current = null;
+			suppressClickRef.current = true;
+		},
+		onClick: (event) => {
+			event.stopPropagation();
+			if (suppressClickRef.current) { suppressClickRef.current = false; return; }
+			onActivate();
+		},
+		children
+	});
+}
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false, alignRight = false, onReturnHome, onStorageError }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
@@ -59102,19 +59146,11 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 				})
 			]
 		}),
-		!isBarOpen && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			style: { position: "fixed", right: 20, top: "50%", transform: "translateY(-50%)", zIndex: 50 },
-			className: "flex flex-col gap-2 pointer-events-auto",
+		!isBarOpen && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: (e) => {
-						e.stopPropagation();
-						window.AeroDriveNative.startBleDiscovery();
-					},
-					title: "Connect to ambient light controller",
-					"aria-label": "Connect to ambient light controller",
-					className: `hud-shortcut flex h-12 w-12 items-center justify-center rounded-full border shadow-lg transition-colors cursor-pointer active:scale-95 ${isDayMode ? "text-white border-zinc-700" : "text-zinc-200 border-white/15"}`,
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_ambient_shortcut_position", label: "Connect to ambient light controller", defaultOffset: -24, isDayMode, onStorageError,
+					onActivate: () => window.AeroDriveNative.startBleDiscovery(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 						xmlns: "http://www.w3.org/2000/svg",
 						viewBox: "0 0 24 24",
@@ -59129,6 +59165,17 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M10 22h4" }),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 14a6 6 0 1 0-6 0c.6.4 1 1 1 1.8V17h4v-1.2c0-.8.4-1.4 1-1.8Z" })
 						]
+					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+						storageKey: "seat_return_shortcut_position", label: "Return to launcher", defaultOffset: 32, isDayMode, onStorageError,
+						onActivate: onReturnHome,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M6 8h5v4H6zM14 8h4M14 11h4M6 16h12" })
+							]
 					})
 				})
 			]
@@ -59504,6 +59551,7 @@ var EMPTY_STATE = {
 		hood: false
 	},
 	fuelRangeKm: null,
+	fuelRangeLive: false,
 	trip: {
 		distanceKm: null,
 		avgConsumption: null,
@@ -59513,15 +59561,25 @@ var EMPTY_STATE = {
 	},
 	maintenance: {
 		oilKm: null,
-		oilDays: null
+		oilDays: null,
+		candidateOilKm: null,
+		candidateOilOverdue: null
 	},
 	outdoorTempC: null
 };
+function decodeCandidateOil(raw) {
+	if (!Number.isInteger(raw) || raw < -2147483648 || raw > 2147483647) return null;
+	const status = raw >>> 24, unit = raw >>> 16 & 255;
+	if ((status !== 1 && status !== 2) || (unit !== 0 && unit !== 1)) return null;
+	const distance = (raw & 65535) * 100;
+	return { km: unit === 1 ? distance * 1.609344 : distance, overdue: status === 2 };
+}
 function parseNativePayload(payload) {
 	if (!payload || typeof payload !== "object") return EMPTY_STATE;
 	const doorsObj = payload.doors || {};
 	const tripObj = payload.trip || {};
 	const maintObj = payload.maintenance || {};
+	const candidateOil = decodeCandidateOil(maintObj.candidateOilRaw);
 	const soundObj = payload.sound || {};
 	const numOrNull = (val) => typeof val === "number" && !isNaN(val) && val >= 0 ? val : null;
 	return {
@@ -59540,6 +59598,7 @@ function parseNativePayload(payload) {
 			hood: Boolean(doorsObj.hood)
 		},
 		fuelRangeKm: numOrNull(payload.fuelRangeKm),
+		fuelRangeLive: Boolean(payload.syuBound && payload.fuelRangeLive),
 		trip: {
 			distanceKm: numOrNull(tripObj.distanceKm),
 			avgConsumption: numOrNull(tripObj.avgConsumption),
@@ -59549,7 +59608,9 @@ function parseNativePayload(payload) {
 		},
 		maintenance: {
 			oilKm: numOrNull(maintObj.oilKm),
-			oilDays: numOrNull(maintObj.oilDays)
+			oilDays: numOrNull(maintObj.oilDays),
+			candidateOilKm: candidateOil?.km ?? null,
+			candidateOilOverdue: candidateOil?.overdue ?? null
 		},
 		outdoorTempC: typeof payload.outdoorTempC === "number" && !isNaN(payload.outdoorTempC) ? payload.outdoorTempC : null
 	};
@@ -59891,7 +59952,7 @@ function formatDriveTime(minutes) {
 	const m = totalMin % 60;
 	return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
 }
-var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, onOpenSettings }) => {
+var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, onDismissFuelAnimation }) => {
 	const { trip, maintenance } = snapshot;
 	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
@@ -59908,8 +59969,8 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 			fuelRangeKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
 				disabled: !isLowFuel,
-				onClick: isLowFuel ? onOpenSettings : void 0,
-				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; open settings` : `${Math.round(fuelRangeKm)} km remaining`,
+				onClick: isLowFuel ? onDismissFuelAnimation : void 0,
+				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; dismiss 3D animation` : `${Math.round(fuelRangeKm)} km remaining`,
 				className: `flex items-center space-x-1 ${isLowFuel ? "pointer-events-auto cursor-pointer" : ""}`,
 				title: `${Math.round(fuelRangeKm)} km remaining`,
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -60339,6 +60400,29 @@ function getAmbientWallpaperTheme(color, hour) {
 	const day = hour >= 7 && hour < 17;
 	return { id: `ios27_${family}_${day ? "light" : "dark"}`, day };
 }
+function useDismissedAnimation(key, conditionCleared) {
+	const [dismissed, setDismissed] = (0, import_react.useState)(() => safeStorageGet(key) === "true");
+	(0, import_react.useEffect)(() => {
+		if (!conditionCleared || !dismissed) return;
+		setDismissed(false);
+		try {
+			window.localStorage.setItem(key, "false");
+		} catch (error) {
+			console.error("Unable to clear saved animation dismissal", error);
+		}
+	}, [conditionCleared, dismissed, key]);
+	const dismiss = () => {
+		setDismissed(true);
+		try {
+			window.localStorage.setItem(key, "true");
+			return true;
+		} catch (error) {
+			console.error("Unable to save animation dismissal", error);
+			return false;
+		}
+	};
+	return [dismissed, dismiss];
+}
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
 	const [ambientWallpaper, setAmbientWallpaper] = (0, import_react.useState)(() => window.__aeroAmbientWallpaper || { enabled: false });
@@ -60454,7 +60538,15 @@ function App() {
 	const { isOnline, isInstallable, isInstalled, isIOS, installPWA } = usePWA();
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert, setFuelRemainingKm, resetFuelTank, serviceRemainingKm, isServiceAlert, setServiceRemainingKm, resetServiceCheck, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetFuelTank, serviceRemainingKm, isServiceAlert: manualServiceAlert, setServiceRemainingKm, resetServiceCheck, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
+	const [useCandidateOil, setUseCandidateOil] = (0, import_react.useState)(() => safeStorageGet("seat_use_candidate_oil") === "true");
+	const maintenance = nativeCanbus.snapshot.maintenance;
+	const candidateOil = nativeCanbus.snapshot.syuBound && maintenance.candidateOilKm !== null ? { km: maintenance.candidateOilKm, overdue: maintenance.candidateOilOverdue } : null;
+	const isServiceAlert = useCandidateOil && candidateOil ? candidateOil.overdue || candidateOil.km <= 5e3 : manualServiceAlert;
+	const knownFuelRange = nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.fuelRangeKm : null;
+	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
+	const [fuelAnimationDismissed, dismissFuelAnimation] = useDismissedAnimation("seat_dismissed_fuel_animation", nativeCanbus.isNativeApk ? nativeCanbus.snapshot.fuelRangeLive && knownFuelRange !== null && knownFuelRange > 80 : !manualLowFuelAlert);
+	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_dismissed_service_animation", useCandidateOil ? Boolean(candidateOil && !candidateOil.overdue && candidateOil.km > 5e3) : !manualServiceAlert);
 	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
@@ -60488,6 +60580,23 @@ function App() {
 		const timer = setTimeout(() => setToastMessage(null), 2800);
 		return () => clearTimeout(timer);
 	}, []);
+	const handleToggleCandidateOil = () => {
+		const next = !useCandidateOil;
+		if (next && !candidateOil) return;
+		try {
+			window.localStorage.setItem("seat_use_candidate_oil", String(next));
+			setUseCandidateOil(next);
+		} catch (error) {
+			console.error("Unable to save oil distance preference", error);
+			showToast("Could not save oil distance preference", "error");
+		}
+	};
+	const handleDismissFuelAnimation = () => {
+		if (!dismissFuelAnimation()) showToast("Could not save animation dismissal", "error");
+	};
+	const handleDismissServiceAnimation = () => {
+		if (!dismissServiceAnimation()) showToast("Could not save animation dismissal", "error");
+	};
 	const sendVolumeCommand = (0, import_react.useCallback)((action) => {
 		try {
 			return window.AeroDriveNative?.sendVolumeCommand?.(action) === true;
@@ -60839,8 +60948,8 @@ function App() {
 				speed: sceneSpeed,
 				speedUnit,
 				isDayMode,
-				lowFuelAlert: isLowFuelAlert,
-				serviceAlert: isServiceAlert,
+				lowFuelAlert: isLowFuelAlert && !fuelAnimationDismissed,
+				serviceAlert: isServiceAlert && !serviceAnimationDismissed,
 				doorStates: nativeCanbus.snapshot.doors,
 				graphicsQuality,
 				limitFps30,
@@ -60899,13 +61008,14 @@ function App() {
 				onSetDayMode: handleSetDayMode,
 				appMode,
 				onToggleAppMode: handleToggleAppMode,
-				onLongPressBack: handleReturnHome,
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
 				onVolumeCommand: handleVolumeCommand,
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					alignRight: nativeCanbus.isNativeApk,
+					onReturnHome: handleReturnHome,
+					onStorageError: () => showToast("Could not save shortcut position", "error"),
 					appMode,
 					onToggleAppMode: handleToggleAppMode,
 					isDayMode,
@@ -60927,13 +61037,13 @@ function App() {
 				isControlsVisible: controlsVisible,
 				fallbackFuelRangeKm: fuelRemainingKm,
 				isLowFuelAlert,
-				onOpenSettings: handleToggleUI
+				onDismissFuelAnimation: handleDismissFuelAnimation
 			}),
 			isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
-					onClick: handleToggleUI,
-					title: `Oil Change & Service Check (${Math.round(serviceRemainingKm).toLocaleString()} KM left) • Tap to open menu`,
-					"aria-label": "Oil change service alert; open settings",
+					onClick: handleDismissServiceAnimation,
+					title: `Oil Change & Service Check (${Math.round(useCandidateOil && candidateOil ? candidateOil.km : serviceRemainingKm).toLocaleString()} KM ${useCandidateOil && candidateOil?.overdue ? "overdue" : "left"}) • Tap to dismiss 3D animation`,
+					"aria-label": "Oil change service alert; dismiss 3D animation",
 					style: { position: "absolute", right: "10px", bottom: "calc(58px + env(safe-area-inset-bottom, 0px))", zIndex: 30 },
 					className: "flex items-center space-x-1 px-2 py-1.5 rounded-xl bg-zinc-950/95 border border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.55)] text-amber-300 animate-pulse cursor-pointer active:scale-95",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" })
@@ -60976,9 +61086,12 @@ function App() {
 				onSetFuelRemainingKm: handleSetFuelRemainingKm,
 				onResetFuelTank: handleResetFuelTank,
 				serviceRemainingKm,
-				isServiceAlert,
+				isServiceAlert: manualServiceAlert,
 				onSetServiceRemainingKm: handleSetServiceRemainingKm,
 				onResetServiceCheck: handleResetServiceCheck,
+				candidateOil,
+				useCandidateOil,
+				onToggleCandidateOil: handleToggleCandidateOil,
 				isOnline,
 				isInstallable,
 				isInstalled,

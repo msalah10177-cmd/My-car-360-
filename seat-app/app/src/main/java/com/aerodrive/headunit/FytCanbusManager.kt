@@ -150,6 +150,8 @@ class FytCanbusManager(
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (!isStarted) return
+            canbusData.remove(170)
+            canbusData.remove(108)
             try {
                 val tk = IRemoteToolkit.Stub.asInterface(service)
                     ?: throw IllegalStateException("FYT toolkit returned a null binder")
@@ -205,6 +207,8 @@ class FytCanbusManager(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             isSyuBound = false
+            canbusData.remove(170)
+            canbusData.remove(108)
             clearSoundModule()
             toolkit = null
             canbusModule = null
@@ -234,6 +238,8 @@ class FytCanbusManager(
 
     fun stop() {
         isStarted = false
+        canbusData.remove(170)
+        canbusData.remove(108)
         mainHandler.removeCallbacksAndMessages(null)
         dispatchScheduled = false
         clearSoundModule()
@@ -296,6 +302,7 @@ class FytCanbusManager(
 
         val fuelRangeKm = canbusData[108]?.takeIf { it in 1..2500 } ?: lastKnownFuelRangeKm
         fuelRangeKm?.let { root.put("fuelRangeKm", it) }
+        root.put("fuelRangeLive", isSyuBound && canbusData[108]?.let { it in 1..2500 } == true)
 
         val trip = JSONObject()
         canbusData[103]?.takeIf { it >= 0 }?.let { trip.put("distanceKm", it / 10.0) }
@@ -305,7 +312,9 @@ class FytCanbusManager(
         canbusData[106]?.takeIf { it >= 0 }?.let { trip.put("odometerKm", it) }
         root.put("trip", trip)
 
-        root.put("maintenance", JSONObject())
+        val maintenance = JSONObject()
+        if (isSyuBound) canbusData[170]?.let { maintenance.put("candidateOilRaw", it) }
+        root.put("maintenance", maintenance)
 
         canbusData[107]?.let { raw ->
             val temperatureC = raw * 0.5

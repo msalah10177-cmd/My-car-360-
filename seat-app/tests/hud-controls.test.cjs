@@ -8,7 +8,6 @@ const start = source.indexOf("var DAYS = [");
 const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
 assert(start >= 0 && end > start);
 
-let timer;
 const context = {
   import_react: {
     memo: component => component,
@@ -20,10 +19,7 @@ const context = {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props })
   },
-  window: {
-    setTimeout: (callback, delay) => { assert.strictEqual(delay, 700); timer = callback; return 1; },
-    clearTimeout: () => { timer = null; }
-  },
+  window: {},
   Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);
@@ -40,7 +36,6 @@ assert(blueHighlight[2] > blueHighlight[0], "blue wallpaper should produce blue 
 assert.strictEqual(context.getHudGlassTint("invalid"), "rgba(20, 29, 42, 0.5)");
 assert.strictEqual(context.getHudGlassTint("#ff0000").endsWith(", 0.5)"), true);
 let modes = 0;
-let exits = 0;
 let settings = 0;
 const quickViews = { type: "quickViews" };
 const hud = context.ClockHUD({
@@ -48,7 +43,6 @@ const hud = context.ClockHUD({
   showSpeedometer: false,
   quickViews,
   onToggleAppMode: () => modes++,
-  onLongPressBack: () => exits++,
   onToggleSettings: () => settings++
 });
 const dock = hud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
@@ -72,12 +66,8 @@ const settingsButton = dock.props.children[4];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
 mode.props.onClick(event);
 assert.strictEqual(modes, 1);
-mode.props.onPointerDown(event);
-timer();
-mode.props.onPointerUp();
-mode.props.onClick(event);
-assert.strictEqual(exits, 1);
-assert.strictEqual(modes, 1, "long press must not also switch modes");
+assert.strictEqual(mode.props.onPointerDown, undefined, "mode must not have a hold-to-leave action");
+assert.strictEqual(mode.props.children.length, 2, "mode must not contain the launcher icon");
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
@@ -98,8 +88,8 @@ const homeContext = {
 vm.createContext(homeContext);
 vm.runInContext(source.slice(homeStart, homeEnd) + "\nthis.goHome = handleReturnHome;", homeContext);
 homeContext.goHome();
-assert.strictEqual(backgrounds, 1, "long press should background the native activity");
-assert.deepStrictEqual(fallbackCalls, [], "native long press must preserve the current view");
+assert.strictEqual(backgrounds, 1, "launcher shortcut should background the native activity");
+assert.deepStrictEqual(fallbackCalls, [], "backgrounding must preserve the current view");
 homeContext.window.AeroDriveNative = undefined;
 homeContext.goHome();
 assert(fallbackCalls.some(([key, value]) => key === "view" && value === "tilt"), "browser fallback should remain unchanged");
@@ -111,6 +101,13 @@ vm.runInContext(source.slice(nativeStart, nativeEnd), context);
 assert.strictEqual(context.parseNativePayload({ syuBound: false, sound: { available: true, volume: -1, muted: 1 } }).sound.available, false);
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.volume, null);
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.muted, null);
+assert.strictEqual(context.parseNativePayload({ maintenance: { candidateOilRaw: (1 << 24) | 50 } }).maintenance.candidateOilKm, 5000);
+const overdue = context.parseNativePayload({ maintenance: { candidateOilRaw: (2 << 24) | (1 << 16) | 10 } }).maintenance;
+assert.strictEqual(overdue.candidateOilKm, 1609.344);
+assert.strictEqual(overdue.candidateOilOverdue, true);
+assert.strictEqual(context.parseNativePayload({ maintenance: { candidateOilRaw: 50 } }).maintenance.candidateOilKm, null);
+assert.strictEqual(context.parseNativePayload({ maintenance: { candidateOilRaw: (1 << 24) | (2 << 16) } }).maintenance.candidateOilKm, null);
+assert.strictEqual(context.parseNativePayload({ maintenance: { candidateOilRaw: Infinity } }).maintenance.candidateOilKm, null);
 const commands = [];
 const sound = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 12, muted: false } }).sound;
 const volumeButtons = context.VolumeButtons({ sound, onCommand: action => commands.push(action) }).props.children;
@@ -177,7 +174,7 @@ const snapshot = {
     trip: { distanceKm: null, avgConsumption: null, avgSpeedKmh: null, driveTimeMin: null },
     maintenance: { oilKm: null }
 };
-let fuelSettings = 0;
+let fuelDismissals = 0;
 const fuelHud = context.NativeCanbusHud({
   snapshot,
   isDayMode: false
@@ -189,19 +186,19 @@ for (const [km, low] of [[81, false], [80, true], [39, true], [0, true]]) {
   const hud = context.NativeCanbusHud({
     snapshot: { ...snapshot, fuelRangeKm: km },
     isDayMode: false,
-    onOpenSettings: () => fuelSettings++
+    onDismissFuelAnimation: () => fuelDismissals++
   });
   const button = hud.props.children[0].props.children[0];
   assert.strictEqual(button.props.disabled, !low);
   assert.strictEqual(button.props.children[0].props.className.includes("hud-low-fuel-icon"), low);
   if (low) button.props.onClick();
 }
-assert.strictEqual(fuelSettings, 3);
+assert.strictEqual(fuelDismissals, 3);
 const fallbackHud = context.NativeCanbusHud({
   snapshot: { ...snapshot, syuBound: false, fuelRangeKm: null },
   fallbackFuelRangeKm: 65,
   isLowFuelAlert: true,
-  onOpenSettings: () => fuelSettings++
+  onDismissFuelAnimation: () => fuelDismissals++
 });
 assert.strictEqual(fallbackHud.props.children[0].props.children[0].props.title, "65 km remaining");
 const missingNativeRange = context.NativeCanbusHud({
@@ -216,4 +213,32 @@ assert(context.NativeCanbusHud({
   isLowFuelAlert: false
 }).props.children[0] === false);
 assert(!source.includes('title: `Need to Re-Fuel ('), "low fuel must not create a separate popup");
+
+const dismissalStart = source.indexOf("function useDismissedAnimation(");
+const dismissalEnd = source.indexOf("\nfunction App()", dismissalStart);
+assert(dismissalStart >= 0 && dismissalEnd > dismissalStart);
+const stored = new Map();
+let hookState;
+const dismissalContext = {
+  import_react: {
+    useState(initial) {
+      if (hookState === undefined) hookState = initial();
+      return [hookState, value => { hookState = value; }];
+    },
+    useEffect(effect) { effect(); }
+  },
+  safeStorageGet: key => stored.get(key) ?? null,
+  window: { localStorage: { setItem: (key, value) => stored.set(key, value) } },
+  console
+};
+vm.createContext(dismissalContext);
+vm.runInContext(source.slice(dismissalStart, dismissalEnd), dismissalContext);
+const [initialDismissed, dismiss] = dismissalContext.useDismissedAnimation("fuel", false);
+assert.strictEqual(initialDismissed, false);
+assert.strictEqual(dismiss(), true);
+hookState = undefined;
+assert.strictEqual(dismissalContext.useDismissedAnimation("fuel", false)[0], true, "dismissal must survive a reload while the condition is unknown");
+dismissalContext.useDismissedAnimation("fuel", true);
+assert.strictEqual(stored.get("fuel"), "false", "a confirmed clear re-arms the animation");
+assert.strictEqual(dismissalContext.useDismissedAnimation("fuel", false)[0], false);
 console.log("HUD dock control checks passed");
