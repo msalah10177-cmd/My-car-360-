@@ -58,6 +58,30 @@ assert.strictEqual(modes, 1, "long press must not also switch modes");
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
+let tempToggles = 0;
+let themeToggles = 0;
+const widgetHud = context.ClockHUD({
+  currentTheme: { accentTextColor: "#fff" },
+  showSpeedometer: false,
+  is24Hour: false,
+  showSeconds: true,
+  weather: { weatherCode: 0, isDay: false, temperature: 17, tempUnit: "C" },
+  onToggleTempUnit: () => tempToggles++,
+  onToggleDayMode: () => themeToggles++
+});
+const info = widgetHud.props.children.find(child => child && child.props.className?.includes("hud-info"));
+const [date, clock, weather] = info.props.children;
+assert(date.props.className.includes("hud-date"));
+assert(clock.props.className.includes("hud-clock"));
+assert(weather.props.className.includes("hud-weather"));
+for (const widget of [date, clock, weather]) assert(widget.props.className.includes("hud-surface-night"));
+const clockParts = clock.props.children[0].props.children;
+assert(clockParts.some(part => part && part.props?.className === "hud-clock-seconds"));
+weather.props.children[0].props.onClick(event);
+weather.props.children[1].props.onClick(event);
+assert.strictEqual(tempToggles, 1);
+assert.strictEqual(themeToggles, 1);
+
 const fuelStart = source.indexOf("function formatDriveTime(");
 const fuelEnd = source.indexOf("\n// src/services/db.ts", fuelStart);
 assert(fuelStart >= 0 && fuelEnd > fuelStart);

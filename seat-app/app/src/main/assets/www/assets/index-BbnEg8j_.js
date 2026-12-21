@@ -57476,111 +57476,56 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 	const minutesStr = String(currentTime.getMinutes()).padStart(2, "0");
 	const secondsStr = String(currentTime.getSeconds()).padStart(2, "0");
 	const mainTextColor = isDayMode ? "text-zinc-950" : "text-white";
-	const subTextColor = isDayMode ? "text-zinc-800" : "text-zinc-200";
 	const mutedTextColor = isDayMode ? "text-zinc-700" : "text-zinc-300";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "pointer-events-none absolute inset-0 z-20 select-none",
 		children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `hud-info hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-none absolute z-20 flex flex-col gap-1 select-none font-bold`,
+			className: "hud-info pointer-events-none absolute z-20 select-none font-bold",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex justify-between items-center w-full",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center space-x-1.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "w-1 h-3 sm:h-3.5 rounded-xs shrink-0",
-							style: { backgroundColor: currentTheme.accentTextColor }
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: `font-cluster tracking-widest text-xs sm:text-sm md:text-base font-extrabold uppercase leading-none ${mainTextColor}`,
-							children: dayName
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-baseline font-digital font-extrabold tracking-tight leading-none",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: `text-xl sm:text-2xl md:text-3xl lg:text-4xl font-black leading-none ${mainTextColor}`,
-								children: [
-									hoursStr,
-									":",
-									minutesStr
-								]
-							}),
-							showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "ml-0.5 text-xs sm:text-sm md:text-base font-extrabold leading-none",
-								style: { color: currentTheme.accentTextColor },
-								children: [":", secondsStr]
-							}),
-							!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: `ml-1 font-cluster text-[9px] sm:text-[10px] md:text-xs font-extrabold tracking-wider leading-none ${mutedTextColor}`,
-								children: ampm
-							})
-						]
-					})]
+					className: `hud-widget hud-date hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `hud-widget-label ${mutedTextColor}`, children: dayName }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: `hud-date-value ${mainTextColor}`,
+							children: [dateNum, " ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: currentTheme.accentTextColor }, children: monthName }), " ", yearNum]
+						})
+					]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex justify-between items-center w-full",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: `font-digital text-[11px] sm:text-xs md:text-sm lg:text-base font-extrabold tracking-wider leading-none ${mainTextColor}`,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-extrabold",
-								children: dateNum
-							}),
-							" ",
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-extrabold",
-								style: { color: currentTheme.accentTextColor },
-								children: monthName
-							}),
-							" ",
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: `font-extrabold ${mutedTextColor}`,
-								children: yearNum
-							})
-						]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: `font-cluster text-[10px] sm:text-xs md:text-sm font-extrabold tracking-widest uppercase leading-none ${subTextColor}`,
-						style: { color: currentTheme.accentTextColor },
-						children: greetingMessage
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex justify-between items-center w-full pt-0.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-col items-start", children: [
-						weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-start space-x-1.5 font-bold",
-							children: [renderWeatherIcon(weather.weatherCode, weather.isDay), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: (e) => {
-									e.stopPropagation();
-									onToggleTempUnit?.();
-								},
-								title: "Click to toggle °C / °F",
-								className: "pointer-events-auto flex items-baseline space-x-0.5 group cursor-pointer font-bold",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: `font-digital font-extrabold text-xs sm:text-sm md:text-base leading-none ${mainTextColor}`,
-									children: [weather.temperature, "°"]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: `text-[9px] sm:text-[10px] font-mono font-extrabold leading-none ${mutedTextColor} group-hover:text-white`,
-									children: weather.tempUnit
-								})]
-							})]
+					className: `hud-widget hud-clock hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `hud-clock-value ${mainTextColor}`,
+							children: [hoursStr, ":", minutesStr,
+								showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: currentTheme.accentTextColor }, children: [":", secondsStr] }),
+								!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-clock-seconds", children: ampm })]
 						}),
-					] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: onToggleDayMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: currentTheme.accentTextColor }, children: greetingMessage }),
+						showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label text-emerald-400", children: [fps, " FPS"] })
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `hud-widget hud-weather hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+					children: [
+					weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
+						title: "Click to toggle °C / °F",
+						className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
+						children: [renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature, "°", weather.tempUnit]
+					}),
+					onToggleDayMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: (e) => {
 							e.stopPropagation();
 							onToggleDayMode();
 						},
 						title: isDayMode ? "Switch to Night Mode" : "Switch to Day Mode",
-						className: `hud-theme-toggle pointer-events-auto flex items-center justify-center p-2.5 rounded-xl border transition-colors cursor-pointer active:scale-95 ${isDayMode ? "text-zinc-950 border-amber-500/70" : "text-zinc-200 hover:text-white border-white/15"}`,
-						children: isDayMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-5 h-5 sm:w-6 sm:h-6 text-zinc-950 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-5 h-5 sm:w-6 sm:h-6 text-indigo-300 shrink-0 stroke-[2.25]" })
-					}) })]
-				}),
-				showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "text-[9px] font-mono font-extrabold text-emerald-400 pt-0.5",
-					children: [fps, " FPS"]
+						className: `hud-theme-toggle pointer-events-auto flex items-center justify-center rounded-full border transition-colors cursor-pointer active:scale-95 ${isDayMode ? "text-zinc-950 border-amber-500/70" : "text-zinc-200 hover:text-white border-white/15"}`,
+						children: isDayMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-5 h-5 text-zinc-950 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-5 h-5 text-indigo-300 shrink-0" })
+					})]
 				})
 			]
 		}),
