@@ -663,6 +663,24 @@ class MainActivity : ComponentActivity() {
         var previewLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
         val wideLayout = resources.configuration.screenWidthDp >= 700
         val root = FrameLayout(this).apply { isClickable = true }
+        fun glassBackground(cornerRadiusDp: Int) = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0x99576578.toInt(), 0x80121D2B.toInt())
+        ).apply {
+            cornerRadius = dp(cornerRadiusDp).toFloat()
+            setStroke(dp(1), 0x66FFFFFF)
+        }
+        fun styleGlassButton(button: Button) {
+            button.backgroundTintList = null
+            button.background = glassBackground(18)
+            button.setTextColor(Color.WHITE)
+            button.isAllCaps = false
+            button.minWidth = 0
+            button.minimumWidth = 0
+            button.minHeight = dp(40)
+            button.minimumHeight = dp(40)
+            button.setPadding(dp(6), 0, dp(6), 0)
+        }
         val controls = LinearLayout(this).apply {
             orientation = if (wideLayout) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             setPadding(dp(10), dp(6), dp(10), dp(6))
@@ -673,15 +691,11 @@ class MainActivity : ComponentActivity() {
         val colorsColumn = column()
         val slidersColumn = column()
         val actionsColumn = column()
-        listOf(colorsColumn, slidersColumn, actionsColumn).forEachIndexed { index, view ->
-            controls.addView(view, if (wideLayout) {
-                LinearLayout.LayoutParams(0, -2, if (index == 2) 1.4f else 1f).apply {
-                    if (index > 0) marginStart = dp(16)
-                }
-            } else {
-                LinearLayout.LayoutParams(-1, -2)
-            })
-        }
+        val colorAndSliders = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        colorAndSliders.addView(colorsColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        colorAndSliders.addView(slidersColumn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
+        controls.addView(colorAndSliders, if (wideLayout) LinearLayout.LayoutParams(0, -2, 2f) else LinearLayout.LayoutParams(-1, -2))
+        controls.addView(actionsColumn, if (wideLayout) LinearLayout.LayoutParams(0, -2, 1.4f).apply { marginStart = dp(12) } else LinearLayout.LayoutParams(-1, -2))
         val title = TextView(this).apply {
             text = "Ambient Lights"
             setTextColor(Color.WHITE)
@@ -728,6 +742,7 @@ class MainActivity : ComponentActivity() {
                 background = GradientDrawable().apply {
                     setColor(color)
                     shape = GradientDrawable.OVAL
+                    setStroke(dp(1), 0x99FFFFFF.toInt())
                 }
                 setOnClickListener {
                     selectedColor = color
@@ -815,22 +830,18 @@ class MainActivity : ComponentActivity() {
         powerRow.addView(Button(this).apply {
             text = "On"
             textSize = 12f
-            setTextColor(Color.WHITE)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
+            styleGlassButton(this)
             setOnClickListener {
                 previewPowerOn = true
                 preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, true).apply()
                 updatePreview()
                 sendAmbientPower(true)
             }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
         powerRow.addView(Button(this).apply {
             text = "Off"
             textSize = 12f
-            setTextColor(Color.WHITE)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
+            styleGlassButton(this)
             setOnClickListener {
                 previewPowerOn = false
                 preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, false).apply()
@@ -843,10 +854,7 @@ class MainActivity : ComponentActivity() {
         navigationRow.addView(Button(this).apply {
             text = "Change controller"
             textSize = 12f
-            setTextColor(Color.WHITE)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
-            isAllCaps = false
+            styleGlassButton(this)
             setOnClickListener {
                 closeAmbientControls()
                 getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
@@ -856,22 +864,8 @@ class MainActivity : ComponentActivity() {
                 disconnectBleDevice()
                 requestBleDiscovery()
             }
-        }, LinearLayout.LayoutParams(0, -2, 1.5f))
-        navigationRow.addView(Button(this).apply {
-            text = "Close"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            minHeight = dp(40)
-            minimumHeight = dp(40)
-            isAllCaps = false
-            setOnClickListener { closeAmbientControls() }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         actionsColumn.addView(navigationRow)
-        listOf(powerRow, navigationRow).forEach { row ->
-            for (index in 0 until row.childCount) {
-                row.getChildAt(index).backgroundTintList = ColorStateList.valueOf(0x80000000.toInt())
-            }
-        }
 
         val scroll = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -879,23 +873,33 @@ class MainActivity : ComponentActivity() {
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
             }
         }.apply {
-            setBackgroundColor(0x80000000.toInt())
+            background = glassBackground(20)
+            isFillViewport = false
             addView(controls)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+            setMargins(dp(8), 0, dp(8), dp(8))
+        })
+        root.addView(Button(this).apply {
+            text = "Close"
+            textSize = 12f
+            styleGlassButton(this)
+            setOnClickListener { closeAmbientControls() }
+        }, FrameLayout.LayoutParams(dp(72), dp(40), Gravity.TOP or Gravity.END).apply {
+            setMargins(0, dp(8), dp(8), 0)
+        })
         var previousWidth = -1
         fun updateAmbientLayout(width: Int) {
             if (width <= 0) return
             val widthDp = (width / density).toInt()
             val isWide = widthDp >= 700
             controls.orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            listOf(colorsColumn, slidersColumn, actionsColumn).forEachIndexed { index, column ->
-                column.layoutParams = if (isWide) {
-                    LinearLayout.LayoutParams(0, -2, if (index == 2) 1.4f else 1f).apply {
-                        if (index > 0) marginStart = dp(16)
-                    }
-                } else LinearLayout.LayoutParams(-1, -2)
-            }
+            colorAndSliders.layoutParams = if (isWide) LinearLayout.LayoutParams(0, -2, 2f) else LinearLayout.LayoutParams(-1, -2)
+            actionsColumn.layoutParams = if (isWide) LinearLayout.LayoutParams(0, -2, 1.4f).apply { marginStart = dp(12) } else LinearLayout.LayoutParams(-1, -2)
+            val sideBySide = widthDp >= 280
+            colorAndSliders.orientation = if (sideBySide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            colorsColumn.layoutParams = if (sideBySide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
+            slidersColumn.layoutParams = if (sideBySide) LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) } else LinearLayout.LayoutParams(-1, -2)
         }
         root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
             val width = right - left
