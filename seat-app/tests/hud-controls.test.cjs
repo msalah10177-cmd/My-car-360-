@@ -57,4 +57,22 @@ assert.strictEqual(exits, 1);
 assert.strictEqual(modes, 1, "long press must not also switch modes");
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
+
+const fuelStart = source.indexOf("function formatDriveTime(");
+const fuelEnd = source.indexOf("\n// src/services/db.ts", fuelStart);
+assert(fuelStart >= 0 && fuelEnd > fuelStart);
+context.Fuel = "Fuel";
+vm.runInContext(source.slice(fuelStart, fuelEnd), context);
+const fuelHud = context.NativeCanbusHud({
+  snapshot: {
+    syuBound: true,
+    fuelRangeKm: 95,
+    trip: { distanceKm: null, avgConsumption: null, avgSpeedKmh: null, driveTimeMin: null },
+    maintenance: { oilKm: null }
+  },
+  isDayMode: false
+});
+const range = fuelHud.props.children[0];
+assert.strictEqual(range.props.style.transform, "translateX(-50%)");
+assert(!range.props.className.includes("-translate-x-1/2"), "range must not translate twice");
 console.log("HUD dock control checks passed");

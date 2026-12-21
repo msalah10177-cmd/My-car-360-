@@ -1,11 +1,10 @@
-# SEAT v1.0.40
+# SEAT v1.0.41
 
-- Groups quick views, 3D/Road mode and settings in a rounded bottom dock.
-  Tap the middle button to switch modes or hold it to exit, as before.
-- Gives the existing date, time, weather and speed HUD rounded, approximately
-  50%-transparent day/night cards and dock.
-- Keeps the ambient-light controls, GPS speed and reverse renderer pause from
-  the previous release. The dock does not integrate or control CarPlay apps.
+- Restores the previous date, weather, clock and speed HUD styling.
+- Keeps the translucent bottom dock and stretches it across the app window:
+  quick views on the left, 3D/Road in the center and settings on the right.
+- Centers the available remaining-range display above the middle button.
+- Retains the ambient controls and reverse rendering behavior.
 
 The layout and reverse behavior require testing on the head unit. Debug APKs
 signed with a different key may require uninstalling the old app, potentially

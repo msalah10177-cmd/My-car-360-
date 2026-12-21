@@ -57482,7 +57482,11 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 		className: "pointer-events-none absolute inset-0 z-20 select-none",
 		children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `hud-info hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-none absolute z-20 flex flex-col gap-1 select-none font-bold`,
+			className: "pointer-events-none absolute left-0 top-0 select-none",
+			style: { width: "113.64%", height: "113.64%", transform: "scale(0.88)", transformOrigin: "top left" },
+			children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1 p-2.5 sm:p-3.5 md:p-4 select-none font-bold",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex justify-between items-center w-full",
@@ -57574,7 +57578,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 							onToggleDayMode();
 						},
 						title: isDayMode ? "Switch to Night Mode" : "Switch to Day Mode",
-						className: `hud-theme-toggle pointer-events-auto flex items-center justify-center p-2.5 rounded-xl border transition-colors cursor-pointer active:scale-95 ${isDayMode ? "text-zinc-950 border-amber-500/70" : "text-zinc-200 hover:text-white border-white/15"}`,
+						className: `pointer-events-auto flex items-center justify-center p-2.5 rounded-xl border transition-colors cursor-pointer active:scale-95 ${isDayMode ? "bg-amber-400/95 hover:bg-amber-400 text-zinc-950 border-amber-500/70" : "bg-zinc-950/90 hover:bg-zinc-900 text-zinc-200 hover:text-white border-white/15"}`,
 						children: isDayMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-5 h-5 sm:w-6 sm:h-6 text-zinc-950 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-5 h-5 sm:w-6 sm:h-6 text-indigo-300 shrink-0 stroke-[2.25]" })
 					}) })]
 				}),
@@ -57585,26 +57589,26 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			]
 		}),
 		showSpeedometer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `hud-speed hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-none absolute z-20 flex flex-col items-center select-none font-bold`,
+			className: "pointer-events-none absolute left-1/2 -translate-x-1/2 ml-3 sm:ml-4 top-22 sm:top-25 md:top-28 z-20 flex flex-col items-center select-none font-bold",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				onClick: (e) => {
 					e.stopPropagation();
 					onToggleSpeedUnit();
 				},
 				title: "Click to toggle between KM/H and MPH",
-				className: "pointer-events-auto flex items-baseline justify-center cursor-pointer group px-2.5 py-0.5 rounded-xl transition-transform active:scale-95",
+				className: "pointer-events-auto flex items-baseline justify-center translate-x-2 cursor-pointer group px-2.5 py-0.5 rounded-xl transition-transform active:scale-95",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					className: `text-3xl sm:text-4xl md:text-5xl font-black font-digital leading-none tracking-tighter ${mainTextColor}`,
 					children: speed ?? "--"
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "ml-1.5 flex flex-col items-start self-center",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: `hud-speed-unit px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono font-extrabold uppercase tracking-wider ${isDayMode ? "text-white border-zinc-700" : "border-white/20 text-zinc-100"}`,
+						className: `px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono font-extrabold uppercase tracking-wider ${isDayMode ? "bg-zinc-900 text-white border-zinc-700" : "bg-zinc-900/85 border-white/20 text-zinc-100"}`,
 						children: speedUnit === "kmh" ? "km/h" : "mph"
 					})
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: `hud-compass flex items-center space-x-1 text-[9px] sm:text-[10px] font-mono font-extrabold tracking-tight px-2 py-0.5 rounded-full mt-0.5 ${isDayMode ? "text-zinc-950 border border-zinc-400/50" : "text-zinc-100 border border-white/15"}`,
+				className: `flex items-center space-x-1 text-[9px] sm:text-[10px] font-mono font-extrabold tracking-tight px-2 py-0.5 rounded-full mt-0.5 ${isDayMode ? "bg-zinc-200/90 text-zinc-950 border border-zinc-400/50" : "bg-zinc-950/85 text-zinc-100 border border-white/15"}`,
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Navigation, {
 						className: "w-2.5 h-2.5 text-cyan-400 stroke-[2.5]",
@@ -57620,6 +57624,8 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					})
 				]
 			})]
+		})
+			]
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
@@ -58057,7 +58063,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	}), isVisible && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		onClick: (e) => e.stopPropagation(),
 		style: { bottom: "calc(72px + env(safe-area-inset-bottom, 0px))" },
-		className: "hud-settings absolute left-1/2 -translate-x-1/2 z-30 w-[88%] max-w-md border border-white/15 rounded-xl shadow-2xl overflow-hidden transition-all duration-200 animate-in fade-in",
+		className: "absolute left-1/2 -translate-x-1/2 z-30 w-[88%] max-w-md bg-zinc-950/96 border border-white/15 rounded-xl shadow-2xl overflow-hidden transition-all duration-200 animate-in fade-in",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center justify-between px-2 py-1.5 border-b border-white/10 bg-black/50",
@@ -59103,7 +59109,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 					},
 					title: "Connect to ambient light controller",
 					"aria-label": "Connect to ambient light controller",
-					className: `hud-shortcut flex h-12 w-12 items-center justify-center rounded-full border shadow-lg transition-colors cursor-pointer active:scale-95 ${isDayMode ? "text-white border-zinc-700" : "text-zinc-200 border-white/15"}`,
+					className: `flex h-12 w-12 items-center justify-center rounded-full border shadow-lg transition-colors cursor-pointer active:scale-95 ${isDayMode ? "bg-zinc-900/90 text-white border-zinc-700" : "bg-zinc-950/90 text-zinc-200 border-white/15"}`,
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 						xmlns: "http://www.w3.org/2000/svg",
 						viewBox: "0 0 24 24",
@@ -59879,14 +59885,13 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
 	const isCriticalFuel = fuelRangeKm !== null && fuelRangeKm < 40;
 	const hasTripOrFuel = fuelRangeKm !== null;
-	const surfaceClass = isDayMode ? "hud-surface hud-surface-day text-zinc-950" : "hud-surface hud-surface-night text-white";
+	const surfaceClass = isDayMode ? "bg-white/92 text-zinc-950 border-zinc-300 shadow-lg" : "bg-zinc-950/88 text-white border-white/15 shadow-xl";
 	const mutedClass = isDayMode ? "text-zinc-600" : "text-zinc-400";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [hasTripOrFuel && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `pointer-events-none absolute left-1/2 -translate-x-1/2 z-20 flex items-center justify-center rounded-full border px-1.5 py-0.5 select-none ${surfaceClass}`,
+		className: `pointer-events-none absolute left-1/2 z-20 flex items-center justify-center rounded-full border px-1.5 py-0.5 select-none ${surfaceClass}`,
 		style: {
 			bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(72px + env(safe-area-inset-bottom, 0px))",
-			transform: "translateX(-50%) scale(0.9)",
-			transformOrigin: "center bottom"
+			transform: "translateX(-50%)"
 		},
 		children: [
 			fuelRangeKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
