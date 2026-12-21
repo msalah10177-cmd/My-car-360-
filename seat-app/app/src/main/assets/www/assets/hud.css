@@ -19,7 +19,7 @@
   left: 10px;
   right: 10px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -40,6 +40,13 @@
   line-height: 1.15;
 }
 
+.hud-date-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
 .hud-date-value {
   font-size: clamp(10px, 1.3vw, 16px);
   line-height: 1.1;
@@ -47,8 +54,23 @@
 }
 
 .hud-clock {
+  flex-direction: row;
   align-items: center;
-  text-align: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.hud-clock-content {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.hud-greeting {
+  white-space: nowrap;
 }
 
 .hud-clock-value {
@@ -61,14 +83,9 @@
   font-size: .5em;
 }
 
-.hud-weather {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .hud-weather-value {
   display: flex;
+  align-self: flex-start;
   align-items: center;
   gap: 2px;
   font-size: clamp(12px, 1.5vw, 18px);
@@ -82,20 +99,24 @@
 }
 
 @media (max-width: 720px) {
-  .hud-info {
-    grid-template-columns: minmax(0, .9fr) minmax(0, .9fr) minmax(0, 1.2fr);
-  }
-
-  .hud-weather {
-    padding-left: 5px;
-    padding-right: 5px;
-  }
-
   .hud-theme-toggle {
     width: 32px;
     height: 32px;
     flex-basis: 32px;
   }
+}
+
+.hud-low-fuel-icon {
+  color: #fbbf24;
+  animation: hud-fuel-flash 1s ease-in-out infinite;
+}
+
+@keyframes hud-fuel-flash {
+  50% { opacity: .25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-low-fuel-icon { animation: none; }
 }
 
 .hud-speed {

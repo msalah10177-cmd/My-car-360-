@@ -24,7 +24,7 @@ const context = {
     setTimeout: (callback, delay) => { assert.strictEqual(delay, 700); timer = callback; return 1; },
     clearTimeout: () => { timer = null; }
   },
-  Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon"
+  Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
@@ -70,15 +70,15 @@ const widgetHud = context.ClockHUD({
   onToggleDayMode: () => themeToggles++
 });
 const info = widgetHud.props.children.find(child => child && child.props.className?.includes("hud-info"));
-const [date, clock, weather] = info.props.children;
+const [date, clock] = info.props.children;
+assert.strictEqual(info.props.children.length, 2);
 assert(date.props.className.includes("hud-date"));
 assert(clock.props.className.includes("hud-clock"));
-assert(weather.props.className.includes("hud-weather"));
-for (const widget of [date, clock, weather]) assert(widget.props.className.includes("hud-surface-night"));
-const clockParts = clock.props.children[0].props.children;
+for (const widget of [date, clock]) assert(widget.props.className.includes("hud-surface-night"));
+const clockParts = clock.props.children[0].props.children[0].props.children;
 assert(clockParts.some(part => part && part.props?.className === "hud-clock-seconds"));
-weather.props.children[0].props.onClick(event);
-weather.props.children[1].props.onClick(event);
+date.props.children[1].props.onClick(event);
+clock.props.children[1].props.onClick(event);
 assert.strictEqual(tempToggles, 1);
 assert.strictEqual(themeToggles, 1);
 
@@ -87,16 +87,49 @@ const fuelEnd = source.indexOf("\n// src/services/db.ts", fuelStart);
 assert(fuelStart >= 0 && fuelEnd > fuelStart);
 context.Fuel = "Fuel";
 vm.runInContext(source.slice(fuelStart, fuelEnd), context);
-const fuelHud = context.NativeCanbusHud({
-  snapshot: {
+const snapshot = {
     syuBound: true,
     fuelRangeKm: 95,
     trip: { distanceKm: null, avgConsumption: null, avgSpeedKmh: null, driveTimeMin: null },
     maintenance: { oilKm: null }
-  },
+};
+let fuelSettings = 0;
+const fuelHud = context.NativeCanbusHud({
+  snapshot,
   isDayMode: false
 });
 const range = fuelHud.props.children[0];
 assert.strictEqual(range.props.style.transform, "translateX(-50%)");
 assert(!range.props.className.includes("-translate-x-1/2"), "range must not translate twice");
+for (const [km, low] of [[81, false], [80, true], [39, true], [0, true]]) {
+  const hud = context.NativeCanbusHud({
+    snapshot: { ...snapshot, fuelRangeKm: km },
+    isDayMode: false,
+    onOpenSettings: () => fuelSettings++
+  });
+  const button = hud.props.children[0].props.children[0];
+  assert.strictEqual(button.props.disabled, !low);
+  assert.strictEqual(button.props.children[0].props.className.includes("hud-low-fuel-icon"), low);
+  if (low) button.props.onClick();
+}
+assert.strictEqual(fuelSettings, 3);
+const fallbackHud = context.NativeCanbusHud({
+  snapshot: { ...snapshot, syuBound: false, fuelRangeKm: null },
+  fallbackFuelRangeKm: 65,
+  isLowFuelAlert: true,
+  onOpenSettings: () => fuelSettings++
+});
+assert.strictEqual(fallbackHud.props.children[0].props.children[0].props.title, "65 km remaining");
+const missingNativeRange = context.NativeCanbusHud({
+  snapshot: { ...snapshot, fuelRangeKm: null },
+  fallbackFuelRangeKm: 30,
+  isLowFuelAlert: true
+});
+assert.strictEqual(missingNativeRange.props.children[0].props.children[0].props.title, "30 km remaining");
+assert(context.NativeCanbusHud({
+  snapshot: { ...snapshot, syuBound: false, fuelRangeKm: null },
+  fallbackFuelRangeKm: 100,
+  isLowFuelAlert: false
+}).props.children[0] === false);
+assert(!source.includes('title: `Need to Re-Fuel ('), "low fuel must not create a separate popup");
 console.log("HUD dock control checks passed");

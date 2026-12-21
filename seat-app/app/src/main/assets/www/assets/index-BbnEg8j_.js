@@ -57486,10 +57486,22 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: `hud-widget hud-date hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `hud-widget-label ${mutedTextColor}`, children: dayName }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-							className: `hud-date-value ${mainTextColor}`,
-							children: [dateNum, " ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: currentTheme.accentTextColor }, children: monthName }), " ", yearNum]
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hud-date-row",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `hud-widget-label ${mutedTextColor}`, children: dayName }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: `hud-date-value ${mainTextColor}`,
+									children: [dateNum, " ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: currentTheme.accentTextColor }, children: monthName }), " ", yearNum]
+								})
+							]
+						}),
+						weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
+							title: "Click to toggle °C / °F",
+							className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
+							children: [renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature, "°", weather.tempUnit]
 						})
 					]
 				}),
@@ -57497,25 +57509,18 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					className: `hud-widget hud-clock hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: `hud-clock-value ${mainTextColor}`,
-							children: [hoursStr, ":", minutesStr,
-								showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: currentTheme.accentTextColor }, children: [":", secondsStr] }),
-								!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-clock-seconds", children: ampm })]
+							className: "hud-clock-content",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: `hud-clock-value ${mainTextColor}`,
+									children: [hoursStr, ":", minutesStr,
+										showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: currentTheme.accentTextColor }, children: [":", secondsStr] }),
+										!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-clock-seconds", children: ampm })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: currentTheme.accentTextColor }, children: greetingMessage }),
+								showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label text-emerald-400", children: [fps, " FPS"] })
+							]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: currentTheme.accentTextColor }, children: greetingMessage }),
-						showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label text-emerald-400", children: [fps, " FPS"] })
-					]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: `hud-widget hud-weather hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
-					children: [
-					weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-						type: "button",
-						onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
-						title: "Click to toggle °C / °F",
-						className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
-						children: [renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature, "°", weather.tempUnit]
-					}),
 					onToggleDayMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: (e) => {
@@ -59818,11 +59823,10 @@ function formatDriveTime(minutes) {
 	const m = totalMin % 60;
 	return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
 }
-var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false }) => {
-	if (!snapshot.syuBound) return null;
-	const { fuelRangeKm, trip, maintenance } = snapshot;
+var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, onOpenSettings }) => {
+	const { trip, maintenance } = snapshot;
+	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
-	const isCriticalFuel = fuelRangeKm !== null && fuelRangeKm < 40;
 	const hasTripOrFuel = fuelRangeKm !== null;
 	const surfaceClass = isDayMode ? "hud-surface hud-surface-day text-zinc-950" : "hud-surface hud-surface-night text-white";
 	const mutedClass = isDayMode ? "text-zinc-600" : "text-zinc-400";
@@ -59833,11 +59837,15 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 			transform: "translateX(-50%)"
 		},
 		children: [
-			fuelRangeKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "flex items-center space-x-1",
+			fuelRangeKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				disabled: !isLowFuel,
+				onClick: isLowFuel ? onOpenSettings : void 0,
+				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; open settings` : `${Math.round(fuelRangeKm)} km remaining`,
+				className: `flex items-center space-x-1 ${isLowFuel ? "pointer-events-auto cursor-pointer" : ""}`,
 				title: `${Math.round(fuelRangeKm)} km remaining`,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isCriticalFuel ? "text-red-500" : isLowFuel ? "text-amber-500" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: `font-digital text-[10px] font-black tabular-nums ${isCriticalFuel ? "text-red-500" : isLowFuel ? "text-amber-500" : "text-emerald-400"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: `font-digital text-[10px] font-black tabular-nums ${isLowFuel ? "text-amber-500" : "text-emerald-400"}`,
 					children: [Math.round(fuelRangeKm), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: `ml-0.5 text-[8px] font-mono ${mutedClass}`,
 						children: "km"
@@ -59907,7 +59915,7 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 					})
 				]
 			}),
-			maintenance.oilKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			snapshot.syuBound && maintenance.oilKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center justify-between pt-1.5 border-t border-current/10 text-[10px]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 					className: `flex items-center space-x-1 ${mutedClass}`,
@@ -60830,17 +60838,11 @@ function App() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
 				snapshot: nativeCanbus.snapshot,
 				isDayMode,
-				isControlsVisible: controlsVisible
+				isControlsVisible: controlsVisible,
+				fallbackFuelRangeKm: fuelRemainingKm,
+				isLowFuelAlert,
+				onOpenSettings: handleToggleUI
 			}),
-			isLowFuelAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: handleToggleUI,
-					title: `Need to Re-Fuel (${Math.round(fuelRemainingKm)} KM left) • Tap to open menu`,
-					"aria-label": "Low fuel range; open settings",
-					style: { position: "absolute", left: "50%", bottom: "calc(94px + env(safe-area-inset-bottom, 0px))", transform: "translateX(-50%)", zIndex: 30 },
-					className: `pointer-events-auto flex items-center justify-center p-2 rounded-xl bg-zinc-950/95 border shadow-[0_0_16px_rgba(245,158,11,0.55)] animate-pulse cursor-pointer active:scale-95 ${fuelRemainingKm < 40 ? "border-red-500 text-red-400 shadow-[0_0_16px_rgba(239,68,68,0.55)]" : "border-amber-400 text-amber-300"}`,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `w-3.5 h-3.5 shrink-0 ${fuelRemainingKm < 40 ? "text-red-400" : "text-amber-300"}` })
-				}),
 			isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleToggleUI,
