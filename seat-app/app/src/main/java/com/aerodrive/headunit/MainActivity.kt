@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isWebReady: Boolean = false
     private var sceneActive = false
-    private val sceneVisibility = SceneVisibility()
+    private var reverseActive = false
     private var floatingReturnButton: View? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
@@ -406,8 +406,8 @@ class MainActivity : ComponentActivity() {
             this,
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
             { active ->
-                sceneVisibility.reverseActive = active
-                updateSceneActive()
+                reverseActive = active
+                dispatchSceneActive()
             }
         )
 
@@ -536,14 +536,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        sceneVisibility.windowVisible = true
-        updateSceneActive()
+        setSceneActive(true)
     }
 
     override fun onResume() {
         super.onResume()
-        sceneVisibility.windowVisible = true
-        updateSceneActive()
+        setSceneActive(true)
         bleMainHandler.removeCallbacks(ambientSchedule)
         bleMainHandler.post(ambientSchedule)
         bleMainHandler.removeCallbacks(retryAmbientConnection)
@@ -557,19 +555,16 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        sceneVisibility.windowVisible = isInMultiWindowMode || windowWidthFraction(appLayout.width) < 0.6f
-        updateSceneActive()
+        setSceneActive(isInMultiWindowMode || windowWidthFraction(appLayout.width) < 0.6f)
         super.onPause()
     }
 
     override fun onStop() {
-        sceneVisibility.windowVisible = false
-        updateSceneActive()
+        setSceneActive(false)
         super.onStop()
     }
 
-    private fun updateSceneActive() {
-        val active = sceneVisibility.shouldRender()
+    private fun setSceneActive(active: Boolean) {
         if (sceneActive == active) return
         sceneActive = active
         dispatchSceneActive()
@@ -578,7 +573,7 @@ class MainActivity : ComponentActivity() {
     private fun dispatchSceneActive() {
         if (!isWebReady) return
         webView.evaluateJavascript(
-            "window.__aeroSceneActive = $sceneActive; window.__aeroSetSceneActive?.($sceneActive);",
+            "window.__aeroSceneActive = $sceneActive; window.__aeroReverseActive = $reverseActive; window.dispatchEvent(new Event('aerodrive:scene-activity'));",
             null
         )
     }

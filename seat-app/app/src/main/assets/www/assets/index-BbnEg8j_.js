@@ -55104,6 +55104,14 @@ function createRenderSuspensionController(targetElement, onChange) {
 	let gpuProbeRafId2 = 0;
 	let consecutiveHealthyProbes = 0;
 	const computeState = () => {
+		if (window.__aeroReverseActive === true) return {
+			suspended: true,
+			reason: "reverse"
+		};
+		if (window.__aeroSceneActive === false) return {
+			suspended: true,
+			reason: "background"
+		};
 		if (isGpuContended) return {
 			suspended: true,
 			reason: "gpu_contention"
@@ -55145,7 +55153,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 		if (suspended !== currentSuspendedState || reason !== currentReason) {
 			currentSuspendedState = suspended;
 			currentReason = reason;
-			syncBodyClass(currentSuspendedState);
+			syncBodyClass(currentSuspendedState && reason !== "reverse" && reason !== "background");
 			onChange(currentSuspendedState, currentReason);
 		}
 	};
@@ -55300,10 +55308,11 @@ function createRenderSuspensionController(targetElement, onChange) {
 	window.addEventListener("pageshow", handleResumeOrShow, { passive: true });
 	window.addEventListener("pointerdown", handleUserInteractionWake, { passive: true });
 	window.addEventListener("touchstart", handleUserInteractionWake, { passive: true });
+	window.addEventListener("aerodrive:scene-activity", evaluate);
 	const initialState = computeState();
 	currentSuspendedState = initialState.suspended;
 	currentReason = initialState.reason;
-	syncBodyClass(currentSuspendedState);
+	syncBodyClass(currentSuspendedState && currentReason !== "reverse" && currentReason !== "background");
 	return {
 		isSuspended: () => currentSuspendedState,
 		getReason: () => currentReason,
@@ -55327,6 +55336,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 			window.removeEventListener("pageshow", handleResumeOrShow);
 			window.removeEventListener("pointerdown", handleUserInteractionWake);
 			window.removeEventListener("touchstart", handleUserInteractionWake);
+			window.removeEventListener("aerodrive:scene-activity", evaluate);
 			syncBodyClass(false);
 		}
 	};
@@ -56028,7 +56038,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				try {
 					renderer.getContext().flush();
 				} catch {}
-				if (reason === "hidden" || reason === "lifecycle" || reason === "gpu_contention" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
+				if (reason === "reverse" || reason === "background" || reason === "hidden" || reason === "lifecycle" || reason === "gpu_contention" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
 			} else {
 				renderer.domElement.style.visibility = "visible";
 				const resumeNow = performance.now();
@@ -56042,7 +56052,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		suspensionControllerRef = suspensionController;
 		isSuspendedRef.current = suspensionController.isSuspended();
 		if (!isSuspendedRef.current) startRenderLoop();
-		else renderer.render(scene, camera);
+		else renderer.domElement.style.visibility = "hidden";
 		return () => {
 			isDisposed = true;
 			wakeRenderLoopRef.current = null;
@@ -56320,7 +56330,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				controlsRef.current.target.copy(welcomeStartLookAtRef.current);
 				controlsRef.current.update();
 			}
-			if (rendererRef.current && cameraRef.current && sceneRef.current) {
+			if (rendererRef.current && cameraRef.current && sceneRef.current && !isSuspendedRef.current) {
 				rendererRef.current.renderLists.dispose();
 				rendererRef.current.render(sceneRef.current, cameraRef.current);
 			}
@@ -60320,17 +60330,6 @@ function getAmbientWallpaperTheme(color, hour) {
 }
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
-	const [sceneEnabled, setSceneEnabled] = (0, import_react.useState)(() => window.__aeroSceneActive !== false);
-	(0, import_react.useEffect)(() => {
-		const setActive = (active) => {
-			(0, require_react_dom().flushSync)(() => setSceneEnabled(Boolean(active)));
-		};
-		window.__aeroSetSceneActive = setActive;
-		setSceneEnabled(window.__aeroSceneActive !== false);
-		return () => {
-			if (window.__aeroSetSceneActive === setActive) delete window.__aeroSetSceneActive;
-		};
-	}, []);
 	const [ambientWallpaper, setAmbientWallpaper] = (0, import_react.useState)(() => window.__aeroAmbientWallpaper || { enabled: false });
 	const [autoDayNight, setAutoDayNight] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_auto_day_night_v2") === "true";
@@ -60797,7 +60796,7 @@ function App() {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: `fixed inset-0 w-full h-full overflow-hidden select-none transition-colors duration-200 ${isDayMode ? "bg-white" : "bg-black"}`,
 		children: [
-			sceneEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeCanvas, {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeCanvas, {
 				sceneSnapshotRef,
 				currentTheme,
 				customColorHex,
