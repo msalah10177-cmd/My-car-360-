@@ -23,12 +23,20 @@
 }
 
 .hud-speed {
-  top: clamp(110px, 23vh, 142px);
+  top: clamp(120px, 23vh, 142px);
   left: 50%;
   transform: translateX(-50%);
   min-width: 104px;
   padding: 5px 10px 6px;
   border-radius: 20px;
+}
+
+@media (min-width: 640px) {
+  .hud-speed { top: clamp(125px, 23vh, 142px); }
+}
+
+@media (min-width: 1024px) {
+  .hud-speed { top: 142px; }
 }
 
 .hud-dock {
@@ -97,6 +105,10 @@
   }
 
   .hud-speed {
-    top: 98px;
+    padding: 3px 6px;
+  }
+
+  .hud-speed > div:first-child > span:first-child {
+    font-size: 24px;
   }
 }
