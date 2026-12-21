@@ -89,6 +89,9 @@ class MainActivity : ComponentActivity() {
     // Split camera 50/50 view
     private var splitCameraController: SplitCameraController? = null
     
+    // OpenGL Surface for Phase 1 rendering
+    private var glSurfaceView: AeroDriveGLSurfaceView? = null
+    
     // UI Navigation Controller for multi-mode support
     private var uiNavigationController: UINavigationController? = null
     private var mainContainer: android.widget.FrameLayout? = null
@@ -461,6 +464,16 @@ class MainActivity : ComponentActivity() {
         // Create main container for multi-mode UI
         mainContainer = android.widget.FrameLayout(this).apply {
             id = R.id.main_container
+            setBackgroundColor(Color.BLACK)
+            
+            // Add OpenGL Surface (Phase 1 - bottom layer)
+            glSurfaceView = AeroDriveGLSurfaceView(this@MainActivity)
+            addView(glSurfaceView, android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            ))
+            
+            // Add WebView on top
             addView(webView, android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -486,13 +499,18 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         removeFloatingReturnButton()
         applyImmersiveFullscreen()
+        glSurfaceView?.onResume()
         webView.onResume()
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
         }
     }
 
-    override fun onDestroy() {
+    override fun onPause() {
+        glSurfaceView?.onPause()
+        webView.onPause()
+        super.onPause()
+    }
         bleMainHandler.removeCallbacks(finishBleScan)
         stopBleScan()
         disconnectBleDevice()
