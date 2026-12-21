@@ -1,16 +1,14 @@
-# SEAT v1.0.37
+# SEAT v1.0.38
 
-- The ambient controls adapt to narrower windows, including 37% split-screen layouts.
-  Use the Compact button if your launcher does not report the display size correctly.
-- When Android reports SEAT is covered or stopped, the WebGL scene is released and
-  the model and last view are restored when the app becomes visible again.
-- Removed the experimental camera, parking-sensor, CarPlay and CAN capture screens.
-  The factory camera and a separately launched CarLink app remain independent.
-- Keeps the existing WebGL renderer and its graphics controls. GPS speed and the
-  existing vehicle dashboard data remain available.
+- Restores the FYT reverse signal listener used by v1.0.25. While reverse is
+  active, the 3D scene is unloaded; it reloads with the previous view after
+  reverse ends and SEAT is visible. The factory camera remains independent.
+- Removes the Compact switch. The interior preview fills the app window, with
+  smaller controls in a 50%-opaque, scrollable panel over the interior.
+- Retains GPS speed, dashboard data, and existing WebGL performance settings.
 
-The scene lifecycle and split layout have not been tested on the head unit. Some
-factory camera overlays may not notify Android that SEAT is covered, so automatic
-unloading and camera performance cannot be guaranteed. Test while parked first.
-Debug APKs may require uninstalling an existing build with a different signature,
-which can erase its settings.
+Reverse detection depends on the FYT head unit reporting main-module signal 12.
+Neither it nor the ambient layout has been tested on the head unit. Test while
+parked first; actual memory savings and camera performance cannot be guaranteed.
+The model file buffer remains in memory for restoration. Debug APKs signed with a
+different key may require uninstalling the old app, potentially erasing settings.

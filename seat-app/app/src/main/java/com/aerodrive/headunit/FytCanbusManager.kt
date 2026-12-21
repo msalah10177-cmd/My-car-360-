@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.util.Log
 import com.syu.ipc.IModuleCallback
 import com.syu.ipc.IRemoteModule
 import com.syu.ipc.IRemoteToolkit
@@ -20,10 +21,13 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class FytCanbusManager(
     private val context: Context,
-    private val onSnapshotUpdate: (jsonPayload: String) -> Unit
+    private val onSnapshotUpdate: (jsonPayload: String) -> Unit,
+    private val onReverseUpdate: (active: Boolean) -> Unit
 ) {
     companion object {
+        private const val MODULE_CODE_MAIN = 0
         private const val MODULE_CODE_CANBUS = 7
+        private const val MAIN_REVERSE_CODE = 12
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
@@ -35,6 +39,7 @@ class FytCanbusManager(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var toolkit: IRemoteToolkit? = null
     private var canbusModule: IRemoteModule? = null
+    private var mainModule: IRemoteModule? = null
 
     @Volatile
     var isSyuBound: Boolean = false
@@ -60,6 +65,16 @@ class FytCanbusManager(
         }
     }
 
+    private val mainCallback = object : IModuleCallback.Stub() {
+        override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
+            if (updateCode != MAIN_REVERSE_CODE) return
+            val active = (ints?.firstOrNull() ?: return) != 0
+            mainHandler.post {
+                if (isStarted && isSyuBound) onReverseUpdate(active)
+            }
+        }
+    }
+
     private fun scheduleDispatch() {
         if (dispatchScheduled) return
         dispatchScheduled = true
@@ -76,6 +91,17 @@ class FytCanbusManager(
                 toolkit = tk
                 canbusModule = tk.getRemoteModule(MODULE_CODE_CANBUS)
                 isSyuBound = true
+                try {
+                    mainModule = tk.getRemoteModule(MODULE_CODE_MAIN)
+                    val module = mainModule
+                    if (module == null) {
+                        Log.w("AeroDrive", "FYT main module unavailable; reverse detection disabled")
+                    } else {
+                        module.register(mainCallback, MAIN_REVERSE_CODE, 1)
+                    }
+                } catch (error: Exception) {
+                    Log.w("AeroDrive", "Unable to subscribe to FYT reverse signal", error)
+                }
 
                 canbusModule?.let { cb ->
                     for (code in 0..255) {
@@ -94,6 +120,8 @@ class FytCanbusManager(
             isSyuBound = false
             toolkit = null
             canbusModule = null
+            mainModule = null
+            onReverseUpdate(false)
             if (isStarted) {
                 mainHandler.postDelayed({ bindSyuService() }, 3000)
             }
@@ -109,6 +137,11 @@ class FytCanbusManager(
     fun stop() {
         isStarted = false
         mainHandler.removeCallbacksAndMessages(null)
+        try {
+            mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to unsubscribe from FYT reverse signal", error)
+        }
         try {
             if (isSyuBound) {
                 context.unbindService(connection)

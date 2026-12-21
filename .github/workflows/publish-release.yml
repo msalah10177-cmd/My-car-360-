@@ -43,9 +43,9 @@ jobs:
           test -x "$sdkmanager_path" || { echo "Android SDK manager was not found" >&2; exit 1; }
           "$sdkmanager_path" "platforms;android-34" "build-tools;34.0.0"
           gradle assembleDebug --no-daemon --max-workers=2
-          mkdir -p "$RUNNER_TEMP/sizing-test"
-          javac -cp app/build/tmp/kotlin-classes/debug -d "$RUNNER_TEMP/sizing-test" tests/AmbientSizingTest.java
-          java -cp "$RUNNER_TEMP/sizing-test:app/build/tmp/kotlin-classes/debug" com.aerodrive.headunit.AmbientSizingTest
+          mkdir -p "$RUNNER_TEMP/scene-test"
+          javac -cp app/build/tmp/kotlin-classes/debug -d "$RUNNER_TEMP/scene-test" tests/SceneVisibilityTest.java
+          java -cp "$RUNNER_TEMP/scene-test:app/build/tmp/kotlin-classes/debug" com.aerodrive.headunit.SceneVisibilityTest
           version_name="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)"
           version_code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)"
           test -n "$version_name" && test -n "$version_code"

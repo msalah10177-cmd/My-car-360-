@@ -85,7 +85,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var canbusManager: FytCanbusManager
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isWebReady: Boolean = false
-    private var sceneActive = true
+    private var sceneActive = false
+    private val sceneVisibility = SceneVisibility()
     private var floatingReturnButton: View? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
@@ -401,9 +402,14 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestLocationPermissionsIfNeeded()
 
-        canbusManager = FytCanbusManager(this) { jsonPayload ->
-            dispatchCanbusSnapshot(jsonPayload)
-        }
+        canbusManager = FytCanbusManager(
+            this,
+            { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
+            { active ->
+                sceneVisibility.reverseActive = active
+                updateSceneActive()
+            }
+        )
 
         val assetLoader = WebViewAssetLoader.Builder()
             .setDomain("aerodrive.local")
@@ -530,12 +536,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        setSceneActive(true)
+        sceneVisibility.windowVisible = true
+        updateSceneActive()
     }
 
     override fun onResume() {
         super.onResume()
-        setSceneActive(true)
+        sceneVisibility.windowVisible = true
+        updateSceneActive()
         bleMainHandler.removeCallbacks(ambientSchedule)
         bleMainHandler.post(ambientSchedule)
         bleMainHandler.removeCallbacks(retryAmbientConnection)
@@ -549,19 +557,19 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        val manualCompact = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_COMPACT, false)
-        if (!isInMultiWindowMode && !manualCompact && windowWidthFraction(appLayout.width) >= 0.6f) {
-            setSceneActive(false)
-        }
+        sceneVisibility.windowVisible = isInMultiWindowMode || windowWidthFraction(appLayout.width) < 0.6f
+        updateSceneActive()
         super.onPause()
     }
 
     override fun onStop() {
-        setSceneActive(false)
+        sceneVisibility.windowVisible = false
+        updateSceneActive()
         super.onStop()
     }
 
-    private fun setSceneActive(active: Boolean) {
+    private fun updateSceneActive() {
+        val active = sceneVisibility.shouldRender()
         if (sceneActive == active) return
         sceneActive = active
         dispatchSceneActive()
@@ -662,7 +670,7 @@ class MainActivity : ComponentActivity() {
         val root = FrameLayout(this).apply { isClickable = true }
         val controls = LinearLayout(this).apply {
             orientation = if (wideLayout) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
         fun column() = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -682,7 +690,7 @@ class MainActivity : ComponentActivity() {
         val title = TextView(this).apply {
             text = "Ambient Lights"
             setTextColor(Color.WHITE)
-            textSize = 20f
+            textSize = 16f
         }
         colorsColumn.addView(title)
         val preview = AmbientInteriorView(this, selectedColor, if (previewPowerOn) previewLevel else 0)
@@ -700,7 +708,11 @@ class MainActivity : ComponentActivity() {
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = "Choose one of 64 colors"
         }
-        slidersColumn.addView(TextView(this).apply { text = "64 colors"; setTextColor(Color.WHITE) })
+        slidersColumn.addView(TextView(this).apply {
+            text = "64 colors"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+        })
         slidersColumn.addView(colorSlider)
         val colorPresets = listOf(
             "Red" to Color.RED,
@@ -727,7 +739,7 @@ class MainActivity : ComponentActivity() {
                     updatePreview()
                     sendAmbientColor(color)
                 }
-            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+            }, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
                 marginEnd = dp(6)
                 topMargin = dp(6)
             })
@@ -743,7 +755,10 @@ class MainActivity : ComponentActivity() {
             override fun onStartTrackingTouch(bar: SeekBar) {}
             override fun onStopTrackingTouch(bar: SeekBar) { sendAmbientColor(selectedColor) }
         })
-        val brightnessLabel = TextView(this).apply { setTextColor(Color.LTGRAY) }
+        val brightnessLabel = TextView(this).apply {
+            setTextColor(Color.LTGRAY)
+            textSize = 12f
+        }
         slidersColumn.addView(brightnessLabel)
         val brightness = SeekBar(this).apply {
             max = 10
@@ -764,12 +779,14 @@ class MainActivity : ComponentActivity() {
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val autoBrightness = Switch(this).apply {
             text = "Auto brightness"
+            textSize = 12f
             setTextColor(Color.WHITE)
             isChecked = preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)
         }
         toggles.addView(autoBrightness, LinearLayout.LayoutParams(-1, -2))
         val wallpaperSync = Switch(this).apply {
             text = "Match wallpaper"
+            textSize = 12f
             setTextColor(Color.WHITE)
             isChecked = preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false)
         }
@@ -802,6 +819,10 @@ class MainActivity : ComponentActivity() {
         val powerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         powerRow.addView(Button(this).apply {
             text = "On"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            minHeight = dp(40)
+            minimumHeight = dp(40)
             setOnClickListener {
                 previewPowerOn = true
                 preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, true).apply()
@@ -811,6 +832,10 @@ class MainActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         powerRow.addView(Button(this).apply {
             text = "Off"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            minHeight = dp(40)
+            minimumHeight = dp(40)
             setOnClickListener {
                 previewPowerOn = false
                 preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, false).apply()
@@ -819,14 +844,13 @@ class MainActivity : ComponentActivity() {
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         actionsColumn.addView(powerRow)
-        var manualCompact = preferences.getBoolean(AMBIENT_COMPACT, false)
-        val compactButton = Button(this).apply {
-            isAllCaps = false
-        }
-        actionsColumn.addView(compactButton)
         val navigationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         navigationRow.addView(Button(this).apply {
             text = "Change controller"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            minHeight = dp(40)
+            minimumHeight = dp(40)
             isAllCaps = false
             setOnClickListener {
                 closeAmbientControls()
@@ -840,14 +864,23 @@ class MainActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(0, -2, 1.5f))
         navigationRow.addView(Button(this).apply {
             text = "Close"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            minHeight = dp(40)
+            minimumHeight = dp(40)
             isAllCaps = false
             setOnClickListener { closeAmbientControls() }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         actionsColumn.addView(navigationRow)
+        listOf(powerRow, navigationRow).forEach { row ->
+            for (index in 0 until row.childCount) {
+                row.getChildAt(index).backgroundTintList = ColorStateList.valueOf(0x80000000.toInt())
+            }
+        }
 
         val scroll = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) * .65f).toInt()
+                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) * .55f).toInt()
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
             }
         }.apply {
@@ -859,12 +892,8 @@ class MainActivity : ComponentActivity() {
         fun updateAmbientLayout(width: Int) {
             if (width <= 0) return
             val widthDp = (width / density).toInt()
-            val compact = useCompactAmbientLayout(widthDp, windowWidthFraction(width), manualCompact)
-            val isWide = !compact && widthDp >= 700
+            val isWide = widthDp >= 700
             controls.orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            controls.setPadding(dp(if (compact) 8 else 16), dp(if (compact) 6 else 10), dp(if (compact) 8 else 16), dp(if (compact) 6 else 10))
-            title.textSize = if (compact) 16f else 20f
-            compactButton.text = if (manualCompact) "Compact: on" else "Compact: auto"
             listOf(colorsColumn, slidersColumn, actionsColumn).forEachIndexed { index, column ->
                 column.layoutParams = if (isWide) {
                     LinearLayout.LayoutParams(0, -2, if (index == 2) 1.4f else 1f).apply {
@@ -872,11 +901,6 @@ class MainActivity : ComponentActivity() {
                     }
                 } else LinearLayout.LayoutParams(-1, -2)
             }
-        }
-        compactButton.setOnClickListener {
-            manualCompact = !manualCompact
-            preferences.edit().putBoolean(AMBIENT_COMPACT, manualCompact).apply()
-            updateAmbientLayout(root.width)
         }
         root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
             val width = right - left
@@ -1542,7 +1566,6 @@ class MainActivity : ComponentActivity() {
         const val SELECTED_BLE_COLOR = "selected_ble_color"
         const val AMBIENT_PREVIEW_POWER = "ambient_preview_power"
         const val AMBIENT_BRIGHTNESS = "ambient_brightness"
-        const val AMBIENT_COMPACT = "ambient_compact"
         const val AMBIENT_AUTO_BRIGHTNESS = "ambient_auto_brightness"
         const val AMBIENT_WALLPAPER_SYNC = "ambient_wallpaper_sync"
         const val BLE_SCAN_DURATION_MS = 12_000L
