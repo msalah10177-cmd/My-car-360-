@@ -2,6 +2,8 @@ name: Publish SEAT Android Debug Build
 
 on:
   push:
+    branches:
+      - "release/**"
     tags:
       - "v*"
   workflow_dispatch:
@@ -27,26 +29,44 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Extract project source
-        run: unzip -q AeroDrive-3D-Native-APK-Project.zip -d "$RUNNER_TEMP/seat-source"
+      - name: Check JavaScript and scene behavior
+        working-directory: seat-app
+        run: |
+          node --check app/src/main/assets/www/assets/index-BbnEg8j_.js
+          node tests/ambient-transition.test.cjs
+          node tests/scene-lifecycle.test.cjs
 
       - name: Build debug APK
-        working-directory: ${{ runner.temp }}/seat-source
+        working-directory: seat-app
         run: |
           sdkmanager_path="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -x "$sdkmanager_path" || { echo "Android SDK manager was not found" >&2; exit 1; }
           "$sdkmanager_path" "platforms;android-34" "build-tools;34.0.0"
-          gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk"
-          sha256sum "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk" > "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk.sha256"
+          gradle assembleDebug --no-daemon --max-workers=2
+          mkdir -p "$RUNNER_TEMP/sizing-test"
+          javac -cp app/build/tmp/kotlin-classes/debug -d "$RUNNER_TEMP/sizing-test" tests/AmbientSizingTest.java
+          java -cp "$RUNNER_TEMP/sizing-test:app/build/tmp/kotlin-classes/debug" com.aerodrive.headunit.AmbientSizingTest
+          version_name="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)"
+          version_code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)"
+          test -n "$version_name" && test -n "$version_code"
+          badging="$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk)"
+          grep -F "versionName='$version_name'" <<< "$badging"
+          grep -F "versionCode='$version_code'" <<< "$badging"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            test "$GITHUB_REF_NAME" = "v$version_name" || { echo "Tag does not match APK version" >&2; exit 1; }
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk"
+            (cd "$RUNNER_TEMP" && sha256sum "SEAT-${GITHUB_REF_NAME}-debug.apk" > "SEAT-${GITHUB_REF_NAME}-debug.apk.sha256")
+            zip -qr "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-source.zip" . -x './build/*' './app/build/*' './.gradle/*'
+          fi
 
       - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           name: SEAT ${{ github.ref_name }} (Debug APK)
-          generate_release_notes: true
+          body_path: seat-app/RELEASE_NOTES.md
           make_latest: true
           files: |
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk.sha256
-            AeroDrive-3D-Native-APK-Project.zip
+            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-source.zip

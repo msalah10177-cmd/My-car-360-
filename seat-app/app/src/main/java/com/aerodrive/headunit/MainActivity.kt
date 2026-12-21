@@ -1,0 +1,1572 @@
+package com.aerodrive.headunit
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.app.Activity
+import android.app.ActivityOptions
+import android.app.AlertDialog
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.Log
+import android.util.DisplayMetrics
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.util.ArrayDeque
+import java.util.Calendar
+import java.util.Locale
+import java.util.UUID
+
+class MainActivity : ComponentActivity() {
+
+    private data class LaunchableApp(val packageName: String, val label: String)
+    private data class BleDeviceEntry(
+        val device: BluetoothDevice,
+        val name: String?,
+        val rssi: Int,
+        val advertisedServices: List<String>
+    )
+
+    private lateinit var webView: WebView
+    private lateinit var appLayout: FrameLayout
+    private lateinit var canbusManager: FytCanbusManager
+    private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var isWebReady: Boolean = false
+    private var sceneActive = true
+    private var floatingReturnButton: View? = null
+    private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
+    private val bleMainHandler = Handler(Looper.getMainLooper())
+    private var bleScanner: BluetoothLeScanner? = null
+    private var bleScanCallback: ScanCallback? = null
+    @Volatile
+    private var activeGatt: BluetoothGatt? = null
+    @Volatile
+    private var ambientWriteCharacteristic: BluetoothGattCharacteristic? = null
+    @Volatile
+    private var ambientNotificationsReady = false
+    private var activeBleDeviceName: String? = null
+    private var ambientPanel: View? = null
+    private var ambientPanelCleanup: (() -> Unit)? = null
+    private var ambientTransitionAnimator: ValueAnimator? = null
+    private var ambientClosing = false
+    private val ambientBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            closeAmbientControls()
+        }
+    }
+    private var ambientDiagnosticView: TextView? = null
+    private var ambientDiagnosticMessage = "Connected; waiting for a command."
+    private val ambientCommandQueue = ArrayDeque<ByteArray>()
+    private var ambientCommandWritePending = false
+    private var openAmbientControlsWhenReady = false
+    private var lastAutoBrightnessPeriod: Boolean? = null
+    private val ambientSchedule = object : Runnable {
+        override fun run() {
+            applyAutomaticAmbientBrightness()
+            bleMainHandler.postDelayed(this, 60_000L)
+        }
+    }
+    private val ambientConnectionTimeout = Runnable {
+        if (activeGatt != null && !ambientNotificationsReady) {
+            Log.w("AeroDrive", "Ambient-light connection timed out")
+            disconnectBleDevice()
+        }
+    }
+    private val retryAmbientConnection = object : Runnable {
+        override fun run() {
+            reconnectSavedAmbientDevice()
+            bleMainHandler.postDelayed(this, BLE_RETRY_INTERVAL_MS)
+        }
+    }
+
+    private val ambientServiceUuid = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb")
+    private val ambientResponseUuid = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
+    private val ambientWriteUuid = UUID.fromString("0000ffe2-0000-1000-8000-00805f9b34fb")
+    private val clientCharacteristicConfigUuid = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+    private val filePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val callback = fileUploadCallback
+        fileUploadCallback = null
+        if (callback == null) return@registerForActivityResult
+
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val data = result.data
+            val clipData = data?.clipData
+            val uris = mutableListOf<Uri>()
+            if (clipData != null) {
+                for (i in 0 until clipData.itemCount) {
+                    clipData.getItemAt(i)?.uri?.let { uris.add(it) }
+                }
+            } else {
+                data?.data?.let { uris.add(it) }
+            }
+            callback.onReceiveValue(if (uris.isNotEmpty()) uris.toTypedArray() else null)
+        } else {
+            callback.onReceiveValue(null)
+        }
+    }
+
+    private val locationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* Permissions granted/denied — WebView Geolocation will automatically use result */ }
+
+    private val blePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        if (requiredBlePermissions().all {
+                ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+            }
+        ) {
+            startBleScan()
+        } else {
+            Toast.makeText(this, "Bluetooth permissions are required to scan for controllers", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val finishBleScan = Runnable {
+        stopBleScan()
+        showBleDevicePicker()
+    }
+
+    private val bleGattCallback = object : BluetoothGattCallback() {
+        override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            if (gatt !== activeGatt) {
+                gatt.close()
+                return
+            }
+            if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
+                try {
+                    if (!gatt.discoverServices()) {
+                        showBleConnectionError("Could not request BLE service discovery")
+                        disconnectBleDevice()
+                    }
+                } catch (error: SecurityException) {
+                    Log.e("AeroDrive", "BLE service discovery permission was denied", error)
+                    showBleConnectionError("Bluetooth permission was revoked")
+                    disconnectBleDevice()
+                }
+                return
+            }
+
+            if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+                clearAmbientLightSession(gatt)
+                gatt.close()
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    showBleConnectionError("BLE connection failed (status $status)")
+                }
+            }
+        }
+
+        override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            if (gatt !== activeGatt) return
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                showBleConnectionError("BLE service discovery failed (status $status)")
+                disconnectBleDevice()
+                return
+            }
+            val characteristics = try {
+                val service = gatt.getService(ambientServiceUuid)
+                service?.getCharacteristic(ambientWriteUuid) to
+                    service?.getCharacteristic(ambientResponseUuid)
+            } catch (error: SecurityException) {
+                Log.e("AeroDrive", "Unable to access discovered ambient-light service", error)
+                showBleConnectionError("Bluetooth permission was revoked")
+                disconnectBleDevice()
+                return
+            }
+            val (writeCharacteristic, responseCharacteristic) = characteristics
+            if (writeCharacteristic == null || responseCharacteristic == null) {
+                showBleConnectionError("This device is not the Ambient Light controller (required GATT service was not found).")
+                disconnectBleDevice()
+                return
+            }
+            if (writeCharacteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE == 0) {
+                showBleConnectionError("The Ambient Light controller does not support the expected BLE write mode.")
+                disconnectBleDevice()
+                return
+            }
+            if (responseCharacteristic.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY == 0) {
+                showBleConnectionError("The Ambient Light controller does not support response notifications.")
+                disconnectBleDevice()
+                return
+            }
+            ambientWriteCharacteristic = writeCharacteristic
+            ambientNotificationsReady = false
+            val descriptor = responseCharacteristic.getDescriptor(clientCharacteristicConfigUuid)
+            if (descriptor == null) {
+                showBleConnectionError("The Ambient Light controller is missing its notification descriptor.")
+                disconnectBleDevice()
+                return
+            }
+            try {
+                if (!gatt.setCharacteristicNotification(responseCharacteristic, true)) {
+                    showBleConnectionError("Could not enable Ambient Light controller notifications.")
+                    disconnectBleDevice()
+                    return
+                }
+                val notificationStarted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    gatt.writeDescriptor(
+                        descriptor,
+                        BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    ) == BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    run {
+                        descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                        gatt.writeDescriptor(descriptor)
+                    }
+                }
+                if (!notificationStarted) {
+                    showBleConnectionError("Could not configure Ambient Light controller notifications.")
+                    disconnectBleDevice()
+                }
+            } catch (error: SecurityException) {
+                Log.e("AeroDrive", "Unable to enable ambient-light notifications", error)
+                showBleConnectionError("Bluetooth permission was revoked")
+                disconnectBleDevice()
+            }
+        }
+
+        override fun onDescriptorWrite(
+            gatt: BluetoothGatt,
+            descriptor: BluetoothGattDescriptor,
+            status: Int
+        ) {
+            if (descriptor.uuid != clientCharacteristicConfigUuid || gatt !== activeGatt) return
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                showBleConnectionError("Could not enable controller notifications (status $status).")
+                disconnectBleDevice()
+                return
+            }
+            try {
+                if (!gatt.requestMtu(255)) {
+                    Log.w("AeroDrive", "Controller declined the BLE MTU request; short commands can still be sent")
+                    finishAmbientSetup(gatt)
+                }
+            } catch (error: SecurityException) {
+                Log.w("AeroDrive", "Unable to request the ambient-light BLE MTU", error)
+                finishAmbientSetup(gatt)
+            }
+        }
+
+        override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                Log.w("AeroDrive", "Ambient-light MTU negotiation failed (status $status)")
+            }
+            finishAmbientSetup(gatt)
+        }
+
+        override fun onCharacteristicWrite(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            status: Int
+        ) {
+            if (gatt !== activeGatt || characteristic.uuid != ambientWriteUuid) return
+            runOnUiThread {
+                ambientCommandWritePending = false
+                if (status != BluetoothGatt.GATT_SUCCESS) {
+                    Log.e("AeroDrive", "Ambient-light BLE write failed (status $status)")
+                    updateAmbientDiagnostic("Write rejected (status $status)")
+                    ambientCommandQueue.clear()
+                    showBleConnectionError("The light controller rejected a command (status $status).")
+                    return@runOnUiThread
+                }
+                updateAmbientDiagnostic("BLE write completed successfully.")
+                writeNextAmbientCommand()
+            }
+        }
+
+        @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic
+        ) {
+            recordAmbientNotification(characteristic.value ?: byteArrayOf())
+        }
+
+        override fun onCharacteristicChanged(
+            gatt: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            value: ByteArray
+        ) {
+            recordAmbientNotification(value)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun finishAmbientSetup(gatt: BluetoothGatt) {
+        runOnUiThread {
+            if (isFinishing || isDestroyed || gatt !== activeGatt || ambientNotificationsReady) return@runOnUiThread
+            ambientNotificationsReady = true
+            bleMainHandler.removeCallbacks(ambientConnectionTimeout)
+            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                .putString(SELECTED_BLE_ADDRESS, gatt.device.address)
+                .putString(SELECTED_BLE_NAME, activeBleDeviceName)
+                .apply()
+            lastAutoBrightnessPeriod = null
+            applyAutomaticAmbientBrightness()
+            if (openAmbientControlsWhenReady) {
+                openAmbientControlsWhenReady = false
+                showAmbientLightControls()
+            }
+        }
+    }
+
+    inner class NativeJsBridge {
+        @JavascriptInterface
+        fun isNativeApk(): Boolean = true
+
+        @JavascriptInterface
+        fun isFytBound(): Boolean = canbusManager.isSyuBound
+
+        @JavascriptInterface
+        fun getCanbusJson(): String = canbusManager.buildJsonSnapshot()
+
+        @JavascriptInterface
+        fun exitApp() {
+            runOnUiThread { finish() }
+        }
+
+        @JavascriptInterface
+        fun openAppPicker() {
+            runOnUiThread { openSavedAppOrPicker() }
+        }
+
+        @JavascriptInterface
+        fun startBleDiscovery() {
+            runOnUiThread { handleBleShortcut() }
+        }
+
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestLocationPermissionsIfNeeded()
+
+        canbusManager = FytCanbusManager(this) { jsonPayload ->
+            dispatchCanbusSnapshot(jsonPayload)
+        }
+
+        val assetLoader = WebViewAssetLoader.Builder()
+            .setDomain("aerodrive.local")
+            .addPathHandler("/") { path ->
+                val clean = if (path.isEmpty() || path == "/") "index.html" else path.trimStart('/')
+                try {
+                    val stream = assets.open("www/$clean")
+                    val headers = mapOf(
+                        "Access-Control-Allow-Origin" to "*",
+                        "Cache-Control" to "public, max-age=31536000"
+                    )
+                    WebResourceResponse(guessMimeType(clean), "UTF-8", 200, "OK", headers, stream)
+                } catch (_: Exception) {
+                    if (!clean.contains('.')) {
+                        try {
+                            WebResourceResponse("text/html", "UTF-8", assets.open("www/index.html"))
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else {
+                        null
+                    }
+                }
+            }
+            .build()
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                allowFileAccess = true
+                allowContentAccess = true
+                setGeolocationEnabled(true)
+                mediaPlaybackRequiresUserGesture = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                cacheMode = WebSettings.LOAD_DEFAULT
+                useWideViewPort = true
+                loadWithOverviewMode = true
+            }
+
+            addJavascriptInterface(NativeJsBridge(), "AeroDriveNative")
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    if (request.url.host == "aerodrive.local") {
+                        return assetLoader.shouldInterceptRequest(request.url)
+                    }
+                    return null
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    isWebReady = true
+                    dispatchSceneActive()
+                    dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
+                    dispatchAmbientWallpaper()
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onGeolocationPermissionsShowPrompt(
+                    origin: String?,
+                    callback: GeolocationPermissions.Callback?
+                ) {
+                    callback?.invoke(origin, true, false)
+                }
+
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    fileUploadCallback?.onReceiveValue(null)
+                    fileUploadCallback = filePathCallback
+                    val intent = (fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_OPEN_DOCUMENT)).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                    }
+                    return try {
+                        filePickerLauncher.launch(Intent.createChooser(intent, "Select 3D Vehicle (.glb)"))
+                        true
+                    } catch (error: ActivityNotFoundException) {
+                        Log.w("AeroDrive", "WebView chooser unavailable; trying Android content picker", error)
+                        val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        try {
+                            filePickerLauncher.launch(Intent.createChooser(fallback, "Select 3D Vehicle (.glb)"))
+                            true
+                        } catch (fallbackError: ActivityNotFoundException) {
+                            Log.e("AeroDrive", "No file picker is available", fallbackError)
+                            fileUploadCallback = null
+                            filePathCallback?.onReceiveValue(null)
+                            Toast.makeText(this@MainActivity, "No file picker is available", Toast.LENGTH_LONG).show()
+                            true
+                        }
+                    }
+                }
+            }
+        }
+
+        appLayout = FrameLayout(this).apply {
+            addView(webView, FrameLayout.LayoutParams(-1, -1))
+        }
+        onBackPressedDispatcher.addCallback(this, ambientBackCallback)
+        setContentView(appLayout)
+        applyImmersiveFullscreen()
+        canbusManager.start()
+        webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveFullscreen()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        setSceneActive(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        setSceneActive(true)
+        bleMainHandler.removeCallbacks(ambientSchedule)
+        bleMainHandler.post(ambientSchedule)
+        bleMainHandler.removeCallbacks(retryAmbientConnection)
+        bleMainHandler.post(retryAmbientConnection)
+        removeFloatingReturnButton()
+        applyImmersiveFullscreen()
+        webView.onResume()
+        if (isWebReady) {
+            dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
+        }
+
+        override fun onPause() {
+            val manualCompact = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_COMPACT, false)
+            if (!isInMultiWindowMode && !manualCompact && windowWidthFraction(appLayout.width) >= 0.6f) {
+                setSceneActive(false)
+            }
+            super.onPause()
+        }
+
+        override fun onStop() {
+            setSceneActive(false)
+            super.onStop()
+        }
+
+        private fun setSceneActive(active: Boolean) {
+            if (sceneActive == active) return
+            sceneActive = active
+            dispatchSceneActive()
+        }
+
+        private fun dispatchSceneActive() {
+            if (!isWebReady) return
+            webView.evaluateJavascript(
+                "window.__aeroSceneActive = $sceneActive; window.__aeroSetSceneActive?.($sceneActive);",
+                null
+            )
+        }
+
+        private fun windowWidthFraction(width: Int): Float {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
+            return if (metrics.widthPixels > 0) width.toFloat() / metrics.widthPixels else 1f
+        }
+    }
+
+    override fun onDestroy() {
+        closeAmbientControls(animate = false)
+        bleMainHandler.removeCallbacks(ambientSchedule)
+        bleMainHandler.removeCallbacks(retryAmbientConnection)
+        bleMainHandler.removeCallbacks(finishBleScan)
+        stopBleScan()
+        disconnectBleDevice()
+        removeFloatingReturnButton()
+        canbusManager.stop()
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    private fun requestLocationPermissionsIfNeeded() {
+        val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+        if (fine != PackageManager.PERMISSION_GRANTED) {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    private fun requiredBlePermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+
+    private fun requestBleDiscovery() {
+        val missingPermissions = requiredBlePermissions().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missingPermissions.isNotEmpty()) {
+            blePermissionLauncher.launch(missingPermissions.toTypedArray())
+            return
+        }
+        startBleScan()
+    }
+
+    private fun handleBleShortcut() {
+        if (requiredBlePermissions().any {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }) {
+            requestBleDiscovery()
+            return
+        }
+        if (ambientWriteCharacteristic != null && ambientNotificationsReady) {
+            showAmbientLightControls()
+        } else if (activeGatt != null) {
+            openAmbientControlsWhenReady = true
+        } else {
+            val savedAddress = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                .getString(SELECTED_BLE_ADDRESS, null)
+            if (savedAddress == null) {
+                requestBleDiscovery()
+            } else {
+                openAmbientControlsWhenReady = true
+                reconnectSavedAmbientDevice()
+            }
+        }
+    }
+
+    private fun showAmbientLightControls() {
+        if (isFinishing || isDestroyed || ambientWriteCharacteristic == null || !ambientNotificationsReady) return
+        if (ambientPanel != null) return
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        var selectedColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
+        var previewPowerOn = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
+        var previewLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+        val wideLayout = resources.configuration.screenWidthDp >= 700
+        val root = FrameLayout(this).apply { isClickable = true }
+        val controls = LinearLayout(this).apply {
+            orientation = if (wideLayout) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+        }
+        fun column() = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val colorsColumn = column()
+        val slidersColumn = column()
+        val actionsColumn = column()
+        listOf(colorsColumn, slidersColumn, actionsColumn).forEachIndexed { index, view ->
+            controls.addView(view, if (wideLayout) {
+                LinearLayout.LayoutParams(0, -2, if (index == 2) 1.4f else 1f).apply {
+                    if (index > 0) marginStart = dp(16)
+                }
+            } else {
+                LinearLayout.LayoutParams(-1, -2)
+            })
+        }
+        val title = TextView(this).apply {
+            text = "Ambient Lights"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+        }
+        colorsColumn.addView(title)
+        val preview = AmbientInteriorView(this, selectedColor, if (previewPowerOn) previewLevel else 0)
+        fun updatePreview() = preview.setLighting(selectedColor, previewLevel, previewPowerOn)
+        root.addView(preview, FrameLayout.LayoutParams(-1, -1))
+        val colorSlider = SeekBar(this).apply {
+            max = 63
+            progressDrawable = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED)
+            ).apply {
+                cornerRadius = dp(4).toFloat()
+                setSize(0, dp(6))
+            }
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            contentDescription = "Choose one of 64 colors"
+        }
+        slidersColumn.addView(TextView(this).apply { text = "64 colors"; setTextColor(Color.WHITE) })
+        slidersColumn.addView(colorSlider)
+        val colorPresets = listOf(
+            "Red" to Color.RED,
+            "Green" to Color.GREEN,
+            "Blue" to Color.BLUE,
+            "Yellow" to Color.YELLOW,
+            "Cyan" to Color.CYAN,
+            "Purple" to Color.MAGENTA,
+            "Warm white" to Color.rgb(255, 244, 214),
+            "White" to Color.WHITE
+        )
+        colorPresets.chunked(4).forEach { row ->
+            val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.forEach { (name, color) ->
+            swatches.addView(View(this).apply {
+                contentDescription = name
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    setColor(color)
+                    shape = GradientDrawable.OVAL
+                }
+                setOnClickListener {
+                    selectedColor = color
+                    updatePreview()
+                    sendAmbientColor(color)
+                }
+            }, LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                marginEnd = dp(6)
+                topMargin = dp(6)
+            })
+            }
+            colorsColumn.addView(swatches)
+        }
+        colorSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                selectedColor = Color.HSVToColor(floatArrayOf(value * 360f / 64f, 1f, 1f))
+                updatePreview()
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) {}
+            override fun onStopTrackingTouch(bar: SeekBar) { sendAmbientColor(selectedColor) }
+        })
+        val brightnessLabel = TextView(this).apply { setTextColor(Color.LTGRAY) }
+        slidersColumn.addView(brightnessLabel)
+        val brightness = SeekBar(this).apply {
+            max = 10
+            contentDescription = "Ambient light brightness"
+            progress = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            progressTintList = ColorStateList.valueOf(Color.WHITE)
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+        }
+        val brightnessPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == AMBIENT_BRIGHTNESS) {
+                brightness.progress = prefs.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            }
+        }
+        preferences.registerOnSharedPreferenceChangeListener(brightnessPreferenceListener)
+        fun updateBrightnessLabel() { brightnessLabel.text = "Brightness: ${brightness.progress * 10}%" }
+        updateBrightnessLabel()
+        slidersColumn.addView(brightness)
+        val toggles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val autoBrightness = Switch(this).apply {
+            text = "Auto brightness"
+            setTextColor(Color.WHITE)
+            isChecked = preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)
+        }
+        toggles.addView(autoBrightness, LinearLayout.LayoutParams(-1, -2))
+        val wallpaperSync = Switch(this).apply {
+            text = "Match wallpaper"
+            setTextColor(Color.WHITE)
+            isChecked = preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false)
+        }
+        toggles.addView(wallpaperSync, LinearLayout.LayoutParams(-1, -2))
+        actionsColumn.addView(toggles)
+        brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                updateBrightnessLabel()
+                previewLevel = value
+                updatePreview()
+                if (fromUser) autoBrightness.isChecked = false
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) {}
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                if (!autoBrightness.isChecked) sendAmbientBrightness(bar.progress)
+            }
+        })
+        autoBrightness.setOnCheckedChangeListener { _, checked ->
+            preferences.edit().putBoolean(AMBIENT_AUTO_BRIGHTNESS, checked).apply()
+            if (checked) {
+                lastAutoBrightnessPeriod = null
+                applyAutomaticAmbientBrightness()
+                brightness.progress = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            }
+        }
+        wallpaperSync.setOnCheckedChangeListener { _, checked ->
+            preferences.edit().putBoolean(AMBIENT_WALLPAPER_SYNC, checked).apply()
+            dispatchAmbientWallpaper()
+        }
+        val powerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        powerRow.addView(Button(this).apply {
+            text = "On"
+            setOnClickListener {
+                previewPowerOn = true
+                preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, true).apply()
+                updatePreview()
+                sendAmbientPower(true)
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        powerRow.addView(Button(this).apply {
+            text = "Off"
+            setOnClickListener {
+                previewPowerOn = false
+                preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, false).apply()
+                updatePreview()
+                sendAmbientPower(false)
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        actionsColumn.addView(powerRow)
+        var manualCompact = preferences.getBoolean(AMBIENT_COMPACT, false)
+        val compactButton = Button(this).apply {
+            isAllCaps = false
+        }
+        actionsColumn.addView(compactButton)
+        val navigationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        navigationRow.addView(Button(this).apply {
+            text = "Change controller"
+            isAllCaps = false
+            setOnClickListener {
+                closeAmbientControls()
+                getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                    .remove(SELECTED_BLE_ADDRESS)
+                    .remove(SELECTED_BLE_NAME)
+                    .apply()
+                disconnectBleDevice()
+                requestBleDiscovery()
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1.5f))
+        navigationRow.addView(Button(this).apply {
+            text = "Close"
+            isAllCaps = false
+            setOnClickListener { closeAmbientControls() }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        actionsColumn.addView(navigationRow)
+
+        val scroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) * .65f).toInt()
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            setBackgroundColor(0x80000000.toInt())
+            addView(controls)
+        }
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        var previousWidth = -1
+        fun updateAmbientLayout(width: Int) {
+            if (width <= 0) return
+            val widthDp = (width / density).toInt()
+            val compact = useCompactAmbientLayout(widthDp, windowWidthFraction(width), manualCompact)
+            val isWide = !compact && widthDp >= 700
+            controls.orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            controls.setPadding(dp(if (compact) 8 else 16), dp(if (compact) 6 else 10), dp(if (compact) 8 else 16), dp(if (compact) 6 else 10))
+            title.textSize = if (compact) 16f else 20f
+            compactButton.text = if (manualCompact) "Compact: on" else "Compact: auto"
+            listOf(colorsColumn, slidersColumn, actionsColumn).forEachIndexed { index, column ->
+                column.layoutParams = if (isWide) {
+                    LinearLayout.LayoutParams(0, -2, if (index == 2) 1.4f else 1f).apply {
+                        if (index > 0) marginStart = dp(16)
+                    }
+                } else LinearLayout.LayoutParams(-1, -2)
+            }
+        }
+        compactButton.setOnClickListener {
+            manualCompact = !manualCompact
+            preferences.edit().putBoolean(AMBIENT_COMPACT, manualCompact).apply()
+            updateAmbientLayout(root.width)
+        }
+        root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+            val width = right - left
+            if (width != previousWidth) {
+                previousWidth = width
+                updateAmbientLayout(width)
+            }
+        }
+        ambientPanel = root
+        ambientPanelCleanup = {
+            preferences.unregisterOnSharedPreferenceChangeListener(brightnessPreferenceListener)
+            ambientDiagnosticView = null
+        }
+        root.alpha = 0f
+        appLayout.addView(root, FrameLayout.LayoutParams(-1, -1))
+        ambientBackCallback.isEnabled = true
+        dispatchAmbientSceneTransition(true)
+        animateAmbientPanel(1f)
+    }
+
+    private fun dispatchAmbientSceneTransition(enter: Boolean) {
+        if (!isWebReady) return
+        webView.evaluateJavascript(
+            "window.__aeroAmbientActive = $enter; window.dispatchEvent(new CustomEvent('aerodrive:ambient-transition', {detail: {enter: $enter}}));",
+            null
+        )
+    }
+
+    private fun animateAmbientPanel(target: Float, onEnd: (() -> Unit)? = null) {
+        ambientTransitionAnimator?.cancel()
+        val panel = ambientPanel ?: return
+        ambientTransitionAnimator = ValueAnimator.ofFloat(panel.alpha, target).apply {
+            duration = 650
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener {
+                val progress = it.animatedValue as Float
+                panel.alpha = progress
+                panel.scaleX = 1.06f - .06f * progress
+                panel.scaleY = 1.06f - .06f * progress
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!cancelled) onEnd?.invoke()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun closeAmbientControls(animate: Boolean = true) {
+        val panel = ambientPanel ?: return
+        if (ambientClosing && animate) return
+        ambientClosing = true
+        ambientBackCallback.isEnabled = false
+        ambientPanelCleanup?.invoke()
+        ambientPanelCleanup = null
+        dispatchAmbientSceneTransition(false)
+        val finish = {
+            appLayout.removeView(panel)
+            ambientPanel = null
+            ambientClosing = false
+        }
+        if (animate && !isDestroyed) {
+            animateAmbientPanel(0f, finish)
+        } else {
+            ambientTransitionAnimator?.cancel()
+            finish()
+        }
+    }
+
+    private fun updateAmbientDiagnostic(message: String) {
+        ambientDiagnosticMessage = message
+        runOnUiThread { ambientDiagnosticView?.text = message }
+    }
+
+    private fun recordAmbientNotification(value: ByteArray) {
+        val bytes = value.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+        Log.i("AeroDrive", "Ambient-light notification: $bytes")
+        updateAmbientDiagnostic("Controller response: ${bytes.ifEmpty { "(empty)" }}")
+    }
+
+    private fun sendAmbientPower(isOn: Boolean) {
+        updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
+        enqueueAmbientCommand(if (isOn) "0701" else "0700")
+    }
+
+    private fun sendAmbientColor(color: Int) {
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putInt(SELECTED_BLE_COLOR, color)
+            .apply()
+        enqueueAmbientColor(color)
+        dispatchAmbientWallpaper()
+    }
+
+    private fun defaultAmbientBrightness(): Int {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        return if (hour in 7 until 17) 10 else 3
+    }
+
+    private fun applyAutomaticAmbientBrightness() {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        if (!preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true) ||
+            activeGatt == null || !ambientNotificationsReady) return
+        val isDay = defaultAmbientBrightness() == 10
+        if (lastAutoBrightnessPeriod == isDay) return
+        lastAutoBrightnessPeriod = isDay
+        sendAmbientBrightness(if (isDay) 10 else 3)
+    }
+
+    private fun sendAmbientBrightness(level: Int) {
+        val safeLevel = level.coerceIn(0, 10)
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putInt(AMBIENT_BRIGHTNESS, safeLevel).apply()
+        enqueueAmbientCommand("0200%02X".format(Locale.ROOT, safeLevel))
+    }
+
+    private fun dispatchAmbientWallpaper() {
+        if (!isWebReady) return
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        val payload = JSONObject()
+            .put("enabled", preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false))
+            .put("color", String.format(Locale.ROOT, "#%06X", preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE) and 0xffffff))
+        webView.evaluateJavascript(
+            "window.__aeroAmbientWallpaper = $payload; window.dispatchEvent(new CustomEvent('aerodrive:ambient-wallpaper', {detail: window.__aeroAmbientWallpaper}));",
+            null
+        )
+    }
+
+    private fun enqueueAmbientColor(color: Int) {
+        val command = "06" + listOf(
+            Color.red(color),
+            Color.green(color),
+            Color.blue(color)
+        ).joinToString("") {
+            String.format(Locale.ROOT, "%02X", it)
+        }
+        updateAmbientDiagnostic("Sending color command: <$command>")
+        enqueueAmbientCommand(command)
+    }
+
+    private fun enqueueAmbientCommand(hexCommand: String) {
+        val framedCommand = "<$hexCommand>".toByteArray(Charsets.US_ASCII)
+        runOnUiThread {
+            if (activeGatt == null || ambientWriteCharacteristic == null || !ambientNotificationsReady) {
+                showBleConnectionError("The light controller is disconnected")
+                return@runOnUiThread
+            }
+            ambientCommandQueue.addLast(framedCommand)
+            writeNextAmbientCommand()
+        }
+    }
+
+    private fun ByteArray.toAmbientCommandString(): String =
+        toString(Charsets.US_ASCII)
+
+    private fun ByteArray.toHexString(): String =
+        joinToString(" ") { "%02X".format(Locale.ROOT, it.toInt() and 0xFF) }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun writeNextAmbientCommand() {
+        if (ambientCommandWritePending) return
+        val gatt = activeGatt
+        val characteristic = ambientWriteCharacteristic
+        val command = ambientCommandQueue.pollFirst() ?: return
+        if (gatt == null || characteristic == null) {
+            ambientCommandQueue.clear()
+            showBleConnectionError("The light controller is disconnected")
+            return
+        }
+
+        try {
+            val writeStarted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                gatt.writeCharacteristic(
+                    characteristic,
+                    command,
+                    BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                ) == BluetoothStatusCodes.SUCCESS
+            } else {
+                characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                characteristic.value = command
+                gatt.writeCharacteristic(characteristic)
+            }
+            if (!writeStarted) {
+                updateAmbientDiagnostic("Android rejected the BLE write request.")
+                showBleConnectionError("The light controller could not accept the command")
+                writeNextAmbientCommand()
+                return
+            }
+            ambientCommandWritePending = true
+            Log.i(
+                "AeroDrive",
+                "Ambient-light BLE write submitted: ${command.toAmbientCommandString()} (${command.toHexString()})"
+            )
+            updateAmbientDiagnostic(
+                "Write submitted: ${command.toAmbientCommandString()}; waiting for result."
+            )
+        } catch (error: SecurityException) {
+            Log.e("AeroDrive", "Ambient-light BLE write permission was denied", error)
+            ambientCommandQueue.clear()
+            showBleConnectionError("Bluetooth connection permission was denied")
+        }
+    }
+
+    private fun clearAmbientLightSession(gatt: BluetoothGatt) {
+        if (activeGatt !== gatt) return
+        activeGatt = null
+        ambientWriteCharacteristic = null
+        ambientNotificationsReady = false
+        activeBleDeviceName = null
+        runOnUiThread {
+            ambientCommandQueue.clear()
+            ambientCommandWritePending = false
+            closeAmbientControls()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startBleScan() {
+        val bluetoothManager = getSystemService(BluetoothManager::class.java)
+        val adapter = bluetoothManager?.adapter
+        if (adapter == null) {
+            Toast.makeText(this, "Bluetooth is not available on this device", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!adapter.isEnabled) {
+            Toast.makeText(this, "Turn on Bluetooth to scan for ambient light controllers", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val scanner = adapter.bluetoothLeScanner
+        if (scanner == null) {
+            Toast.makeText(this, "BLE scanning is unavailable", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        bleMainHandler.removeCallbacks(finishBleScan)
+        stopBleScan()
+        bleDevices.clear()
+        bleScanner = scanner
+        val callback = object : ScanCallback() {
+            override fun onScanResult(callbackType: Int, result: ScanResult) {
+                val device = result.device ?: return
+                val entry = BleDeviceEntry(
+                    device = device,
+                    name = result.scanRecord?.deviceName?.takeIf { it.isNotBlank() },
+                    rssi = result.rssi,
+                    advertisedServices = result.scanRecord?.serviceUuids
+                        ?.map { it.uuid.toString() }
+                        .orEmpty()
+                )
+                runOnUiThread { bleDevices[device.address] = entry }
+            }
+
+            override fun onScanFailed(errorCode: Int) {
+                bleMainHandler.removeCallbacks(finishBleScan)
+                runOnUiThread {
+                    stopBleScan()
+                    Toast.makeText(this@MainActivity, "BLE scan failed (error $errorCode)", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+        bleScanCallback = callback
+        try {
+            scanner.startScan(callback)
+            bleMainHandler.postDelayed(finishBleScan, BLE_SCAN_DURATION_MS)
+        } catch (error: SecurityException) {
+            bleScanCallback = null
+            bleScanner = null
+            Log.e("AeroDrive", "BLE scan permission was denied", error)
+            Toast.makeText(this, "Bluetooth scan permission was denied", Toast.LENGTH_LONG).show()
+        } catch (error: IllegalStateException) {
+            bleScanCallback = null
+            bleScanner = null
+            Log.e("AeroDrive", "BLE scanning could not start", error)
+            Toast.makeText(this, "BLE scanning could not start", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun stopBleScan() {
+        val callback = bleScanCallback ?: return
+        val scanner = bleScanner
+        bleScanCallback = null
+        bleScanner = null
+        if (scanner == null) return
+        try {
+            scanner.stopScan(callback)
+        } catch (error: SecurityException) {
+            Log.w("AeroDrive", "BLE scan permission was revoked before scanning stopped", error)
+        }
+    }
+
+    private fun showBleDevicePicker() {
+        val devices = bleDevices.values.sortedWith(
+            compareByDescending<BleDeviceEntry> {
+                it.advertisedServices.contains(ambientServiceUuid.toString())
+            }.thenByDescending { it.rssi }
+        )
+        if (devices.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("No BLE devices found")
+                .setMessage("No Bluetooth LE devices were detected. Make sure the light controller is powered on and nearby.")
+                .setPositiveButton("Scan again") { _, _ -> requestBleDiscovery() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+
+        val labels = devices.map { entry ->
+            val name = entry.name ?: "Unnamed BLE device (${entry.device.address.takeLast(5)})"
+            val advertised = entry.advertisedServices.firstOrNull()?.let { " · ${it.take(8)}…" }.orEmpty()
+            "$name · ${entry.rssi} dBm$advertised"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Nearby BLE devices")
+            .setItems(labels.toTypedArray()) { _, index ->
+                val entry = devices[index]
+                openAmbientControlsWhenReady = true
+                connectToBleDevice(entry.device, entry.name)
+            }
+            .setNeutralButton("Scan again") { _, _ -> requestBleDiscovery() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun reconnectSavedAmbientDevice() {
+        if (activeGatt != null || bleScanCallback != null || isFinishing || isDestroyed) return
+        if (requiredBlePermissions().any {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }) return
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        val address = preferences.getString(SELECTED_BLE_ADDRESS, null) ?: return
+        val adapter = getSystemService(BluetoothManager::class.java)?.adapter ?: return
+        try {
+            if (!adapter.isEnabled) return
+            connectToBleDevice(adapter.getRemoteDevice(address), preferences.getString(SELECTED_BLE_NAME, null))
+        } catch (error: IllegalArgumentException) {
+            Log.e("AeroDrive", "Saved ambient-light controller address is invalid", error)
+        } catch (error: SecurityException) {
+            Log.e("AeroDrive", "Bluetooth connection permission was denied", error)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun connectToBleDevice(device: BluetoothDevice, name: String?) {
+        disconnectBleDevice()
+        activeBleDeviceName = name ?: "Unnamed BLE device"
+        try {
+            activeGatt = device.connectGatt(
+                this,
+                false,
+                bleGattCallback,
+                BluetoothDevice.TRANSPORT_LE
+            )
+            if (activeGatt == null) {
+                activeBleDeviceName = null
+                showBleConnectionError("Could not start BLE connection")
+                return
+            }
+            bleMainHandler.removeCallbacks(ambientConnectionTimeout)
+            bleMainHandler.postDelayed(ambientConnectionTimeout, BLE_CONNECT_TIMEOUT_MS)
+        } catch (error: SecurityException) {
+            activeBleDeviceName = null
+            Log.e("AeroDrive", "BLE connection permission was denied", error)
+            showBleConnectionError("Bluetooth connection permission was denied")
+        } catch (error: IllegalStateException) {
+            activeBleDeviceName = null
+            Log.e("AeroDrive", "BLE connection could not start", error)
+            showBleConnectionError("BLE connection could not start")
+        }
+    }
+
+    private fun formatGattServices(gatt: BluetoothGatt): String = try {
+        val services = gatt.services
+        if (services.isEmpty()) {
+            "Connected, but the controller did not expose any GATT services."
+        } else {
+            buildString {
+                appendLine("Services and characteristic properties:")
+                services.forEach { service ->
+                    appendLine(service.uuid.toString())
+                    service.characteristics.forEach { characteristic ->
+                        append("  ")
+                        append(characteristic.uuid.toString())
+                        append(" — ")
+                        appendLine(characteristicProperties(characteristic.properties))
+                    }
+                }
+            }.trim()
+        }
+    } catch (error: SecurityException) {
+        Log.e("AeroDrive", "Unable to read discovered BLE services", error)
+        "Connected, but Bluetooth permission was revoked before services could be read."
+    }
+
+    private fun characteristicProperties(properties: Int): String {
+        val names = buildList {
+            if (properties and BluetoothGattCharacteristic.PROPERTY_READ != 0) add("read")
+            if (properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) add("write")
+            if (properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0) add("write-no-response")
+            if (properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0) add("notify")
+            if (properties and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0) add("indicate")
+        }
+        return names.ifEmpty { listOf("no common properties") }.joinToString()
+    }
+
+    private fun showBleConnectionError(message: String) {
+        Log.w("AeroDrive", message)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun disconnectBleDevice() {
+        bleMainHandler.removeCallbacks(ambientConnectionTimeout)
+        val gatt = activeGatt
+        activeGatt = null
+        ambientWriteCharacteristic = null
+        ambientNotificationsReady = false
+        activeBleDeviceName = null
+        runOnUiThread {
+            ambientCommandQueue.clear()
+            ambientCommandWritePending = false
+            closeAmbientControls()
+        }
+        if (gatt == null) return
+        try {
+            gatt.disconnect()
+            gatt.close()
+        } catch (error: SecurityException) {
+            Log.w("AeroDrive", "BLE disconnect permission was denied", error)
+            gatt.close()
+        }
+    }
+
+    private fun dispatchCanbusSnapshot(jsonPayload: String) {
+        if (!isWebReady) return
+        val quoted = JSONObject.quote(jsonPayload)
+        webView.evaluateJavascript(
+            """
+            (function(){
+              try {
+                var payload = JSON.parse($quoted);
+                window.dispatchEvent(new CustomEvent('aerodrive:native-canbus', { detail: payload }));
+              } catch (e) {}
+            })();
+            """.trimIndent(),
+            null
+        )
+    }
+
+    private fun showLaunchableApps() {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
+            .asSequence()
+            .mapNotNull { resolveInfo ->
+                val info = resolveInfo.activityInfo ?: return@mapNotNull null
+                if (info.packageName == packageName) return@mapNotNull null
+                LaunchableApp(
+                    packageName = info.packageName,
+                    label = resolveInfo.loadLabel(packageManager).toString().ifBlank { info.packageName }
+                )
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+            .toList()
+
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "No launchable apps were found", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Open app in floating window")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
+                val app = apps[index]
+                getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .putString(SELECTED_APP_PACKAGE, app.packageName)
+                    .apply()
+                launchAppInFreeformWindow(app)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openSavedAppOrPicker() {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        val savedPackage = preferences.getString(SELECTED_APP_PACKAGE, null)
+        if (savedPackage.isNullOrBlank()) {
+            showLaunchableApps()
+            return
+        }
+
+        val launchIntent = packageManager.getLaunchIntentForPackage(savedPackage)
+        if (launchIntent == null) {
+            preferences.edit().remove(SELECTED_APP_PACKAGE).apply()
+            Toast.makeText(this, "Saved app is no longer available. Choose another app.", Toast.LENGTH_LONG).show()
+            showLaunchableApps()
+            return
+        }
+
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(savedPackage, 0)).toString()
+        } catch (error: PackageManager.NameNotFoundException) {
+            Log.w("AeroDrive", "Saved app $savedPackage is no longer installed", error)
+            preferences.edit().remove(SELECTED_APP_PACKAGE).apply()
+            Toast.makeText(this, "Saved app is no longer installed. Choose another app.", Toast.LENGTH_LONG).show()
+            showLaunchableApps()
+            return
+        }
+        launchAppInFreeformWindow(LaunchableApp(savedPackage, label))
+    }
+
+    private fun launchAppInFreeformWindow(app: LaunchableApp) {
+        val launchIntent = packageManager.getLaunchIntentForPackage(app.packageName)
+        if (launchIntent == null) {
+            Toast.makeText(this, "${app.label} cannot be launched", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!ensureOverlayPermission() || !showFloatingReturnButton()) return
+
+        val metrics = resources.displayMetrics
+        val horizontalInset = metrics.widthPixels / 8
+        val verticalInset = metrics.heightPixels / 8
+        val bounds = Rect(
+            horizontalInset,
+            verticalInset,
+            metrics.widthPixels - horizontalInset,
+            metrics.heightPixels - verticalInset
+        )
+        val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+        try {
+            startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
+        } catch (error: ActivityNotFoundException) {
+            removeFloatingReturnButton()
+            Log.w("AeroDrive", "Could not launch ${app.packageName} in a floating window", error)
+            Toast.makeText(this, "Could not open ${app.label}", Toast.LENGTH_LONG).show()
+        } catch (error: SecurityException) {
+            removeFloatingReturnButton()
+            Log.e("AeroDrive", "Not allowed to launch ${app.packageName}", error)
+            Toast.makeText(this, "Could not open ${app.label}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun ensureOverlayPermission(): Boolean {
+        if (Settings.canDrawOverlays(this)) return true
+
+        AlertDialog.Builder(this)
+            .setTitle("Allow floating return button")
+            .setMessage("Allow SEAT to display a small return button over the app you open.")
+            .setPositiveButton("Open settings") { _, _ ->
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (error: ActivityNotFoundException) {
+                    Log.e("AeroDrive", "Overlay permission settings are unavailable", error)
+                    Toast.makeText(this, "Overlay permission settings are unavailable", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+        return false
+    }
+
+    private fun showFloatingReturnButton(): Boolean {
+        if (floatingReturnButton != null) return true
+        if (!Settings.canDrawOverlays(this)) return false
+
+        val density = resources.displayMetrics.density
+        val button = TextView(this).apply {
+            text = "←"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "Return to SEAT"
+            isClickable = true
+            isFocusable = true
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(235, 24, 24, 27))
+                setStroke((density * 1.5f).toInt(), Color.WHITE)
+            }
+            setOnClickListener {
+                startActivity(
+                    Intent(this@MainActivity, MainActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                )
+            }
+        }
+        val params = WindowManager.LayoutParams(
+            (56 * density).toInt(),
+            (56 * density).toInt(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
+            x = (12 * density).toInt()
+        }
+
+        return try {
+            getSystemService(WindowManager::class.java).addView(button, params)
+            floatingReturnButton = button
+            true
+        } catch (error: SecurityException) {
+            Log.e("AeroDrive", "Unable to display the floating return button", error)
+            Toast.makeText(this, "Could not display the return button", Toast.LENGTH_LONG).show()
+            false
+        } catch (error: WindowManager.BadTokenException) {
+            Log.e("AeroDrive", "Unable to attach the floating return button", error)
+            Toast.makeText(this, "Could not display the return button", Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    private fun removeFloatingReturnButton() {
+        val button = floatingReturnButton ?: return
+        floatingReturnButton = null
+        try {
+            getSystemService(WindowManager::class.java).removeView(button)
+        } catch (error: IllegalArgumentException) {
+            Log.w("AeroDrive", "Floating return button was already detached", error)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applyImmersiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                )
+        }
+    }
+
+    private companion object {
+        const val APP_PREFERENCES = "aerodrive_preferences"
+        const val SELECTED_APP_PACKAGE = "selected_app_package"
+        const val SELECTED_BLE_ADDRESS = "selected_ble_address"
+        const val SELECTED_BLE_NAME = "selected_ble_name"
+        const val SELECTED_BLE_COLOR = "selected_ble_color"
+        const val AMBIENT_PREVIEW_POWER = "ambient_preview_power"
+        const val AMBIENT_BRIGHTNESS = "ambient_brightness"
+        const val AMBIENT_COMPACT = "ambient_compact"
+        const val AMBIENT_AUTO_BRIGHTNESS = "ambient_auto_brightness"
+        const val AMBIENT_WALLPAPER_SYNC = "ambient_wallpaper_sync"
+        const val BLE_SCAN_DURATION_MS = 12_000L
+        const val BLE_RETRY_INTERVAL_MS = 10_000L
+        const val BLE_CONNECT_TIMEOUT_MS = 20_000L
+    }
+
+    private fun guessMimeType(path: String): String {
+        val lower = path.lowercase()
+        return when {
+            lower.endsWith(".html") -> "text/html"
+            lower.endsWith(".js") || lower.endsWith(".mjs") -> "application/javascript"
+            lower.endsWith(".css") -> "text/css"
+            lower.endsWith(".wasm") -> "application/wasm"
+            lower.endsWith(".json") -> "application/json"
+            lower.endsWith(".svg") -> "image/svg+xml"
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".jpg") || lower.endsWith(".jpeg") -> "image/jpeg"
+            lower.endsWith(".webp") -> "image/webp"
+            lower.endsWith(".glb") -> "model/gltf-binary"
+            lower.endsWith(".gltf") -> "model/gltf+json"
+            lower.endsWith(".ktx2") -> "image/ktx2"
+            lower.endsWith(".woff2") -> "font/woff2"
+            else -> "application/octet-stream"
+        }
+    }
+}

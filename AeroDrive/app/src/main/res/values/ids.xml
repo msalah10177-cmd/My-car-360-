@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <item name="glb_view" type="id" />
-    <item name="main_container" type="id" />
-    <item name="split_camera_left" type="id" />
-    <item name="split_camera_right" type="id" />
-</resources>
