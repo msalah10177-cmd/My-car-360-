@@ -57729,8 +57729,8 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				onPointerLeave: clearModeLongPress,
 				onPointerCancel: clearModeLongPress,
 				onContextMenu: (e) => e.preventDefault(),
-				title: appMode === "showroom" ? "3D Showroom mode (tap to switch; hold to exit)" : "Road mode (tap to switch; hold to exit)",
-				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes; hold to exit the app.`,
+				title: appMode === "showroom" ? "3D Showroom mode (tap to switch; hold to leave)" : "Road mode (tap to switch; hold to leave)",
+				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes; hold to leave the app.`,
 				className: "hud-dock-button hud-mode-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: [
 					appMode === "showroom" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }),
@@ -60521,7 +60521,7 @@ function App() {
 	}, []);
 	const handleReturnHome = (0, import_react.useCallback)(() => {
 		if (typeof window !== "undefined" && window.AeroDriveNative?.isNativeApk?.()) {
-			window.AeroDriveNative.exitApp();
+			window.AeroDriveNative.moveAppToBackground();
 			return;
 		}
 		setAppMode("showroom");

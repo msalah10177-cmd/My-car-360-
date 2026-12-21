@@ -72,6 +72,29 @@ assert.strictEqual(modes, 1, "long press must not also switch modes");
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
+const homeStart = source.indexOf("\tconst handleReturnHome = ");
+const homeEnd = source.indexOf("\n\tconst { isOnline", homeStart);
+assert(homeStart >= 0 && homeEnd > homeStart);
+let backgrounds = 0;
+const fallbackCalls = [];
+const homeContext = {
+  import_react: { useCallback: fn => fn },
+  window: { AeroDriveNative: { isNativeApk: () => true, moveAppToBackground: () => backgrounds++ } },
+  setAppMode: value => fallbackCalls.push(["mode", value]),
+  setControlsVisible: value => fallbackCalls.push(["controls", value]),
+  setActiveView: value => fallbackCalls.push(["view", value]),
+  setViewNonce: fn => fallbackCalls.push(["nonce", fn(1)]),
+  localStorage: { setItem: (key, value) => fallbackCalls.push([key, value]) }
+};
+vm.createContext(homeContext);
+vm.runInContext(source.slice(homeStart, homeEnd) + "\nthis.goHome = handleReturnHome;", homeContext);
+homeContext.goHome();
+assert.strictEqual(backgrounds, 1, "long press should background the native activity");
+assert.deepStrictEqual(fallbackCalls, [], "native long press must preserve the current view");
+homeContext.window.AeroDriveNative = undefined;
+homeContext.goHome();
+assert(fallbackCalls.some(([key, value]) => key === "view" && value === "tilt"), "browser fallback should remain unchanged");
+
 const nativeStart = source.indexOf("var EMPTY_STATE = {", end);
 const nativeEnd = source.indexOf("\nfunction useNativeCanbus()", nativeStart);
 assert(nativeStart >= 0 && nativeEnd > nativeStart);

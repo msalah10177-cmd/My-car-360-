@@ -1,4 +1,14 @@
-# SEAT v1.0.45
+# SEAT v1.0.46
+
+- Holding the 3D/Road button now moves the app to the background instead of closing its activity. Returning should resume the current view when Android keeps the app in memory.
+- Keeps the existing background and reverse rendering pauses.
+
+Please test leaving and returning through the head unit launcher, including
+split-screen. Android or the launcher may still reclaim or restart the app.
+Debug APKs signed with a different key may require uninstalling the old app,
+potentially erasing settings.
+
+## Previous: v1.0.45
 
 - Adds a compact FYT volume slider and mute/unmute icon to the full-width dock for full and split-screen use. The slider uses the 0–36 range confirmed for the target unit and follows reported volume and mute updates.
 - Uses confirmed FYT feedback between volume steps; stops on missing feedback or unexpected changes instead of repeatedly sending commands.

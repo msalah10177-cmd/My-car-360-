@@ -382,8 +382,18 @@ class MainActivity : ComponentActivity() {
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
 
         @JavascriptInterface
-        fun exitApp() {
-            runOnUiThread { finish() }
+        fun moveAppToBackground() {
+            runOnUiThread {
+                try {
+                    if (!moveTaskToBack(true)) {
+                        Log.w("AeroDrive", "Unable to move the app to the background")
+                        Toast.makeText(this@MainActivity, "Could not leave SEAT", Toast.LENGTH_LONG).show()
+                    }
+                } catch (error: SecurityException) {
+                    Log.e("AeroDrive", "Not allowed to move the app to the background", error)
+                    Toast.makeText(this@MainActivity, "Could not leave SEAT", Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         @JavascriptInterface
