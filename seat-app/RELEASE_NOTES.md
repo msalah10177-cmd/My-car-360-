@@ -1,12 +1,12 @@
-# SEAT v1.0.39
+# SEAT v1.0.40
 
-- During reverse, hides and pauses only the 3D renderer instead of destroying
-  and recreating the scene. The rest of the app is not put into idle mode by
-  the reverse signal; the existing view resumes afterward.
-- Retains the v1.0.38 ambient-light controls and other features.
+- Groups quick views, 3D/Road mode and settings in a rounded bottom dock.
+  Tap the middle button to switch modes or hold it to exit, as before.
+- Gives the existing date, time, weather and speed HUD rounded, approximately
+  50%-transparent day/night cards and dock.
+- Keeps the ambient-light controls, GPS speed and reverse renderer pause from
+  the previous release. The dock does not integrate or control CarPlay apps.
 
-The model and GPU resources remain allocated; this reduces rendering work but
-does not free their memory. Reverse behavior and camera performance need testing
-on the head unit. Android may still pause the app when the factory camera covers
-it. Debug APKs signed with a different key may require uninstalling the old app,
-potentially erasing settings.
+The layout and reverse behavior require testing on the head unit. Debug APKs
+signed with a different key may require uninstalling the old app, potentially
+erasing settings.

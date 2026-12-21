@@ -1,0 +1,96 @@
+.hud-surface {
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .18);
+}
+
+.hud-surface-day {
+  background: rgba(245, 249, 253, .5);
+  border-color: rgba(255, 255, 255, .7);
+  color: #141d29;
+}
+
+.hud-surface-night {
+  background: rgba(23, 28, 38, .5);
+  color: #f8fafc;
+}
+
+.hud-info {
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 10px;
+  right: 10px;
+  padding: 8px 12px;
+  border-radius: 20px;
+}
+
+.hud-speed {
+  top: clamp(110px, 23vh, 142px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 104px;
+  padding: 5px 10px 6px;
+  border-radius: 20px;
+}
+
+.hud-dock {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+}
+
+.hud-dock-button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  background: rgba(28, 33, 42, .5);
+  color: #fff;
+}
+
+.hud-mode-button {
+  gap: 3px;
+}
+
+.hud-theme-toggle,
+.hud-speed-unit,
+.hud-shortcut,
+.hud-settings {
+  background: rgba(23, 28, 38, .5);
+}
+
+.hud-surface-day .hud-theme-toggle {
+  background: rgba(251, 191, 36, .5);
+}
+
+.hud-surface-day .hud-compass {
+  background: rgba(228, 228, 231, .5);
+}
+
+.hud-surface-night .hud-compass {
+  background: rgba(9, 9, 11, .5);
+}
+
+.hud-quick-menu {
+  width: max-content;
+  max-width: min(400px, calc(50vw + 76px));
+  background: rgba(23, 28, 38, .5);
+}
+
+.hud-palette {
+  bottom: calc(100% + 45px);
+  max-width: min(260px, calc(50vw + 76px));
+  background: rgba(23, 28, 38, .5);
+}
+
+@media (max-height: 360px) {
+  .hud-info {
+    padding: 5px 9px;
+    gap: 2px;
+    border-radius: 16px;
+  }
+
+  .hud-speed {
+    top: 98px;
+  }
+}
