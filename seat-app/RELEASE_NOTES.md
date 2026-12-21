@@ -3,6 +3,7 @@
 - Holding the 3D/Road button now moves the app to the background instead of closing its activity. Returning should resume the current view when Android keeps the app in memory.
 - Keeps the existing background and reverse rendering pauses.
 - Replaces the volume slider with direct volume-down and volume-up buttons. The displayed level and mute icon follow FYT feedback, including steering-wheel changes.
+- Moves mute to the left of the dock and Quick Views beside Settings; its menu opens to the left.
 - Fills full-screen ambient preview side margins with a softened wallpaper extension while keeping the complete interior image visible.
 
 Please test the volume buttons and leaving and returning through the head unit

@@ -57633,7 +57633,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
-			quickViews,
+			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : quickViews,
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
@@ -57672,7 +57672,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					})
 				]
 			}),
-			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }),
+			volumeSound && quickViews,
 			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => {
@@ -58768,7 +58768,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false }) => {
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false, alignRight = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
@@ -58876,7 +58876,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		ref: containerRef,
-		className: "hud-quick relative flex items-center select-none font-bold",
+		className: `hud-quick ${alignRight ? "hud-quick-right" : ""} relative flex items-center select-none font-bold`,
 		children: [
 			isDoorAlarmActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				role: "status",
@@ -60905,6 +60905,7 @@ function App() {
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
 				onVolumeCommand: handleVolumeCommand,
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
+					alignRight: nativeCanbus.isNativeApk,
 					appMode,
 					onToggleAppMode: handleToggleAppMode,
 					isDayMode,

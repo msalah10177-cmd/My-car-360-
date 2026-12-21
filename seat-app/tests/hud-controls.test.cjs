@@ -55,6 +55,18 @@ const dock = hud.props.children.find(child => child && child.props.className?.in
 assert(dock);
 assert.strictEqual(dock.props.children.length, 5);
 assert.strictEqual(dock.props.children[0], quickViews);
+const nativeHud = context.ClockHUD({
+  currentTheme: { accentTextColor: "#fff" },
+  showSpeedometer: false,
+  quickViews,
+  volumeSound: { available: true, volume: 12, muted: false },
+  onVolumeCommand() {},
+  onToggleAppMode() {},
+  onToggleSettings() {}
+});
+const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
+assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
+assert.strictEqual(nativeDock.props.children[3], quickViews, "Quick Views should be between mode and settings");
 const mode = dock.props.children[2];
 const settingsButton = dock.props.children[4];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };

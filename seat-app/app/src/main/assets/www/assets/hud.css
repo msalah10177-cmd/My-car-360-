@@ -240,6 +240,20 @@
   background: rgba(23, 28, 38, .5);
 }
 
+.hud-quick-right .hud-quick-menu,
+.hud-quick-right .hud-palette {
+  left: auto;
+  right: 0;
+}
+
+.hud-quick-right .hud-quick-menu {
+  max-width: min(400px, 60vw);
+}
+
+.hud-quick-right .hud-palette {
+  max-width: min(260px, 60vw);
+}
+
 @media (max-height: 360px) {
   .hud-widget {
     padding: 5px 9px;
