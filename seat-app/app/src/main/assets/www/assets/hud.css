@@ -185,55 +185,20 @@
   gap: 3px;
 }
 
-.hud-volume-slider {
-  position: relative;
+.hud-volume-buttons {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 0;
-  height: 44px;
+  gap: 5px;
 }
 
-.hud-volume-unavailable {
-  position: absolute;
-  padding: 1px 3px;
-  border-radius: 3px;
-  background: rgba(15, 23, 42, .88);
+.hud-volume-level {
+  min-width: 20px;
   color: #f8fafc;
-  pointer-events: none;
-  font: 700 9px/1.2 sans-serif;
+  text-align: center;
+  font: 700 11px/1.2 sans-serif;
 }
 
-.hud-volume-slider input {
-  width: min(100%, 240px);
-  min-width: 0;
-  height: 44px;
-  margin: 0;
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  touch-action: none;
-}
-
-.hud-volume-slider input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(to right, #67e8f9 var(--volume-fill), rgba(255,255,255,.25) var(--volume-fill));
-}
-
-.hud-volume-slider input::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  margin-top: -5px;
-  border: 1px solid rgba(255,255,255,.65);
-  border-radius: 50%;
-  background: #e6fbff;
-  box-shadow: 0 1px 5px rgba(0,0,0,.4);
-  appearance: none;
-  -webkit-appearance: none;
-}
-
-.hud-volume-slider input:disabled,
 .hud-volume-toggle:disabled { opacity: .4; }
 
 .hud-volume-toggle {

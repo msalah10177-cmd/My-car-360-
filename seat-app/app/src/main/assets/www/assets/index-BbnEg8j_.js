@@ -57444,110 +57444,31 @@ function getHudGlassTint(color) {
 function getHudGlassHighlight(color) {
 	return getHudGlassChannels(color).map((channel) => Math.min(255, Math.round(channel * 1.6 + 20))).join(", ");
 }
-const FYT_VOLUME_MAX = 36;
-class FytVolumeStepper {
-	constructor(send, report) {
-		this.send = send;
-		this.report = report;
-		this.sound = { available: false, volume: null };
-		this.target = null;
-		this.waiting = null;
-		this.timer = null;
-		this.deadline = 0;
-	}
-	cancel(message) {
-		if (this.timer !== null) clearTimeout(this.timer);
-		this.timer = null;
-		this.waiting = null;
-		this.target = null;
-		this.deadline = 0;
-		if (message) this.report(message);
-	}
-	update(sound) {
-		this.sound = sound;
-		if (!sound.available || sound.volume === null || sound.volume > FYT_VOLUME_MAX) {
-			if (this.target !== null) this.cancel("FYT volume feedback unavailable");
-			return;
-		}
-		if (this.waiting && sound.volume !== this.waiting.level) {
-			const { level, direction } = this.waiting;
-			if ((sound.volume - level) * direction <= 0) {
-				this.cancel("Volume changed externally; slider stopped");
-				return;
-			}
-			clearTimeout(this.timer);
-			this.timer = null;
-			this.waiting = null;
-			if (sound.volume === this.target) {
-				this.target = null;
-				return;
-			}
-			if ((this.target - level) * direction > 0 && (sound.volume - this.target) * direction > 0) {
-				this.cancel("FYT volume passed the requested level; slider stopped");
-				return;
-			}
-			this.pump();
-		}
-	}
-	request(target) {
-		if (!Number.isInteger(target) || target < 0 || target > FYT_VOLUME_MAX || !this.sound.available || this.sound.volume === null || this.sound.volume > FYT_VOLUME_MAX) {
-			this.report("FYT volume unavailable");
-			return;
-		}
-		this.target = target;
-		this.deadline = Date.now() + 10000;
-		if (!this.waiting) this.pump();
-	}
-	pump() {
-		if (this.target === null || this.waiting) return;
-		if (Date.now() >= this.deadline) {
-			this.cancel("FYT volume took too long; slider stopped");
-			return;
-		}
-		const level = this.sound.volume;
-		if (level === this.target) {
-			this.target = null;
-			return;
-		}
-		const direction = this.target > level ? 1 : -1;
-		if (!this.send(direction > 0 ? "up" : "down")) {
-			this.cancel("FYT volume command failed");
-			return;
-		}
-		this.waiting = { level, direction };
-		this.timer = setTimeout(() => this.cancel("No FYT volume feedback; slider stopped"), 1200);
-	}
-}
-function VolumeSlider({ sound, onSetVolume }) {
-	const [draft, setDraft] = (0, import_react.useState)(null);
-	const dragging = (0, import_react.useRef)(false);
-	const latestDraft = (0, import_react.useRef)(null);
-	const ready = sound.available && sound.volume !== null && sound.volume <= FYT_VOLUME_MAX;
-	const level = draft === null ? sound.volume ?? 0 : draft;
-	const status = !sound.available ? "FYT unavailable" : sound.volume === null ? "Waiting for FYT volume" : sound.volume > FYT_VOLUME_MAX ? "FYT volume exceeds configured maximum 36" : `Volume ${sound.volume} of ${FYT_VOLUME_MAX}`;
+function VolumeButtons({ sound, onCommand }) {
+	const button = (direction) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+		type: "button", className: "hud-dock-button hud-volume-toggle",
+		"aria-label": `Volume ${direction}`, title: sound.available ? `Volume ${direction}` : "FYT unavailable",
+		disabled: !sound.available,
+		onClick: (event) => { event.stopPropagation(); onCommand(direction); },
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+			viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 20, height: 20, "aria-hidden": true,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M11 5 6 9H3v6h3l5 4z" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: direction === "up" ? "M15 12h7m-3.5-3.5v7" : "M15 12h7" })
+			]
+		})
+	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "hud-volume-slider", title: status,
-		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-			type: "range", min: 0, max: FYT_VOLUME_MAX, step: 1, value: level, disabled: !ready,
-			"aria-label": "Volume", "aria-valuetext": ready ? `${sound.volume} of ${FYT_VOLUME_MAX}` : status,
-			style: { "--volume-fill": `${level / FYT_VOLUME_MAX * 100}%` },
-			onPointerDown: () => { dragging.current = true; latestDraft.current = sound.volume; },
-			onChange: (event) => {
-				const value = Number(event.currentTarget.value);
-				if (dragging.current) { latestDraft.current = value; setDraft(value); }
-				else onSetVolume(value);
-			},
-			onPointerUp: () => {
-				if (dragging.current && latestDraft.current !== null) onSetVolume(latestDraft.current);
-				dragging.current = false;
-				latestDraft.current = null;
-				setDraft(null);
-			},
-			onPointerCancel: () => { dragging.current = false; latestDraft.current = null; setDraft(null); }
-		}), !ready && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-			className: "hud-volume-unavailable", role: "status",
-			children: !sound.available ? "FYT OFF" : sound.volume === null ? "WAIT" : "> 36"
-		})]
+		className: "hud-volume-buttons",
+		children: [
+			button("down"),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "hud-volume-level", role: "status",
+				"aria-label": !sound.available ? "FYT unavailable" : sound.volume === null ? "Volume unknown" : `Volume ${sound.volume}`,
+				children: sound.available && sound.volume !== null ? sound.volume : "--"
+			}),
+			button("up")
+		]
 	});
 }
 function MuteButton({ sound, onCommand }) {
@@ -57565,7 +57486,7 @@ function MuteButton({ sound, onCommand }) {
 		})
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, onLongPressBack, weather, onToggleTempUnit, quickViews, volumeSound, onSetVolume, onVolumeCommand }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, onLongPressBack, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	const modeLongPressTimerRef = (0, import_react.useRef)(null);
 	const modeLongPressTriggeredRef = (0, import_react.useRef)(false);
@@ -57713,7 +57634,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
 			quickViews,
-			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeSlider, { sound: volumeSound, onSetVolume }),
+			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
 				onClick: (e) => {
@@ -60578,18 +60499,6 @@ function App() {
 	const handleVolumeCommand = (0, import_react.useCallback)((action) => {
 		if (!sendVolumeCommand(action)) showToast("FYT sound unavailable or command failed", "error");
 	}, [sendVolumeCommand, showToast]);
-	const volumeStepper = (0, import_react.useMemo)(
-		() => new FytVolumeStepper(sendVolumeCommand, (message) => showToast(message, "error")),
-		[sendVolumeCommand, showToast]
-	);
-	(0, import_react.useEffect)(() => {
-		volumeStepper.update(nativeCanbus.snapshot.sound);
-	}, [volumeStepper, nativeCanbus.snapshot.sound]);
-	(0, import_react.useEffect)(() => {
-		const stopWhenHidden = () => { if (document.hidden) volumeStepper.cancel(); };
-		document.addEventListener("visibilitychange", stopWhenHidden);
-		return () => { document.removeEventListener("visibilitychange", stopWhenHidden); volumeStepper.cancel(); };
-	}, [volumeStepper]);
 	(0, import_react.useEffect)(() => {
 		let isMounted = true;
 		async function loadPersistentModel() {
@@ -60994,7 +60903,6 @@ function App() {
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
-				onSetVolume: (level) => volumeStepper.request(level),
 				onVolumeCommand: handleVolumeCommand,
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					appMode,

@@ -900,12 +900,7 @@ class MainActivity : ComponentActivity() {
             if (root.height <= 0 || scroll.height <= 0) return
             val top = minOf(dp(52), root.height - 1)
             val bottom = (root.height - scroll.top + dp(4)).coerceIn(0, root.height - top - 1)
-            val params = preview.layoutParams as FrameLayout.LayoutParams
-            if (params.topMargin != top || params.bottomMargin != bottom) {
-                params.topMargin = top
-                params.bottomMargin = bottom
-                preview.layoutParams = params
-            }
+            preview.setPreviewInsets(top, bottom, windowWidthFraction(root.width) >= 0.9f)
         }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {

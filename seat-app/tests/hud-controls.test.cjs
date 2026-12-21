@@ -9,7 +9,6 @@ const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
 assert(start >= 0 && end > start);
 
 let timer;
-let volumeTimer;
 const context = {
   import_react: {
     memo: component => component,
@@ -25,12 +24,10 @@ const context = {
     setTimeout: (callback, delay) => { assert.strictEqual(delay, 700); timer = callback; return 1; },
     clearTimeout: () => { timer = null; }
   },
-  setTimeout: (callback, delay) => { assert.strictEqual(delay, 1200); volumeTimer = callback; return 2; },
-  clearTimeout: () => { volumeTimer = null; },
   Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);
-vm.runInContext(source.slice(start, end) + "\nthis.FytVolumeStepper = FytVolumeStepper;", context);
+vm.runInContext(source.slice(start, end), context);
 const tintChannels = color => context.getHudGlassTint(color).match(/\d+/g).map(Number);
 const redTint = tintChannels("#4c1112");
 const blueTint = tintChannels("#102647");
@@ -103,70 +100,21 @@ assert.strictEqual(context.parseNativePayload({ syuBound: false, sound: { availa
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.volume, null);
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.muted, null);
 const commands = [];
-const errors = [];
 const sound = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 12, muted: false } }).sound;
-const stepper = new context.FytVolumeStepper(action => { commands.push(action); return true; }, error => errors.push(error));
-stepper.update(sound);
-stepper.request(14);
-assert.deepStrictEqual(commands, ["up"]);
-stepper.update({ ...sound, volume: 12 });
-assert.deepStrictEqual(commands, ["up"], "duplicate feedback must not send another command");
-stepper.update({ ...sound, volume: 13 });
-assert.deepStrictEqual(commands, ["up", "up"]);
-stepper.update({ ...sound, volume: 14 });
-assert.strictEqual(volumeTimer, null);
-assert.strictEqual(stepper.target, null);
-stepper.request(10);
-assert.strictEqual(commands.at(-1), "down");
-stepper.request(16);
-stepper.update({ ...sound, volume: 13 });
-assert.strictEqual(commands.at(-1), "up", "new target should reverse only after the previous step is confirmed");
-stepper.update({ ...sound, volume: 12 });
-assert.strictEqual(errors.pop(), "Volume changed externally; slider stopped");
-stepper.request(15);
-volumeTimer();
-assert.strictEqual(errors.pop(), "No FYT volume feedback; slider stopped");
-assert.strictEqual(stepper.target, null);
-stepper.update({ ...sound, volume: 37 });
-stepper.request(4);
-assert.strictEqual(errors.pop(), "FYT volume unavailable");
-stepper.update({ available: false, volume: null });
-stepper.request(4);
-assert.strictEqual(errors.pop(), "FYT volume unavailable");
-const failed = new context.FytVolumeStepper(() => false, error => errors.push(error));
-failed.update(sound);
-failed.request(13);
-assert.strictEqual(errors.pop(), "FYT volume command failed");
-const stopped = new context.FytVolumeStepper(action => { commands.push(action); return true; }, error => errors.push(error));
-stopped.update(sound);
-stopped.request(14);
-stopped.update({ ...sound, volume: 15 });
-assert.strictEqual(errors.pop(), "FYT volume passed the requested level; slider stopped");
-assert.strictEqual(stopped.target, null);
-stopped.update(sound);
-stopped.request(14);
-stopped.update({ available: false, volume: null });
-assert.strictEqual(errors.pop(), "FYT volume feedback unavailable");
-assert.strictEqual(volumeTimer, null);
-
-const targets = [];
-const slider = context.VolumeSlider({ sound, onSetVolume: level => targets.push(level) }).props.children[0];
-assert.strictEqual(slider.props.max, 36);
-assert.strictEqual(slider.props.value, 12);
-slider.props.onPointerDown();
-slider.props.onChange({ currentTarget: { value: "16" } });
-assert.deepStrictEqual(targets, [], "drag should not issue a command before release");
-slider.props.onPointerUp();
-assert.deepStrictEqual(targets, [16]);
-slider.props.onPointerDown();
-slider.props.onChange({ currentTarget: { value: "30" } });
-slider.props.onPointerCancel();
-slider.props.onPointerUp();
-assert.deepStrictEqual(targets, [16], "cancelled drag must not change the volume");
-slider.props.onChange({ currentTarget: { value: "15" } });
-assert.deepStrictEqual(targets, [16, 15], "keyboard changes should be sent");
-assert(context.VolumeSlider({ sound: { available: false, volume: null }, onSetVolume() {} }).props.children[0].props.disabled);
-assert(context.VolumeSlider({ sound: { available: true, volume: 37 }, onSetVolume() {} }).props.children[0].props.disabled);
+const volumeButtons = context.VolumeButtons({ sound, onCommand: action => commands.push(action) }).props.children;
+assert.strictEqual(volumeButtons[0].props["aria-label"], "Volume down");
+assert.strictEqual(volumeButtons[1].props.children, 12);
+assert.strictEqual(volumeButtons[2].props["aria-label"], "Volume up");
+volumeButtons[0].props.onClick(event);
+volumeButtons[2].props.onClick(event);
+volumeButtons[2].props.onClick(event);
+assert.deepStrictEqual(commands, ["down", "up", "up"], "each tap should send a command without waiting for feedback");
+const unavailableButtons = context.VolumeButtons({ sound: { available: false, volume: null }, onCommand() {} }).props.children;
+assert(unavailableButtons[0].props.disabled && unavailableButtons[2].props.disabled);
+assert.strictEqual(unavailableButtons[1].props.children, "--");
+const waitingButtons = context.VolumeButtons({ sound: { available: true, volume: null }, onCommand() {} }).props.children;
+assert(!waitingButtons[0].props.disabled && !waitingButtons[2].props.disabled, "volume feedback is not required to send a command");
+assert.strictEqual(waitingButtons[1].props["aria-label"], "Volume unknown");
 const mute = context.MuteButton({ sound, onCommand: action => commands.push(action) });
 assert.strictEqual(mute.props["aria-label"], "Mute");
 mute.props.onClick(event);
