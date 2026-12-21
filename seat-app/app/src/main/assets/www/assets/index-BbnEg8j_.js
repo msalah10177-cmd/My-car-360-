@@ -57431,7 +57431,49 @@ function renderWeatherIcon(code, isDay) {
 	if (code === 1 || code === 2) return isDay ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudSun, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CloudMoon, { className: "w-3.5 h-3.5 text-indigo-300 shrink-0" });
 	return isDay ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3.5 h-3.5 text-amber-400 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-3.5 h-3.5 text-indigo-200 shrink-0" });
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, onLongPressBack, weather, onToggleTempUnit, quickViews }) => {
+function VolumeControl({ sound, open, onToggle, onCommand }) {
+	const level = sound.volume;
+	const status = !sound.available ? "FYT unavailable" : level === null ? "Waiting for FYT" : sound.muted === true ? `Muted · ${level}` : `Volume ${level}`;
+	const speaker = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+		viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 20, height: 20, "aria-hidden": true,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M11 5 6 9H3v6h3l5 4z" }),
+			sound.muted === true ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "m16 9 5 6m0-6-5 6" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12" })
+		]
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hud-volume-control",
+		children: [
+			open && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hud-volume-popup hud-surface hud-surface-night",
+				role: "group", "aria-label": "FYT volume controls",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hud-volume-status", role: "status", children: status }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hud-volume-meter",
+						title: "Each mark is one reported volume step; + means above 20",
+						"aria-label": level === null ? "Volume level unknown" : `Reported volume level ${level}`,
+						children: [level !== null && Array.from({ length: Math.min(level, 20) }, (_, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {}, index)), level > 20 && "+"]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "hud-volume-actions",
+						children: [["down", "Volume down", "−"], ["mute", sound.muted === null ? "Toggle mute" : sound.muted ? "Unmute" : "Mute", sound.muted === true ? "UN" : "M"], ["up", "Volume up", "+"]].map(([action, label, icon]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button", "aria-label": label, title: label, disabled: !sound.available,
+							onClick: (event) => { event.stopPropagation(); onCommand(action); },
+							children: icon
+						}, action))
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button", className: "hud-dock-button hud-volume-toggle", "aria-label": "Volume controls",
+				"aria-expanded": open, title: status, onClick: (event) => { event.stopPropagation(); onToggle(); },
+				children: speaker
+			})
+		]
+	});
+}
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, onLongPressBack, weather, onToggleTempUnit, quickViews, volumeSound, volumeOpen, onToggleVolume, onVolumeCommand }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	const modeLongPressTimerRef = (0, import_react.useRef)(null);
 	const modeLongPressTriggeredRef = (0, import_react.useRef)(false);
@@ -57612,7 +57654,18 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					})
 				]
 			}),
-			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hud-dock-right",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeControl, { sound: volumeSound, open: volumeOpen, onToggle: onToggleVolume, onCommand: onVolumeCommand }),
+					onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button", onClick: (e) => { e.preventDefault(); e.stopPropagation(); if (volumeOpen) onToggleVolume(); onToggleSettings(); },
+						title: "Open Settings Menu", "aria-label": "Open settings",
+						className: "hud-dock-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+					})
+				]
+			}) : onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => {
 					e.preventDefault();
@@ -58707,9 +58760,15 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false }) => {
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false, hideAmbientShortcut = false, onCloseVolume }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		if (hideAmbientShortcut) {
+			setIsBarOpen(false);
+			setIsPaletteOpen(false);
+		}
+	}, [hideAmbientShortcut]);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
 	const containerRef = (0, import_react.useRef)(null);
 	const paletteRef = (0, import_react.useRef)(null);
@@ -58959,6 +59018,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 			type: "button",
 			onClick: (e) => {
 				e.stopPropagation();
+				if (hideAmbientShortcut) onCloseVolume?.();
 				if (isBarOpen) setIsPaletteOpen(false);
 				setIsBarOpen((open) => !open);
 			},
@@ -59041,7 +59101,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 				})
 			]
 		}),
-		!isBarOpen && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		!isBarOpen && !hideAmbientShortcut && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			style: { position: "fixed", right: 20, top: "50%", transform: "translateY(-50%)", zIndex: 50 },
 			className: "flex flex-col gap-2 pointer-events-auto",
 			children: [
@@ -59433,6 +59493,7 @@ function useGpsSpeed(canbusActive = false) {
 // src/hooks/useNativeCanbus.ts
 var EMPTY_STATE = {
 	syuBound: false,
+	sound: { available: false, volume: null, muted: null },
 	doors: {
 		fl: false,
 		fr: false,
@@ -59460,9 +59521,15 @@ function parseNativePayload(payload) {
 	const doorsObj = payload.doors || {};
 	const tripObj = payload.trip || {};
 	const maintObj = payload.maintenance || {};
+	const soundObj = payload.sound || {};
 	const numOrNull = (val) => typeof val === "number" && !isNaN(val) && val >= 0 ? val : null;
 	return {
 		syuBound: Boolean(payload.syuBound),
+		sound: {
+			available: Boolean(payload.syuBound && soundObj.available),
+			volume: Number.isSafeInteger(soundObj.volume) && soundObj.volume >= 0 ? soundObj.volume : null,
+			muted: typeof soundObj.muted === "boolean" ? soundObj.muted : null
+		},
 		doors: {
 			fl: Boolean(doorsObj.fl),
 			fr: Boolean(doorsObj.fr),
@@ -60412,6 +60479,7 @@ function App() {
 	const [loading, setLoading] = (0, import_react.useState)(true);
 	const [loadingText, setLoadingText] = (0, import_react.useState)("Welcome");
 	const [toastMessage, setToastMessage] = (0, import_react.useState)(null);
+	const [volumeOpen, setVolumeOpen] = (0, import_react.useState)(false);
 	const showToast = (0, import_react.useCallback)((text, type = "info") => {
 		setToastMessage({
 			text,
@@ -60420,6 +60488,14 @@ function App() {
 		const timer = setTimeout(() => setToastMessage(null), 2800);
 		return () => clearTimeout(timer);
 	}, []);
+	const handleVolumeCommand = (0, import_react.useCallback)((action) => {
+		try {
+			if (window.AeroDriveNative?.sendVolumeCommand?.(action) === true) return;
+		} catch (error) {
+			console.error("FYT volume command failed", error);
+		}
+		showToast("FYT sound unavailable or command failed", "error");
+	}, [showToast]);
 	(0, import_react.useEffect)(() => {
 		let isMounted = true;
 		async function loadPersistentModel() {
@@ -60819,6 +60895,10 @@ function App() {
 				onLongPressBack: handleReturnHome,
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,
+				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
+				volumeOpen,
+				onToggleVolume: () => setVolumeOpen((open) => !open),
+				onVolumeCommand: handleVolumeCommand,
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					appMode,
 					onToggleAppMode: handleToggleAppMode,
@@ -60832,7 +60912,9 @@ function App() {
 					autoRotate,
 					onToggleAutoRotate: handleToggleAutoRotate,
 					isControlsVisible: controlsVisible,
-					isDoorAlarmActive: nativeCanbus.anyDoorOpen
+					isDoorAlarmActive: nativeCanbus.anyDoorOpen,
+					hideAmbientShortcut: volumeOpen,
+					onCloseVolume: () => setVolumeOpen(false)
 				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {

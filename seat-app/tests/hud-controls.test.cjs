@@ -58,6 +58,37 @@ assert.strictEqual(modes, 1, "long press must not also switch modes");
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
+const nativeStart = source.indexOf("var EMPTY_STATE = {", end);
+const nativeEnd = source.indexOf("\nfunction useNativeCanbus()", nativeStart);
+assert(nativeStart >= 0 && nativeEnd > nativeStart);
+vm.runInContext(source.slice(nativeStart, nativeEnd), context);
+assert.strictEqual(context.parseNativePayload({ syuBound: false, sound: { available: true, volume: -1, muted: 1 } }).sound.available, false);
+assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.volume, null);
+assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.muted, null);
+let commands = [];
+let toggles = 0;
+const sound = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 12, muted: false } }).sound;
+const controls = context.VolumeControl({ sound, open: true, onToggle: () => toggles++, onCommand: action => commands.push(action) });
+const [popup, toggle] = controls.props.children;
+assert.strictEqual(popup.props.children[0].props.children, "Volume 12");
+assert.strictEqual(popup.props.children[1].props.children[0].length, 12);
+for (const button of popup.props.children[2].props.children) button.props.onClick(event);
+assert.deepStrictEqual(commands, ["down", "mute", "up"]);
+assert.strictEqual(popup.props.children[0].props.children, "Volume 12", "commands must not optimistically change reported state");
+toggle.props.onClick(event);
+assert.strictEqual(toggles, 1);
+const updated = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 27, muted: true } }).sound;
+const mutedPopup = context.VolumeControl({ sound: updated, open: true }).props.children[0];
+assert.strictEqual(mutedPopup.props.children[0].props.children, "Muted · 27");
+assert.strictEqual(mutedPopup.props.children[1].props.children[0].length, 20);
+assert.strictEqual(mutedPopup.props.children[1].props.children[1], "+");
+assert.strictEqual(mutedPopup.props.children[2].props.children[1].props["aria-label"], "Unmute");
+const unavailable = context.VolumeControl({ sound: { available: false, volume: null, muted: null }, open: true }).props.children[0];
+assert.strictEqual(unavailable.props.children[0].props.children, "FYT unavailable");
+assert(unavailable.props.children[2].props.children.every(button => button.props.disabled));
+const waiting = context.VolumeControl({ sound: { available: true, volume: null, muted: null }, open: true }).props.children[0];
+assert.strictEqual(waiting.props.children[0].props.children, "Waiting for FYT");
+
 let tempToggles = 0;
 let themeToggles = 0;
 const widgetHud = context.ClockHUD({

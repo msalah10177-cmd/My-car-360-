@@ -163,6 +163,67 @@
   gap: 3px;
 }
 
+.hud-dock-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-volume-control { position: relative; }
+
+.hud-volume-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #22d3ee;
+}
+
+.hud-volume-popup {
+  position: absolute;
+  right: -50px;
+  bottom: calc(100% + 8px);
+  width: min(120px, calc(50vw - 42px));
+  padding: 5px;
+  border-radius: 14px;
+}
+
+.hud-volume-status {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 700 10px/14px sans-serif;
+}
+
+.hud-volume-meter {
+  display: flex;
+  align-items: center;
+  height: 8px;
+  gap: 2px;
+  color: #67e8f9;
+  font: 700 9px/8px sans-serif;
+}
+
+.hud-volume-meter span {
+  width: 3px;
+  height: 5px;
+  border-radius: 1px;
+  background: #67e8f9;
+}
+
+.hud-volume-actions { display: flex; justify-content: space-between; gap: 3px; }
+.hud-volume-actions button {
+  flex: 1;
+  height: 30px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 9px;
+  background: rgba(255,255,255,.12);
+  color: white;
+  font: 700 17px/1 sans-serif;
+}
+.hud-volume-actions button:disabled { opacity: .4; }
+.hud-volume-actions button:nth-child(2) { font-size: 11px; }
+
 .hud-theme-toggle,
 .hud-speed-unit,
 .hud-shortcut,

@@ -26,8 +26,12 @@ class FytCanbusManager(
 ) {
     companion object {
         private const val MODULE_CODE_MAIN = 0
+        private const val MODULE_CODE_SOUND = 4
         private const val MODULE_CODE_CANBUS = 7
         private const val MAIN_REVERSE_CODE = 12
+        private const val SOUND_COMMAND_VOLUME = 0
+        private const val SOUND_UPDATE_VOLUME = 2
+        private const val SOUND_UPDATE_MUTE = 3
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
@@ -38,8 +42,13 @@ class FytCanbusManager(
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var toolkit: IRemoteToolkit? = null
+    private var isServiceBound = false
     private var canbusModule: IRemoteModule? = null
     private var mainModule: IRemoteModule? = null
+    @Volatile private var soundModule: IRemoteModule? = null
+    @Volatile private var soundAvailable = false
+    @Volatile private var soundVolume: Int? = null
+    @Volatile private var soundMuted: Boolean? = null
 
     @Volatile
     var isSyuBound: Boolean = false
@@ -75,6 +84,60 @@ class FytCanbusManager(
         }
     }
 
+    private val soundCallback = object : IModuleCallback.Stub() {
+        override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
+            if (!isSyuBound || soundModule == null) return
+            val value = ints?.firstOrNull() ?: return
+            when (updateCode) {
+                SOUND_UPDATE_VOLUME -> if (value >= 0) soundVolume = value else return
+                SOUND_UPDATE_MUTE -> soundMuted = value != 0
+                else -> return
+            }
+            scheduleDispatch()
+        }
+    }
+
+    fun sendVolumeCommand(action: String): Boolean {
+        val command = when (action) {
+            "up" -> -1
+            "down" -> -2
+            "mute" -> -5
+            else -> {
+                Log.w("AeroDrive", "Invalid FYT sound command: $action")
+                return false
+            }
+        }
+        val module = soundModule
+        if (!isSyuBound || !soundAvailable || module == null) {
+            Log.w("AeroDrive", "FYT sound module unavailable")
+            return false
+        }
+        return try {
+            module.cmd(SOUND_COMMAND_VOLUME, intArrayOf(command), null, null)
+            true
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "FYT sound command failed", error)
+            false
+        }
+    }
+
+    private fun clearSoundModule() {
+        soundAvailable = false
+        val module = soundModule
+        soundModule = null
+        soundVolume = null
+        soundMuted = null
+        if (module != null) {
+            for (code in listOf(SOUND_UPDATE_VOLUME, SOUND_UPDATE_MUTE)) {
+                try {
+                    module.unregister(soundCallback, code)
+                } catch (error: Exception) {
+                    Log.w("AeroDrive", "Unable to unsubscribe from FYT sound update $code", error)
+                }
+            }
+        }
+    }
+
     private fun scheduleDispatch() {
         if (dispatchScheduled) return
         dispatchScheduled = true
@@ -86,11 +149,17 @@ class FytCanbusManager(
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+            if (!isStarted) return
             try {
                 val tk = IRemoteToolkit.Stub.asInterface(service)
+                    ?: throw IllegalStateException("FYT toolkit returned a null binder")
                 toolkit = tk
-                canbusModule = tk.getRemoteModule(MODULE_CODE_CANBUS)
                 isSyuBound = true
+                try {
+                    canbusModule = tk.getRemoteModule(MODULE_CODE_CANBUS)
+                } catch (error: Exception) {
+                    Log.w("AeroDrive", "FYT CANbus module unavailable", error)
+                }
                 try {
                     mainModule = tk.getRemoteModule(MODULE_CODE_MAIN)
                     val module = mainModule
@@ -103,6 +172,21 @@ class FytCanbusManager(
                     Log.w("AeroDrive", "Unable to subscribe to FYT reverse signal", error)
                 }
 
+                try {
+                    soundModule = tk.getRemoteModule(MODULE_CODE_SOUND)
+                    val module = soundModule
+                    if (module == null) {
+                        Log.w("AeroDrive", "FYT sound module unavailable")
+                    } else {
+                        module.register(soundCallback, SOUND_UPDATE_VOLUME, 1)
+                        module.register(soundCallback, SOUND_UPDATE_MUTE, 1)
+                        soundAvailable = true
+                    }
+                } catch (error: Exception) {
+                    Log.w("AeroDrive", "Unable to subscribe to FYT sound updates", error)
+                    clearSoundModule()
+                }
+
                 canbusModule?.let { cb ->
                     for (code in 0..255) {
                         try {
@@ -111,20 +195,34 @@ class FytCanbusManager(
                     }
                 }
                 scheduleDispatch()
-            } catch (_: Throwable) {
+            } catch (error: Exception) {
+                Log.w("AeroDrive", "Unable to connect to FYT toolkit", error)
                 isSyuBound = false
+                clearSoundModule()
+                scheduleDispatch()
             }
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             isSyuBound = false
+            clearSoundModule()
             toolkit = null
             canbusModule = null
             mainModule = null
             onReverseUpdate(false)
-            if (isStarted) {
-                mainHandler.postDelayed({ bindSyuService() }, 3000)
-            }
+            scheduleDispatch()
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            onServiceDisconnected(name)
+            unbindSyuService()
+            if (isStarted) mainHandler.postDelayed({ bindSyuService() }, 3000)
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            Log.w("AeroDrive", "FYT toolkit returned no service")
+            onServiceDisconnected(name)
+            unbindSyuService()
         }
     }
 
@@ -137,32 +235,41 @@ class FytCanbusManager(
     fun stop() {
         isStarted = false
         mainHandler.removeCallbacksAndMessages(null)
+        dispatchScheduled = false
+        clearSoundModule()
         try {
             mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
         } catch (error: Exception) {
             Log.w("AeroDrive", "Unable to unsubscribe from FYT reverse signal", error)
         }
-        try {
-            if (isSyuBound) {
-                context.unbindService(connection)
-            }
-        } catch (_: Throwable) {}
+        unbindSyuService()
         isSyuBound = false
     }
 
+    private fun unbindSyuService() {
+        if (!isServiceBound) return
+        try {
+            context.unbindService(connection)
+        } catch (error: IllegalArgumentException) {
+            Log.w("AeroDrive", "Unable to unbind FYT toolkit", error)
+        }
+        isServiceBound = false
+    }
+
     private fun bindSyuService() {
-        if (!isStarted) return
+        if (!isStarted || isServiceBound) return
         try {
             val explicit = Intent("com.syu.ms.toolkit").apply {
                 component = ComponentName("com.syu.ms", "app.ToolkitService")
             }
-            val bound = context.bindService(explicit, connection, Context.BIND_AUTO_CREATE)
-            if (!bound) {
+            isServiceBound = context.bindService(explicit, connection, Context.BIND_AUTO_CREATE)
+            if (!isServiceBound) {
                 val fallback = Intent("com.syu.ms.toolkit").setPackage("com.syu.ms")
-                context.bindService(fallback, connection, Context.BIND_AUTO_CREATE)
+                isServiceBound = context.bindService(fallback, connection, Context.BIND_AUTO_CREATE)
             }
-        } catch (_: Throwable) {
-            // Non-FYT device (e.g. phone/tablet) — simply run without FYT CANbus
+            if (!isServiceBound) Log.w("AeroDrive", "FYT toolkit service unavailable")
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to bind FYT toolkit", error)
         }
     }
 
@@ -172,6 +279,11 @@ class FytCanbusManager(
         root.put("nativeApk", true)
         root.put("platform", "FYT_UIS8581A")
         root.put("syuBound", isSyuBound)
+        val sound = JSONObject()
+        sound.put("available", isSyuBound && soundAvailable)
+        sound.put("volume", soundVolume ?: JSONObject.NULL)
+        sound.put("muted", soundMuted ?: JSONObject.NULL)
+        root.put("sound", sound)
 
         val doors = JSONObject()
         doors.put("fl", (canbusData[1] ?: 0) != 0)

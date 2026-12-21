@@ -379,6 +379,9 @@ class MainActivity : ComponentActivity() {
         fun getCanbusJson(): String = canbusManager.buildJsonSnapshot()
 
         @JavascriptInterface
+        fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
+
+        @JavascriptInterface
         fun exitApp() {
             runOnUiThread { finish() }
         }

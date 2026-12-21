@@ -1,4 +1,15 @@
-# SEAT v1.0.43
+# SEAT v1.0.44
+
+- Adds an experimental FYT sound control to the bottom dock, with volume down, mute/unmute and volume up.
+- Shows the volume level and mute status reported by FYT, including updates from steering-wheel controls when supported. The step marks are not a percentage and do not assume a maximum volume.
+- Shows when the FYT sound module is unavailable, rather than silently falling back to Android media volume.
+
+The FYT sound commands and feedback need testing on the head unit. The original
+FYT volume overlay may still appear. Try the controls while parked and at low
+volume. Debug APKs signed with a different key may require uninstalling the old
+app, potentially erasing settings.
+
+## Previous: v1.0.43
 
 - Adds a translucent, glass-inspired finish to the dashboard cards and dock, using static highlights instead of backdrop blur to limit rendering overhead.
 - Moves the speed card higher and reduces its size in full and split-screen layouts.
