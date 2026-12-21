@@ -1,4 +1,18 @@
-# SEAT v1.0.44
+# SEAT v1.0.45
+
+- Adds a compact FYT volume slider and mute/unmute icon to the full-width dock for full and split-screen use. The slider uses the 0–36 range confirmed for the target unit and follows reported volume and mute updates.
+- Uses confirmed FYT feedback between volume steps; stops on missing feedback or unexpected changes instead of repeatedly sending commands.
+- Centers the speed card below the top widgets, including at 2000×1200.
+- Fits the entire ambient interior image above the controls without stretching or cropping.
+- Adds wallpaper-colored glass highlights, edges and background blur on supported WebViews.
+
+Please test the slider, mute button, steering-wheel synchronization, ambient
+layout and glass performance while parked. FYT behavior and blur performance
+depend on the head unit; the original FYT volume overlay may still appear.
+Debug APKs signed with a different key may require uninstalling the old app,
+potentially erasing settings.
+
+## Previous: v1.0.44
 
 - Adds an experimental FYT sound control to the bottom dock, with volume down, mute/unmute and volume up.
 - Shows the volume level and mute status reported by FYT, including updates from steering-wheel controls when supported. The step marks are not a percentage and do not assume a maximum volume.

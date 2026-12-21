@@ -9,6 +9,7 @@ const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
 assert(start >= 0 && end > start);
 
 let timer;
+let volumeTimer;
 const context = {
   import_react: {
     memo: component => component,
@@ -24,10 +25,23 @@ const context = {
     setTimeout: (callback, delay) => { assert.strictEqual(delay, 700); timer = callback; return 1; },
     clearTimeout: () => { timer = null; }
   },
+  setTimeout: (callback, delay) => { assert.strictEqual(delay, 1200); volumeTimer = callback; return 2; },
+  clearTimeout: () => { volumeTimer = null; },
   Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);
-vm.runInContext(source.slice(start, end), context);
+vm.runInContext(source.slice(start, end) + "\nthis.FytVolumeStepper = FytVolumeStepper;", context);
+const tintChannels = color => context.getHudGlassTint(color).match(/\d+/g).map(Number);
+const redTint = tintChannels("#4c1112");
+const blueTint = tintChannels("#102647");
+assert(redTint[0] > redTint[2], "red wallpaper should produce red glass");
+assert(blueTint[2] > blueTint[0], "blue wallpaper should produce blue glass");
+const redHighlight = context.getHudGlassHighlight("#4c1112").split(", ").map(Number);
+const blueHighlight = context.getHudGlassHighlight("#102647").split(", ").map(Number);
+assert(redHighlight[0] > redHighlight[2], "red wallpaper should produce red highlights");
+assert(blueHighlight[2] > blueHighlight[0], "blue wallpaper should produce blue highlights");
+assert.strictEqual(context.getHudGlassTint("invalid"), "rgba(20, 29, 42, 0.5)");
+assert.strictEqual(context.getHudGlassTint("#ff0000").endsWith(", 0.5)"), true);
 let modes = 0;
 let exits = 0;
 let settings = 0;
@@ -42,10 +56,10 @@ const hud = context.ClockHUD({
 });
 const dock = hud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert(dock);
-assert.strictEqual(dock.props.children.length, 3);
+assert.strictEqual(dock.props.children.length, 5);
 assert.strictEqual(dock.props.children[0], quickViews);
-const mode = dock.props.children[1];
-const settingsButton = dock.props.children[2];
+const mode = dock.props.children[2];
+const settingsButton = dock.props.children[4];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
 mode.props.onClick(event);
 assert.strictEqual(modes, 1);
@@ -65,29 +79,80 @@ vm.runInContext(source.slice(nativeStart, nativeEnd), context);
 assert.strictEqual(context.parseNativePayload({ syuBound: false, sound: { available: true, volume: -1, muted: 1 } }).sound.available, false);
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.volume, null);
 assert.strictEqual(context.parseNativePayload({ syuBound: true, sound: { available: true, volume: -1, muted: 1 } }).sound.muted, null);
-let commands = [];
-let toggles = 0;
+const commands = [];
+const errors = [];
 const sound = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 12, muted: false } }).sound;
-const controls = context.VolumeControl({ sound, open: true, onToggle: () => toggles++, onCommand: action => commands.push(action) });
-const [popup, toggle] = controls.props.children;
-assert.strictEqual(popup.props.children[0].props.children, "Volume 12");
-assert.strictEqual(popup.props.children[1].props.children[0].length, 12);
-for (const button of popup.props.children[2].props.children) button.props.onClick(event);
-assert.deepStrictEqual(commands, ["down", "mute", "up"]);
-assert.strictEqual(popup.props.children[0].props.children, "Volume 12", "commands must not optimistically change reported state");
-toggle.props.onClick(event);
-assert.strictEqual(toggles, 1);
+const stepper = new context.FytVolumeStepper(action => { commands.push(action); return true; }, error => errors.push(error));
+stepper.update(sound);
+stepper.request(14);
+assert.deepStrictEqual(commands, ["up"]);
+stepper.update({ ...sound, volume: 12 });
+assert.deepStrictEqual(commands, ["up"], "duplicate feedback must not send another command");
+stepper.update({ ...sound, volume: 13 });
+assert.deepStrictEqual(commands, ["up", "up"]);
+stepper.update({ ...sound, volume: 14 });
+assert.strictEqual(volumeTimer, null);
+assert.strictEqual(stepper.target, null);
+stepper.request(10);
+assert.strictEqual(commands.at(-1), "down");
+stepper.request(16);
+stepper.update({ ...sound, volume: 13 });
+assert.strictEqual(commands.at(-1), "up", "new target should reverse only after the previous step is confirmed");
+stepper.update({ ...sound, volume: 12 });
+assert.strictEqual(errors.pop(), "Volume changed externally; slider stopped");
+stepper.request(15);
+volumeTimer();
+assert.strictEqual(errors.pop(), "No FYT volume feedback; slider stopped");
+assert.strictEqual(stepper.target, null);
+stepper.update({ ...sound, volume: 37 });
+stepper.request(4);
+assert.strictEqual(errors.pop(), "FYT volume unavailable");
+stepper.update({ available: false, volume: null });
+stepper.request(4);
+assert.strictEqual(errors.pop(), "FYT volume unavailable");
+const failed = new context.FytVolumeStepper(() => false, error => errors.push(error));
+failed.update(sound);
+failed.request(13);
+assert.strictEqual(errors.pop(), "FYT volume command failed");
+const stopped = new context.FytVolumeStepper(action => { commands.push(action); return true; }, error => errors.push(error));
+stopped.update(sound);
+stopped.request(14);
+stopped.update({ ...sound, volume: 15 });
+assert.strictEqual(errors.pop(), "FYT volume passed the requested level; slider stopped");
+assert.strictEqual(stopped.target, null);
+stopped.update(sound);
+stopped.request(14);
+stopped.update({ available: false, volume: null });
+assert.strictEqual(errors.pop(), "FYT volume feedback unavailable");
+assert.strictEqual(volumeTimer, null);
+
+const targets = [];
+const slider = context.VolumeSlider({ sound, onSetVolume: level => targets.push(level) }).props.children[0];
+assert.strictEqual(slider.props.max, 36);
+assert.strictEqual(slider.props.value, 12);
+slider.props.onPointerDown();
+slider.props.onChange({ currentTarget: { value: "16" } });
+assert.deepStrictEqual(targets, [], "drag should not issue a command before release");
+slider.props.onPointerUp();
+assert.deepStrictEqual(targets, [16]);
+slider.props.onPointerDown();
+slider.props.onChange({ currentTarget: { value: "30" } });
+slider.props.onPointerCancel();
+slider.props.onPointerUp();
+assert.deepStrictEqual(targets, [16], "cancelled drag must not change the volume");
+slider.props.onChange({ currentTarget: { value: "15" } });
+assert.deepStrictEqual(targets, [16, 15], "keyboard changes should be sent");
+assert(context.VolumeSlider({ sound: { available: false, volume: null }, onSetVolume() {} }).props.children[0].props.disabled);
+assert(context.VolumeSlider({ sound: { available: true, volume: 37 }, onSetVolume() {} }).props.children[0].props.disabled);
+const mute = context.MuteButton({ sound, onCommand: action => commands.push(action) });
+assert.strictEqual(mute.props["aria-label"], "Mute");
+mute.props.onClick(event);
+assert.strictEqual(commands.at(-1), "mute");
 const updated = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 27, muted: true } }).sound;
-const mutedPopup = context.VolumeControl({ sound: updated, open: true }).props.children[0];
-assert.strictEqual(mutedPopup.props.children[0].props.children, "Muted · 27");
-assert.strictEqual(mutedPopup.props.children[1].props.children[0].length, 20);
-assert.strictEqual(mutedPopup.props.children[1].props.children[1], "+");
-assert.strictEqual(mutedPopup.props.children[2].props.children[1].props["aria-label"], "Unmute");
-const unavailable = context.VolumeControl({ sound: { available: false, volume: null, muted: null }, open: true }).props.children[0];
-assert.strictEqual(unavailable.props.children[0].props.children, "FYT unavailable");
-assert(unavailable.props.children[2].props.children.every(button => button.props.disabled));
-const waiting = context.VolumeControl({ sound: { available: true, volume: null, muted: null }, open: true }).props.children[0];
-assert.strictEqual(waiting.props.children[0].props.children, "Waiting for FYT");
+const mutedButton = context.MuteButton({ sound: updated, onCommand() {} });
+assert.strictEqual(mutedButton.props["aria-label"], "Unmute");
+assert.strictEqual(mutedButton.props["aria-pressed"], true);
+assert(context.MuteButton({ sound: { available: false, muted: null }, onCommand() {} }).props.disabled);
 
 let tempToggles = 0;
 let themeToggles = 0;
@@ -100,7 +165,12 @@ const widgetHud = context.ClockHUD({
   onToggleTempUnit: () => tempToggles++,
   onToggleDayMode: () => themeToggles++
 });
-const info = widgetHud.props.children.find(child => child && child.props.className?.includes("hud-info"));
+const top = widgetHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
+const info = top.props.children.find(child => child && child.props.className?.includes("hud-info"));
+const speedHud = context.ClockHUD({ currentTheme: { accentTextColor: "#fff" }, showSpeedometer: true });
+const speedTop = speedHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
+assert(speedTop.props.children[0].props.className.includes("hud-info"));
+assert(speedTop.props.children[1].props.className.includes("hud-speed"), "speed card should follow the top cards in the same layout");
 const [date, clock] = info.props.children;
 assert.strictEqual(info.props.children.length, 2);
 assert(date.props.className.includes("hud-date"));

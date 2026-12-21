@@ -44,7 +44,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val scale = maxOf(width.toFloat() / base.width, height.toFloat() / base.height)
+        val scale = minOf(width.toFloat() / base.width, height.toFloat() / base.height)
         val w = base.width * scale
         val h = base.height * scale
         val bounds = RectF((width - w) / 2f, (height - h) / 2f, (width + w) / 2f, (height + h) / 2f)

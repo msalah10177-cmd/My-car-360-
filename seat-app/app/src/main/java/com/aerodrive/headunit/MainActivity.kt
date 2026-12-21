@@ -665,7 +665,10 @@ class MainActivity : ComponentActivity() {
         var previewPowerOn = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
         var previewLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
         val wideLayout = resources.configuration.screenWidthDp >= 700
-        val root = FrameLayout(this).apply { isClickable = true }
+        val root = FrameLayout(this).apply {
+            isClickable = true
+            setBackgroundColor(Color.BLACK)
+        }
         fun glassBackground(cornerRadiusDp: Int) = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(0x99576578.toInt(), 0x80121D2B.toInt())
@@ -883,6 +886,18 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             setMargins(dp(8), 0, dp(8), dp(8))
         })
+        fun updatePreviewBounds() {
+            if (root.height <= 0 || scroll.height <= 0) return
+            val top = minOf(dp(52), root.height - 1)
+            val bottom = (root.height - scroll.top + dp(4)).coerceIn(0, root.height - top - 1)
+            val params = preview.layoutParams as FrameLayout.LayoutParams
+            if (params.topMargin != top || params.bottomMargin != bottom) {
+                params.topMargin = top
+                params.bottomMargin = bottom
+                preview.layoutParams = params
+            }
+        }
+        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {
             text = "Close"
             textSize = 12f
@@ -910,6 +925,7 @@ class MainActivity : ComponentActivity() {
                 previousWidth = width
                 updateAmbientLayout(width)
             }
+            updatePreviewBounds()
         }
         ambientPanel = root
         ambientPanelCleanup = {
