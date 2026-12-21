@@ -546,40 +546,40 @@ class MainActivity : ComponentActivity() {
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
         }
+    }
 
-        override fun onPause() {
-            val manualCompact = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_COMPACT, false)
-            if (!isInMultiWindowMode && !manualCompact && windowWidthFraction(appLayout.width) >= 0.6f) {
-                setSceneActive(false)
-            }
-            super.onPause()
-        }
-
-        override fun onStop() {
+    override fun onPause() {
+        val manualCompact = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_COMPACT, false)
+        if (!isInMultiWindowMode && !manualCompact && windowWidthFraction(appLayout.width) >= 0.6f) {
             setSceneActive(false)
-            super.onStop()
         }
+        super.onPause()
+    }
 
-        private fun setSceneActive(active: Boolean) {
-            if (sceneActive == active) return
-            sceneActive = active
-            dispatchSceneActive()
-        }
+    override fun onStop() {
+        setSceneActive(false)
+        super.onStop()
+    }
 
-        private fun dispatchSceneActive() {
-            if (!isWebReady) return
-            webView.evaluateJavascript(
-                "window.__aeroSceneActive = $sceneActive; window.__aeroSetSceneActive?.($sceneActive);",
-                null
-            )
-        }
+    private fun setSceneActive(active: Boolean) {
+        if (sceneActive == active) return
+        sceneActive = active
+        dispatchSceneActive()
+    }
 
-        private fun windowWidthFraction(width: Int): Float {
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
-            return if (metrics.widthPixels > 0) width.toFloat() / metrics.widthPixels else 1f
-        }
+    private fun dispatchSceneActive() {
+        if (!isWebReady) return
+        webView.evaluateJavascript(
+            "window.__aeroSceneActive = $sceneActive; window.__aeroSetSceneActive?.($sceneActive);",
+            null
+        )
+    }
+
+    private fun windowWidthFraction(width: Int): Float {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
+        return if (metrics.widthPixels > 0) width.toFloat() / metrics.widthPixels else 1f
     }
 
     override fun onDestroy() {
