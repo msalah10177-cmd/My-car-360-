@@ -57545,9 +57545,9 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 						weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
-							title: "Click to toggle °C / °F",
+							title: weather.temperature == null ? "Weather unavailable; location and connection may be needed" : weather.isOfflineGpsEstimate ? "Estimated weather, not a live reading • Click to toggle °C / °F" : "Weather forecast • Click to toggle °C / °F",
 							className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
-							children: [renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature, "°", weather.tempUnit]
+							children: [weather.temperature != null && renderWeatherIcon(weather.weatherCode, weather.isDay), weather.isOfflineGpsEstimate && "~", weather.temperature ?? "--", weather.temperature != null ? "°" : "", weather.temperature != null ? weather.tempUnit : ""]
 						})
 					]
 				}),
@@ -58010,7 +58010,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, isServiceAlert = false, candidateOil, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, isServiceAlert = false, candidateOil, isOilReadingStale = false, oilSignalStatus, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [showIOSGuide, setShowIOSGuide] = (0, import_react.useState)(false);
 	const [fuelInputKm, setFuelInputKm] = (0, import_react.useState)("");
@@ -58538,11 +58538,12 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 													" ",
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-[10px] font-mono text-zinc-400",
-														children: candidateOil ? candidateOil.overdue ? "KM overdue" : "KM remaining" : "unavailable"
+														children: candidateOil ? `${candidateOil.overdue ? "KM overdue" : "KM remaining"}${isOilReadingStale ? " (last reported)" : ""}` : "unavailable"
 													})
 												]
 											})]
-										})]
+										}), isOilReadingStale && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-amber-300", children: "May be outdated; live service alerts are unavailable." }),
+										oilSignalStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: oilSignalStatus })]
 									})
 								]
 							}),
@@ -59509,6 +59510,7 @@ var EMPTY_STATE = {
 	maintenance: {
 		oilKm: null,
 		oilDays: null,
+		candidateOilRaw: null,
 		candidateOilKm: null,
 		candidateOilOverdue: null
 	},
@@ -59559,6 +59561,7 @@ function parseNativePayload(payload) {
 		maintenance: {
 			oilKm: numOrNull(maintObj.oilKm),
 			oilDays: numOrNull(maintObj.oilDays),
+			candidateOilRaw: Number.isInteger(maintObj.candidateOilRaw) ? maintObj.candidateOilRaw : null,
 			candidateOilKm: candidateOil?.km ?? null,
 			candidateOilOverdue: candidateOil?.overdue ?? null
 		},
@@ -59570,20 +59573,47 @@ function useNativeCanbus() {
 		return typeof window !== "undefined" && Boolean(window.AeroDriveNative?.isNativeApk?.());
 	});
 	const [snapshot, setSnapshot] = (0, import_react.useState)(EMPTY_STATE);
+	const [lastOilRaw, setLastOilRaw] = (0, import_react.useState)(() => {
+		try {
+			const stored = window.localStorage.getItem("seat_last_vehicle_oil_raw");
+			const raw = stored !== null && /^-?\d+$/.test(stored) ? Number(stored) : null;
+			return decodeCandidateOil(raw) ? raw : null;
+		} catch (error) {
+			console.warn("Unable to read last vehicle oil-service value", error);
+			return null;
+		}
+	});
+	const lastOilRawRef = (0, import_react.useRef)(lastOilRaw);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined") return;
+		const updateSnapshot = (payload) => {
+			const next = parseNativePayload(payload);
+			setSnapshot(next);
+			const raw = next.maintenance.candidateOilRaw;
+			if (next.syuBound && next.maintenance.candidateOilKm !== null && raw !== lastOilRawRef.current) {
+				lastOilRawRef.current = raw;
+				setLastOilRaw(raw);
+				try {
+					window.localStorage.setItem("seat_last_vehicle_oil_raw", String(raw));
+				} catch (error) {
+					console.warn("Unable to save last vehicle oil-service value", error);
+				}
+			}
+		};
 		if (window.AeroDriveNative?.isNativeApk?.()) {
 			setIsNativeApk(true);
 			try {
 				const raw = window.AeroDriveNative.getCanbusJson?.();
-				if (raw) setSnapshot(parseNativePayload(JSON.parse(raw)));
-			} catch {}
+				if (raw) updateSnapshot(JSON.parse(raw));
+			} catch (error) {
+				console.warn("Unable to read initial CANBus snapshot", error);
+			}
 		}
 		const handleNativeEvent = (e) => {
 			const detail = e.detail;
 			if (!detail || typeof detail !== "object") return;
 			setIsNativeApk(true);
-			setSnapshot(parseNativePayload(detail));
+			updateSnapshot(detail);
 		};
 		window.addEventListener("aerodrive:native-canbus", handleNativeEvent);
 		return () => {
@@ -59593,6 +59623,7 @@ function useNativeCanbus() {
 	return {
 		isNativeApk,
 		snapshot,
+		lastKnownOil: decodeCandidateOil(lastOilRaw),
 		anyDoorOpen: snapshot.doors.fl || snapshot.doors.fr || snapshot.doors.rl || snapshot.doors.rr || snapshot.doors.trunk || snapshot.doors.hood
 	};
 }
@@ -59660,8 +59691,14 @@ function useWeather(speedUnit, gpsCoords) {
 	const [weather, setWeather] = (0, import_react.useState)(() => {
 		try {
 			const cached = safeStorageGet("aerodrive_weather_v2");
-			if (cached) return JSON.parse(cached);
-		} catch {}
+			if (cached) {
+				const parsed = JSON.parse(cached);
+				if (parsed && Number.isFinite(parsed.temperatureC)) return parsed;
+				console.warn("Ignoring invalid cached weather");
+			}
+		} catch (error) {
+			console.warn("Unable to read cached weather", error);
+		}
 		try {
 			const savedCoords = safeStorageGet("aerodrive_last_coords");
 			if (savedCoords) {
@@ -59669,7 +59706,7 @@ function useWeather(speedUnit, gpsCoords) {
 				if (typeof parsed.latitude === "number" && typeof parsed.longitude === "number") return estimateOfflineWeatherFromGps(parsed.latitude, parsed.longitude);
 			}
 		} catch {}
-		return estimateOfflineWeatherFromGps(30.0444, 31.2357);
+		return null;
 	});
 	const [tempUnit, setTempUnit] = (0, import_react.useState)(() => {
 		const saved = safeStorageGet("aerodrive_temp_unit");
@@ -59768,7 +59805,6 @@ function useWeather(speedUnit, gpsCoords) {
 			}
 		} catch {}
 		if (typeof navigator !== "undefined" && !navigator.onLine) {
-			applyOfflineGpsWeather(30.0444, 31.2357);
 			return;
 		}
 		try {
@@ -59815,12 +59851,12 @@ function useWeather(speedUnit, gpsCoords) {
 		};
 	}, [resolveCoordsAndFetchWeather]);
 	return {
-		temperature: tempUnit === "F" ? Math.round(weather.temperatureC * 9 / 5 + 32) : weather.temperatureC,
+		temperature: weather ? tempUnit === "F" ? Math.round(weather.temperatureC * 9 / 5 + 32) : weather.temperatureC : null,
 		tempUnit,
-		weatherCode: weather.weatherCode,
-		condition: weather.condition,
-		isDay: weather.isDay,
-		isOfflineGpsEstimate: Boolean(weather.isOfflineGpsEstimate),
+		weatherCode: weather?.weatherCode ?? null,
+		condition: weather?.condition ?? null,
+		isDay: weather?.isDay ?? false,
+		isOfflineGpsEstimate: Boolean(weather?.isOfflineGpsEstimate),
 		toggleTempUnit,
 		refreshWeather: resolveCoordsAndFetchWeather
 	};
@@ -60492,6 +60528,8 @@ function App() {
 	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetFuelTank, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
 	const maintenance = nativeCanbus.snapshot.maintenance;
 	const candidateOil = nativeCanbus.snapshot.syuBound && maintenance.candidateOilKm !== null ? { km: maintenance.candidateOilKm, overdue: maintenance.candidateOilOverdue } : null;
+	const displayOil = candidateOil || nativeCanbus.lastKnownOil;
+	const oilSignalStatus = candidateOil ? null : !nativeCanbus.snapshot.syuBound ? "Waiting for CANBus connection." : maintenance.candidateOilRaw === null ? "Waiting for vehicle service signal 170." : `Vehicle service signal 170: ${maintenance.candidateOilRaw} (not a valid reading).`;
 	const serviceAlert = serviceAlertState(candidateOil);
 	const isServiceAlert = serviceAlert === true;
 	const knownFuelRange = nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.fuelRangeKm : null;
@@ -60501,12 +60539,7 @@ function App() {
 	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
-	const baseWeather = useWeather(speedUnit, gpsCoords);
-	const canbusTempC = nativeCanbus.snapshot.outdoorTempC;
-	const weather = canbusTempC !== null && Number.isFinite(canbusTempC) && canbusTempC >= -50 && canbusTempC <= 80 ? {
-		...baseWeather,
-		temperature: baseWeather.tempUnit === "F" ? Math.round(canbusTempC * 9 / 5 + 32) : Math.round(canbusTempC)
-	} : baseWeather;
+	const weather = useWeather(speedUnit, gpsCoords);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
 	const [customGlbBuffer, setCustomGlbBuffer] = (0, import_react.useState)(null);
 	const [storedModelName, setStoredModelName] = (0, import_react.useState)(void 0);
@@ -61015,7 +61048,9 @@ function App() {
 				onSetFuelRemainingKm: handleSetFuelRemainingKm,
 				onResetFuelTank: handleResetFuelTank,
 				isServiceAlert,
-				candidateOil,
+				candidateOil: displayOil,
+				isOilReadingStale: !candidateOil && Boolean(displayOil),
+				oilSignalStatus,
 				isOnline,
 				isInstallable,
 				isInstalled,

@@ -131,6 +131,95 @@ assert.strictEqual(context.serviceAlertState(null), null);
 assert.strictEqual(context.serviceAlertState({ km: 5001, overdue: false }), false);
 assert.strictEqual(context.serviceAlertState({ km: 5000, overdue: false }), true);
 assert.strictEqual(context.serviceAlertState({ km: 10000, overdue: true }), true);
+
+const oilStored = new Map();
+const oilListeners = new Map();
+const oilHooks = [];
+let oilHookIndex = 0;
+let oilEffect;
+const oilContext = {
+  import_react: {
+    useState(initial) {
+      const index = oilHookIndex++;
+      if (!(index in oilHooks)) oilHooks[index] = typeof initial === "function" ? initial() : initial;
+      return [oilHooks[index], value => { oilHooks[index] = value; }];
+    },
+    useRef(initial) {
+      const index = oilHookIndex++;
+      if (!(index in oilHooks)) oilHooks[index] = { current: initial };
+      return oilHooks[index];
+    },
+    useEffect(effect) { oilEffect = effect; }
+  },
+  window: {
+    localStorage: {
+      getItem: key => oilStored.get(key) ?? null,
+      setItem: (key, value) => oilStored.set(key, value)
+    },
+    addEventListener: (name, listener) => oilListeners.set(name, listener),
+    removeEventListener: name => oilListeners.delete(name)
+  },
+  console
+};
+vm.createContext(oilContext);
+const nativeHookEnd = source.indexOf("\n// src/hooks/useWeather.ts", nativeStart);
+assert(nativeHookEnd > nativeEnd);
+vm.runInContext(source.slice(nativeStart, nativeHookEnd), oilContext);
+const renderOilHook = () => {
+  oilHookIndex = 0;
+  return oilContext.useNativeCanbus();
+};
+assert.strictEqual(renderOilHook().lastKnownOil, null);
+const cleanupOilHook = oilEffect();
+const sendOil = detail => oilListeners.get("aerodrive:native-canbus")({ detail });
+sendOil({ syuBound: true, maintenance: { candidateOilRaw: 0 } });
+assert.strictEqual(renderOilHook().lastKnownOil, null, "uninitialized data must not become a saved reading");
+sendOil({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | 50 } });
+assert.strictEqual(renderOilHook().lastKnownOil.km, 5000);
+assert.strictEqual(oilStored.get("seat_last_vehicle_oil_raw"), String((1 << 24) | 50));
+sendOil({ syuBound: true, maintenance: { candidateOilRaw: 0 } });
+let oilResult = renderOilHook();
+assert.strictEqual(oilResult.snapshot.maintenance.candidateOilKm, null, "invalid live data must remain unavailable");
+assert.strictEqual(oilResult.lastKnownOil.km, 5000, "last reported value survives unavailable live data");
+sendOil({ syuBound: false, maintenance: { candidateOilRaw: (1 << 24) | 42 } });
+oilResult = renderOilHook();
+assert.strictEqual(oilResult.lastKnownOil.km, 5000, "disconnected data must not replace the last reading");
+cleanupOilHook();
+oilHooks.length = 0;
+assert.strictEqual(renderOilHook().lastKnownOil.km, 5000, "last reported value survives an app restart");
+oilStored.set("seat_last_vehicle_oil_raw", "0");
+oilHooks.length = 0;
+assert.strictEqual(renderOilHook().lastKnownOil, null, "invalid stored values must not produce a reading");
+
+const weatherStorage = new Map();
+const weatherEffects = [];
+const weatherContext = {
+  import_react: {
+    useState: initial => [typeof initial === "function" ? initial() : initial, () => {}],
+    useRef: initial => ({ current: initial }),
+    useCallback: fn => fn,
+    useEffect: effect => weatherEffects.push(effect)
+  },
+  safeStorageGet: key => weatherStorage.get(key) ?? null,
+  safeStorageSet: (key, value) => weatherStorage.set(key, value),
+  navigator: { onLine: false },
+  window: { setInterval: () => 1, clearInterval() {}, addEventListener() {}, removeEventListener() {} },
+  console
+};
+vm.createContext(weatherContext);
+const weatherStart = source.indexOf("// src/hooks/useWeather.ts", nativeHookEnd);
+const weatherEnd = source.indexOf("// src/hooks/usePWA.ts", weatherStart);
+assert(weatherStart >= 0 && weatherEnd > weatherStart);
+vm.runInContext(source.slice(weatherStart, weatherEnd), weatherContext);
+assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, null, "without location or cached weather no temperature is invented");
+weatherEffects.at(-1)();
+assert.strictEqual(weatherStorage.has("aerodrive_last_coords"), false, "offline startup must not save a fabricated location");
+weatherStorage.set("aerodrive_weather_v2", JSON.stringify({ temperatureC: 0, weatherCode: 0, isDay: true }));
+assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, 0, "a real 0°C forecast remains valid");
+assert.strictEqual(weatherContext.useWeather("mph", null).temperature, 32, "forecast temperature converts to Fahrenheit");
+weatherStorage.set("aerodrive_weather_v2", JSON.stringify({ temperatureC: null }));
+assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, null, "malformed cached weather stays unavailable");
+
 const commands = [];
 const sound = context.parseNativePayload({ syuBound: true, sound: { available: true, volume: 12, muted: false } }).sound;
 const volumeButtons = context.VolumeButtons({ sound, onCommand: action => commands.push(action) }).props.children;
@@ -185,6 +274,21 @@ date.props.children[1].props.onClick(event);
 clock.props.children[1].props.onClick(event);
 assert.strictEqual(tempToggles, 1);
 assert.strictEqual(themeToggles, 1);
+const emptyWeatherHud = context.ClockHUD({
+  currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false,
+  weather: { weatherCode: null, isDay: false, temperature: null, tempUnit: "C" }
+});
+const emptyWeatherTop = emptyWeatherHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
+const emptyWeatherButton = emptyWeatherTop.props.children[0].props.children[0].props.children[1];
+assert(emptyWeatherButton.props.children.includes("--"), "unavailable weather should show a placeholder");
+const estimatedWeatherHud = context.ClockHUD({
+  currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false,
+  weather: { weatherCode: 0, isDay: true, temperature: 0, tempUnit: "C", isOfflineGpsEstimate: true }
+});
+const estimatedWeatherTop = estimatedWeatherHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
+const estimatedWeatherButton = estimatedWeatherTop.props.children[0].props.children[0].props.children[1];
+assert(estimatedWeatherButton.props.children.includes("~"), "offline temperatures should be marked as estimates");
+assert(estimatedWeatherButton.props.children.includes(0), "0°C must not be hidden as unavailable");
 
 const fuelStart = source.indexOf("function formatDriveTime(");
 const fuelEnd = source.indexOf("\n// src/services/db.ts", fuelStart);

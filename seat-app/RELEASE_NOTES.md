@@ -1,4 +1,11 @@
-# SEAT v1.0.52
+# SEAT v1.0.53
+
+- Uses the weather forecast instead of the unverified CANBus temperature that could report a constant 0°C. Offline estimates are marked `~`; unavailable weather is shown as `--`.
+- Saves the last valid vehicle oil-service value and labels it "last reported" when live data is unavailable. A missing or invalid service signal is shown in Headunit settings. Stale values are not used for live service alerts.
+
+The oil display still needs the vehicle to send a valid service reading at least once; this update cannot guarantee the signal will be available on the head unit. Check weather and service readings while parked. Debug APKs signed with a different key may require uninstalling the old app, potentially erasing settings.
+
+## Previous: v1.0.52
 
 - Reduces the maximum clock font size to give the greeting more space while preserving the split-screen sizing and day/night toggle position.
 
