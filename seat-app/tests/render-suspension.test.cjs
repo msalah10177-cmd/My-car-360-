@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v159.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const start = source.indexOf("function createRenderSuspensionController(");
 const end = source.indexOf("\n// node_modules/react/", start);
 assert(start >= 0 && end > start);

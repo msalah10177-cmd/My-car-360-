@@ -58043,7 +58043,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, speedDiagnostic, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58405,6 +58405,25 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
+							speedDiagnostic && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-xs font-semibold text-white", children: "Vehicle speed diagnostic" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-300", children: "Start and share while parked. Only a passenger may enter dashboard speeds during a drive. Capture contains raw vehicle data; review before sharing." }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "flex flex-wrap gap-1", children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: speedDiagnostic.start, disabled: speedDiagnostic.active, className: "px-2 py-1 bg-zinc-700 rounded text-xs text-white", children: "Start capture" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", { type: "number", min: 0, max: 350, step: "any", value: speedDiagnostic.reference, onChange: (event) => speedDiagnostic.setReference(event.target.value), "aria-label": "Dashboard speed in km/h", placeholder: "Dashboard km/h", className: "w-28 px-2 py-1 bg-zinc-950 rounded text-xs text-white" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: speedDiagnostic.add, disabled: !speedDiagnostic.active, className: "px-2 py-1 bg-zinc-700 rounded text-xs text-white", children: "Save speed" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: speedDiagnostic.share, disabled: speedDiagnostic.count === 0, className: "px-2 py-1 bg-zinc-700 rounded text-xs text-white", children: "Finish & share" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: speedDiagnostic.discard, disabled: !speedDiagnostic.active && speedDiagnostic.count === 0, className: "px-2 py-1 bg-zinc-700 rounded text-xs text-white", children: "Discard" })
+									] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "status", className: "text-[10px] text-zinc-300", children: speedDiagnostic.status }),
+									speedDiagnostic.count > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "text-xs text-zinc-300", children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", { children: "Review captured data" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", { readOnly: true, value: speedDiagnostic.report, "aria-label": "Captured diagnostic data", className: "w-full h-24 bg-zinc-950 text-xs text-white" })
+									] })
+								]
+							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
@@ -60389,6 +60408,102 @@ function useDismissedAnimation(key, conditionCleared) {
 	};
 	return [dismissed, toggle];
 }
+function useSpeedDiagnostic(isNativeApk) {
+	const [active, setActive] = (0, import_react.useState)(false);
+	const [reference, setReference] = (0, import_react.useState)("");
+	const [samples, setSamples] = (0, import_react.useState)([]);
+	const [status, setStatus] = (0, import_react.useState)("Start while parked; capture ends after five minutes.");
+	const timerRef = (0, import_react.useRef)(null);
+	const stop = () => {
+		if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		timerRef.current = null;
+		window.AeroDriveNative?.stopSpeedDiagnostic?.();
+		setActive(false);
+	};
+	(0, import_react.useEffect)(() => () => {
+		if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+		window.AeroDriveNative?.stopSpeedDiagnostic?.();
+	}, []);
+	const start = () => {
+		try {
+			if (!window.AeroDriveNative?.startSpeedDiagnostic?.()) {
+				setStatus("CANBus unavailable. Connect the head unit and try again.");
+				return;
+			}
+			setSamples([]);
+			setReference("");
+			setActive(true);
+			setStatus("Capturing. Wait a few seconds, then save the dashboard speed.");
+			timerRef.current = window.setTimeout(() => {
+				stop();
+				setStatus("Capture expired after five minutes. Share saved samples or start again.");
+			}, 3e5);
+		} catch (error) {
+			console.error("Unable to start speed diagnostic", error);
+			setStatus("Could not start speed diagnostic.");
+		}
+	};
+	const add = () => {
+		const kmh = reference.trim() === "" ? NaN : Number(reference);
+		if (!Number.isFinite(kmh) || kmh < 0 || kmh > 350) {
+			setStatus("Enter the dashboard speed in km/h, from 0 to 350.");
+			return;
+		}
+		if (samples.length >= 12) {
+			setStatus("Maximum 12 samples reached. Finish and share while parked.");
+			return;
+		}
+		try {
+			const sample = JSON.parse(window.AeroDriveNative.readSpeedDiagnostic());
+			if (!sample.active) {
+				stop();
+				setStatus("CANBus disconnected or capture expired. Share saved samples or start again.");
+				return;
+			}
+			if (!sample.canbus || Object.keys(sample.canbus).length === 0) {
+				setStatus("No CANBus updates received yet. Wait and try again.");
+				return;
+			}
+			const nextSamples = [...samples, { dashboardKmh: kmh, elapsedMs: sample.elapsedMs, canbus: sample.canbus }];
+			if (JSON.stringify({ type: "seat-speed-diagnostic-v1", profile: "user-selected", samples: nextSamples }).length > 180000) {
+				setStatus("Capture size limit reached. Finish and share the saved samples.");
+				return;
+			}
+			setSamples(nextSamples);
+			setReference("");
+			setStatus(`Saved sample ${samples.length + 1} of 12. A passenger can save more speeds.`);
+		} catch (error) {
+			console.error("Unable to read speed diagnostic", error);
+			setStatus("Could not read the CANBus sample.");
+		}
+	};
+	const report = JSON.stringify({ type: "seat-speed-diagnostic-v1", profile: "user-selected", samples });
+	const share = () => {
+		try {
+			stop();
+			if (!window.AeroDriveNative?.shareSpeedDiagnostic?.(report)) {
+				setStatus("Could not share the capture. Review the data and try again.");
+				return;
+			}
+			setStatus("Choose where to share the capture. No data is sent automatically.");
+		} catch (error) {
+			console.error("Unable to share speed diagnostic", error);
+			setStatus("Could not share the capture. Review the data and try again.");
+		}
+	};
+	const discard = () => {
+		try {
+			stop();
+			setSamples([]);
+			setReference("");
+			setStatus("Capture discarded.");
+		} catch (error) {
+			console.error("Unable to discard speed diagnostic", error);
+			setStatus("Could not stop the capture.");
+		}
+	};
+	return isNativeApk ? { active, reference, setReference, count: samples.length, status, report, start, add, share, discard } : null;
+}
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
 	const doorAlertRef = (0, import_react.useRef)(null);
@@ -60494,6 +60609,7 @@ function App() {
 	}, []);
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
+	const speedDiagnostic = useSpeedDiagnostic(nativeCanbus.isNativeApk);
 	const manualService = useManualService();
 	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed);
 	const serviceReading = getServiceReading(nativeCanbus.isNativeApk, nativeCanbus.snapshot, manualService.remainingKm);
@@ -60999,6 +61115,7 @@ function App() {
 				onToggleServiceAlarm: handleDismissServiceAnimation,
 				onSetServiceRemainingKm: manualService.setManualRemaining,
 				serviceStorageError: manualService.storageError,
+				speedDiagnostic,
 				autoDayNight,
 				onToggleAutoDayNight: handleToggleAutoDayNight,
 				isDayMode,
@@ -61152,8 +61269,8 @@ function App() {
 	});
 }
 // src/main.tsx
-var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v112";
-var BUILD_RELEASE_ID = "native-apk-v159";
+var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v113";
+var BUILD_RELEASE_ID = "native-apk-v160";
 var isWarming = false;
 var INITIAL_CLEAN_HTML = typeof document !== "undefined" && document.documentElement ? "<!doctype html>\n<!-- AERODRIVE_KIOSK_READY -->\n" + document.documentElement.outerHTML : "";
 function isValidAeroDriveHtml(htmlText) {

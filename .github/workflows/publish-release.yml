@@ -32,13 +32,14 @@ jobs:
       - name: Check JavaScript and scene behavior
         working-directory: seat-app
         run: |
-          node --check app/src/main/assets/www/assets/index-seat-v159.js
+          node --check app/src/main/assets/www/assets/index-seat-v160.js
           node tests/ambient-transition.test.cjs
           node tests/scene-lifecycle.test.cjs
           node tests/render-suspension.test.cjs
           node tests/render-performance.test.cjs
           node tests/door-alert-position.test.cjs
           node tests/hud-controls.test.cjs
+          node tests/speed-diagnostic.test.cjs
 
       - name: Build debug APK
         working-directory: seat-app

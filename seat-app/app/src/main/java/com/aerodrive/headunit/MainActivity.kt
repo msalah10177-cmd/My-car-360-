@@ -379,6 +379,38 @@ class MainActivity : ComponentActivity() {
         fun getCanbusJson(): String = canbusManager.buildJsonSnapshot()
 
         @JavascriptInterface
+        fun startSpeedDiagnostic(): Boolean = canbusManager.startSpeedDiagnostic()
+
+        @JavascriptInterface
+        fun readSpeedDiagnostic(): String = canbusManager.readSpeedDiagnostic()
+
+        @JavascriptInterface
+        fun stopSpeedDiagnostic() = canbusManager.stopSpeedDiagnostic()
+
+        @JavascriptInterface
+        fun shareSpeedDiagnostic(report: String): Boolean {
+            if (report.isEmpty() || report.length > 200_000) {
+                Log.w("AeroDrive", "Invalid speed diagnostic report size")
+                return false
+            }
+            runOnUiThread {
+                try {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, "SEAT speed diagnostic")
+                        .putExtra(Intent.EXTRA_TEXT, report)
+                    startActivity(Intent.createChooser(send, "Share speed diagnostic"))
+                } catch (error: ActivityNotFoundException) {
+                    Log.e("AeroDrive", "No application can share speed diagnostic", error)
+                    Toast.makeText(this@MainActivity, "No app available to share the capture", Toast.LENGTH_LONG).show()
+                } catch (error: SecurityException) {
+                    Log.e("AeroDrive", "Sharing speed diagnostic was denied", error)
+                    Toast.makeText(this@MainActivity, "Could not share the capture", Toast.LENGTH_LONG).show()
+                }
+            }
+            return true
+        }
+
+        @JavascriptInterface
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
 
         @JavascriptInterface
@@ -435,7 +467,7 @@ class MainActivity : ComponentActivity() {
                     val stream = assets.open("www/$clean")
                     val headers = mapOf(
                         "Access-Control-Allow-Origin" to "*",
-                        "Cache-Control" to if (clean == "index.html" || clean == "assets/hud.css" || clean == "assets/index-seat-v159.js") "no-store" else "public, max-age=31536000"
+                        "Cache-Control" to if (clean == "index.html" || clean == "assets/hud.css" || clean == "assets/index-seat-v160.js") "no-store" else "public, max-age=31536000"
                     )
                     WebResourceResponse(guessMimeType(clean), "UTF-8", 200, "OK", headers, stream)
                 } catch (_: Exception) {

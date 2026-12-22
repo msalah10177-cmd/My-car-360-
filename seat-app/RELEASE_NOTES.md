@@ -1,4 +1,11 @@
-# SEAT v1.0.59
+# SEAT v1.0.60
+
+- Adds an opt-in vehicle-speed diagnostic in Headunit settings. It records passenger-entered dashboard speeds alongside recent CANBus numeric updates so the signal can be investigated. It does not yet replace GPS speed.
+- Start and share while parked; only a passenger should enter speeds during a drive. Review the raw vehicle data before sharing. Data is held in memory and is never sent automatically.
+
+Collect a stationary sample and several steady speeds, then share the capture for analysis. The candidate speed signal may not be present in the CANBus module. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.59
 
 - Restores vehicle-only oil-service distance in the native app. The wrench follows above the 3D car, alongside any door warning.
 - Clear or restore the oil alarm in Headunit settings. Clearing hides its wrench, 3D animation and sound until explicitly restored, including across restarts; it does not reset the vehicle's service interval.
