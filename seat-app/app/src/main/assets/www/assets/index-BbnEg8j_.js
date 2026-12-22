@@ -57444,6 +57444,10 @@ function getHudGlassTint(color) {
 function getHudGlassHighlight(color) {
 	return getHudGlassChannels(color).map((channel) => Math.min(255, Math.round(channel * 1.6 + 20))).join(", ");
 }
+function getHudGlassDayTint(color) {
+	const channels = getHudGlassChannels(color).map((channel) => Math.round(160 + channel * .35));
+	return `rgba(${channels.join(", ")}, 0.72)`;
+}
 function VolumeButtons({ sound, onCommand }) {
 	const button = (direction) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", className: "hud-dock-button hud-volume-toggle",
@@ -57486,7 +57490,7 @@ function MuteButton({ sound, onCommand }) {
 		})
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
@@ -57534,7 +57538,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `hud-widget-label ${mutedTextColor}`, children: dayName }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 									className: `hud-date-value ${mainTextColor}`,
-									children: [dateNum, " ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: currentTheme.accentTextColor }, children: monthName }), " ", yearNum]
+									children: [dateNum, " ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: monthName }), " ", yearNum]
 								})
 							]
 						}),
@@ -57556,11 +57560,11 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: `hud-clock-value ${mainTextColor}`,
 									children: [hoursStr, ":", minutesStr,
-										showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: currentTheme.accentTextColor }, children: [":", secondsStr] }),
+										showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: [":", secondsStr] }),
 										!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-clock-seconds", children: ampm })]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: currentTheme.accentTextColor }, children: greetingMessage }),
-								showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label text-emerald-400", children: [fps, " FPS"] })
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: greetingMessage }),
+								showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label hud-fps text-emerald-400", children: [fps, " FPS"] })
 							]
 						}),
 					onToggleDayMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -57619,7 +57623,9 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			children: [
 			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : quickViews,
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
-			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hud-mode-container",
+				children: [fuelHud, /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
 				onClick: (e) => {
 					e.stopPropagation();
@@ -57632,6 +57638,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					appMode === "showroom" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
 				]
+				})]
 			}),
 			volumeSound && quickViews,
 			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -58709,7 +58716,7 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,
 		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
-		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
+		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
 			if (event.button !== 0) return;
 			event.stopPropagation();
@@ -58758,9 +58765,22 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		children: [children, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: name })]
 	});
 }
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError, onMenuStateChange }) => {
+function useShortcutsReady(loading) {
+	const [shortcutsReady, setShortcutsReady] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		if (loading) {
+			setShortcutsReady(false);
+			return;
+		}
+		const timer = window.setTimeout(() => setShortcutsReady(true), 450);
+		return () => window.clearTimeout(timer);
+	}, [loading]);
+	return !loading && shortcutsReady;
+}
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
+	const shortcutsReady = useShortcutsReady(loading);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
 	const containerRef = (0, import_react.useRef)(null);
 	const menuRef = (0, import_react.useRef)(null);
@@ -59105,7 +59125,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 				})
 			]
 		}),
-		!isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
+		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
 					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
@@ -59882,7 +59902,7 @@ function formatDriveTime(minutes) {
 	const m = totalMin % 60;
 	return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
 }
-var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, fuelAnimationDismissed = false, onToggleFuelAnimation }) => {
+var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, fallbackFuelRangeKm, isLowFuelAlert = false, fuelAnimationDismissed = false, onToggleFuelAnimation }) => {
 	const { trip, maintenance } = snapshot;
 	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
@@ -59890,9 +59910,8 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 	const surfaceClass = isDayMode ? "hud-surface hud-surface-day text-zinc-950" : "hud-surface hud-surface-night text-white";
 	const mutedClass = isDayMode ? "text-zinc-600" : "text-zinc-400";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [hasTripOrFuel && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `pointer-events-none absolute left-1/2 z-20 flex items-center justify-center rounded-full border px-1.5 py-0.5 select-none ${surfaceClass}`,
+		className: `hud-range pointer-events-none z-20 flex items-center justify-center rounded-full border px-1.5 py-0.5 select-none ${surfaceClass}`,
 		style: {
-			bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(72px + env(safe-area-inset-bottom, 0px))",
 			transform: "translateX(-50%)"
 		},
 		children: [
@@ -59903,8 +59922,8 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; ${fuelAnimationDismissed ? "show" : "hide"} 3D animation` : `${Math.round(fuelRangeKm)} km remaining`,
 				className: `flex items-center space-x-1 ${isLowFuel ? "pointer-events-auto cursor-pointer" : ""}`,
 				title: `${Math.round(fuelRangeKm)} km remaining`,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: `font-digital text-[10px] font-black tabular-nums ${isLowFuel ? "text-amber-500" : "text-emerald-400"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : isDayMode ? "text-emerald-800" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: `font-digital text-[10px] font-black tabular-nums ${isLowFuel ? isDayMode ? "text-amber-800" : "text-amber-500" : isDayMode ? "text-emerald-800" : "text-emerald-400"}`,
 					children: [Math.round(fuelRangeKm), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: `ml-0.5 text-[8px] font-mono ${mutedClass}`,
 						children: "km"
@@ -60824,6 +60843,7 @@ function App() {
 		className: `fixed inset-0 w-full h-full overflow-hidden select-none transition-colors duration-200 ${isDayMode ? "bg-white" : "bg-black"}`,
 		style: {
 			"--hud-glass-night": getHudGlassTint(customColorHex || currentTheme.colorHex),
+			"--hud-glass-day": getHudGlassDayTint(customColorHex || currentTheme.colorHex),
 			"--hud-glass-highlight": getHudGlassHighlight(customColorHex || currentTheme.colorHex)
 		},
 		children: [
@@ -60908,7 +60928,16 @@ function App() {
 				onToggleTempUnit: weather.toggleTempUnit,
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
 				onVolumeCommand: handleVolumeCommand,
+				fuelHud: !controlsVisible && !quickMenuOpen && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
+					snapshot: nativeCanbus.snapshot,
+					isDayMode,
+					fallbackFuelRangeKm: fuelRemainingKm,
+					isLowFuelAlert,
+					fuelAnimationDismissed,
+					onToggleFuelAnimation: handleDismissFuelAnimation
+				}),
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
+					loading,
 					alignRight: nativeCanbus.isNativeApk,
 					onMenuStateChange: setQuickMenuOpen,
 					onReturnHome: handleReturnHome,
@@ -60926,15 +60955,6 @@ function App() {
 					onToggleAutoRotate: handleToggleAutoRotate,
 					isControlsVisible: controlsVisible || showModelPickerModal
 				})
-			}),
-			!controlsVisible && !quickMenuOpen && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
-				snapshot: nativeCanbus.snapshot,
-				isDayMode,
-				isControlsVisible: controlsVisible,
-				fallbackFuelRangeKm: fuelRemainingKm,
-				isLowFuelAlert,
-				fuelAnimationDismissed,
-				onToggleFuelAnimation: handleDismissFuelAnimation
 			}),
 			(nativeCanbus.anyDoorOpen || isServiceAlert) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "hud-warnings",

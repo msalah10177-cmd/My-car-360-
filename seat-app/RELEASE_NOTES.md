@@ -1,4 +1,13 @@
-# SEAT v1.0.49
+# SEAT v1.0.50
+
+- Keeps Ambient Light and CarPlay shortcuts hidden until the loading screen finishes.
+- Tints day-mode glass to match the selected wallpaper, using the same static, low-overhead approach as night mode.
+- Aligns day and full date with time and greeting, and centers weather opposite the day/night toggle.
+- Places remaining range directly above 3D/Road in wider windows while retaining the split-screen layout.
+
+Please check both layouts, readability, and performance on the head unit while parked. Actual FPS improvements depend on the device. Debug APKs signed with a different key may require uninstalling the old app, potentially erasing settings.
+
+## Previous: v1.0.49
 
 - Reduces GPU load by replacing live glass blur with tinted static highlights; actual FPS improvements depend on the head unit.
 - Fits the shortcut labels inside their existing split-screen widgets and centers Quick Views above its button where space permits. Shortcuts and fuel range hide while bottom menus are open.

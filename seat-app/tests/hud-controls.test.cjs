@@ -33,6 +33,10 @@ const redHighlight = context.getHudGlassHighlight("#4c1112").split(", ").map(Num
 const blueHighlight = context.getHudGlassHighlight("#102647").split(", ").map(Number);
 assert(redHighlight[0] > redHighlight[2], "red wallpaper should produce red highlights");
 assert(blueHighlight[2] > blueHighlight[0], "blue wallpaper should produce blue highlights");
+const redDay = context.getHudGlassDayTint("#4c1112").match(/\d+/g).map(Number);
+const blueDay = context.getHudGlassDayTint("#102647").match(/\d+/g).map(Number);
+assert(redDay[0] > redDay[2], "red wallpaper should tint day glass red");
+assert(blueDay[2] > blueDay[0], "blue wallpaper should tint day glass blue");
 assert.strictEqual(context.getHudGlassTint("invalid"), "rgba(20, 29, 42, 0.5)");
 assert.strictEqual(context.getHudGlassTint("#ff0000").endsWith(", 0.5)"), true);
 let modes = 0;
@@ -61,7 +65,18 @@ const nativeHud = context.ClockHUD({
 const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
 assert.strictEqual(nativeDock.props.children[3], quickViews, "Quick Views should be between mode and settings");
-const mode = dock.props.children[2];
+const modeContainer = dock.props.children[2];
+assert(modeContainer.props.className.includes("hud-mode-container"));
+const mode = modeContainer.props.children[1];
+const rangeElement = { type: "range" };
+const hudWithRange = context.ClockHUD({
+  currentTheme: { accentTextColor: "#fff" },
+  showSpeedometer: false,
+  onToggleAppMode() {},
+  fuelHud: rangeElement
+});
+const rangeDock = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-dock "));
+assert.strictEqual(rangeDock.props.children[2].props.children[0], rangeElement, "range should be anchored to the mode button");
 const settingsButton = dock.props.children[4];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
 mode.props.onClick(event);
@@ -239,6 +254,7 @@ const shortcutContext = {
   },
   import_jsx_runtime: context.import_jsx_runtime,
   getHudGlassTint: context.getHudGlassTint,
+  getHudGlassDayTint: context.getHudGlassDayTint,
   getHudGlassHighlight: context.getHudGlassHighlight,
   window: {
     innerWidth: 320, innerHeight: 720,
@@ -279,6 +295,34 @@ shortcut = renderShortcut();
 assert.strictEqual(shortcut.props.style.left, `${savedPosition.x * 100}vw`, "dragged position must survive reload");
 shortcut.props.onClick(event);
 assert.strictEqual(activations, 1, "a tap must still activate the shortcut");
+
+let ready = false;
+let effect;
+let timer;
+let cancelled = false;
+const readyContext = {
+  import_react: {
+    useState: () => [ready, value => { ready = value; }],
+    useEffect: fn => { effect = fn; }
+  },
+  window: {
+    setTimeout: (fn, delay) => { assert.strictEqual(delay, 450); timer = fn; return 7; },
+    clearTimeout: id => { assert.strictEqual(id, 7); cancelled = true; }
+  }
+};
+vm.createContext(readyContext);
+vm.runInContext(source.slice(source.indexOf("function useShortcutsReady("), source.indexOf("\nvar QuickViewBar")), readyContext);
+assert.strictEqual(readyContext.useShortcutsReady(true), false);
+effect();
+assert.strictEqual(readyContext.useShortcutsReady(false), false);
+const cancel = effect();
+timer();
+assert.strictEqual(readyContext.useShortcutsReady(false), true);
+assert.strictEqual(readyContext.useShortcutsReady(true), false, "loading hides shortcuts immediately");
+effect();
+assert.strictEqual(ready, false);
+cancel();
+assert(cancelled, "pending reveal is cancelled on loading changes or unmount");
 
 const dismissalStart = source.indexOf("function useDismissedAnimation(");
 const dismissalEnd = source.indexOf("\nfunction App()", dismissalStart);

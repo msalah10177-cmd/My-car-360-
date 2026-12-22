@@ -7,8 +7,11 @@
 }
 
 .hud-surface-day {
-  background-color: rgba(226, 242, 250, .5);
-  border-color: rgba(255, 255, 255, .65);
+  background-color: var(--hud-glass-day, rgba(226, 242, 250, .72));
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 48%, rgba(var(--hud-glass-highlight, 160, 180, 195), .24)),
+    linear-gradient(125deg, rgba(var(--hud-glass-highlight, 160, 180, 195), .25), transparent 55%);
+  border-color: rgba(var(--hud-glass-highlight, 160, 180, 195), .7);
   color: #141d29;
 }
 
@@ -58,19 +61,27 @@
 }
 
 .hud-date-row {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 30px 16px;
+  align-items: center;
   white-space: nowrap;
 }
 
+.hud-date {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .hud-date-value {
-  font-size: clamp(10px, 1.3vw, 16px);
+  font-size: clamp(9px, 1.3vw, 16px);
   line-height: 1.1;
   white-space: nowrap;
 }
 
 .hud-clock {
+  position: relative;
   flex-direction: row;
   align-items: center;
   justify-content: flex-end;
@@ -79,16 +90,24 @@
 
 .hud-clock-content {
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  display: grid;
+  grid-template-rows: 30px 16px;
+  align-items: center;
+  justify-items: end;
   text-align: right;
 }
 
 .hud-greeting {
   white-space: nowrap;
 }
+
+.hud-fps {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 8px;
+}
+
+.hud-surface-day .hud-fps { color: #065f46; }
 
 .hud-clock-value {
   font-size: clamp(16px, 2.4vw, 30px);
@@ -102,10 +121,10 @@
 
 .hud-weather-value {
   display: flex;
-  align-self: flex-start;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
-  font-size: clamp(12px, 1.5vw, 18px);
+  font-size: clamp(10px, 1.5vw, 18px);
   white-space: nowrap;
 }
 
@@ -127,6 +146,10 @@
   color: #fbbf24;
   animation: hud-fuel-flash 1s ease-in-out infinite;
 }
+
+.hud-surface-day .hud-low-fuel-icon,
+.hud-range .text-amber-800 { color: #92400e; }
+.hud-range .text-emerald-800 { color: #065f46; }
 
 @keyframes hud-fuel-flash {
   50% { opacity: .25; }
@@ -170,9 +193,28 @@
 .hud-dock-volume > :nth-child(3),
 .hud-dock-volume > :nth-child(4) { justify-self: center; }
 
+.hud-mode-container {
+  position: relative;
+}
+
+.hud-range {
+  position: fixed;
+  left: 50vw;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  white-space: nowrap;
+}
+
+@media (min-width: 721px) {
+  .hud-range {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 10px);
+  }
+}
+
 .hud-floating-shortcut {
   display: flex;
-  width: calc(50vw - 58px);
+  width: min(220px, calc(50vw - 58px));
   height: 38px;
   align-items: center;
   justify-content: center;
