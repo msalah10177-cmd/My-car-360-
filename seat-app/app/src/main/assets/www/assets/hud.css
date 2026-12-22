@@ -245,6 +245,29 @@
   flex-shrink: 0;
 }
 
+.hud-door-alert {
+  position: absolute;
+  left: 50%;
+  bottom: calc(102px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  border: 1px solid rgba(251, 191, 36, .7);
+  border-radius: 50%;
+  background: rgba(9, 9, 11, .9);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.hud-door-alert svg {
+  width: 20px;
+  height: 20px;
+}
+
 .hud-warnings {
   position: absolute;
   left: 50%;

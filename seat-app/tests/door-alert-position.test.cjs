@@ -1,0 +1,67 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v156.js"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
+const start = source.indexOf("function resetDoorAlertPosition(");
+const end = source.indexOf("\nvar ThreeCanvas", start);
+assert(start >= 0 && end > start);
+const context = {};
+vm.createContext(context);
+vm.runInContext(source.slice(start, end), context);
+
+class Point {
+  set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+  applyMatrix4(model) {
+    const x = this.x;
+    this.x = x * model.cos - this.z * model.sin + model.x;
+    this.z = x * model.sin + this.z * model.cos + model.z;
+    this.y += model.y;
+    return this;
+  }
+  project(camera) {
+    this.x = (this.x - camera.x) / 10;
+    this.y = (this.y - camera.y) / 10;
+    this.z = (this.z - camera.z) / 10;
+    return this;
+  }
+}
+const alert = { style: {} };
+const bounds = { min: { x: -1, y: 0, z: -2 }, max: { x: 1, y: 2, z: 2 } };
+const model = { matrixWorld: { x: 0, y: 0, z: 0, cos: 1, sin: 0 } };
+const camera = { x: 0, y: 0, z: 0 };
+const place = (width = 1000, height = 600) =>
+  context.positionDoorAlert(alert, bounds, model, camera, width, height, new Point());
+
+place();
+assert.strictEqual(alert.style.left, "500px");
+assert.strictEqual(alert.style.top, "232px");
+assert.strictEqual(alert.style.transform, "translate(-50%, -100%)");
+model.matrixWorld.x = 2;
+place();
+assert.strictEqual(alert.style.left, "600px", "alert follows the car");
+camera.x = 1;
+place();
+assert.strictEqual(alert.style.left, "550px", "alert follows camera changes");
+model.matrixWorld.y = 1;
+place(500, 300);
+assert.strictEqual(alert.style.left, "275px", "alert follows split-screen dimensions");
+assert.strictEqual(alert.style.top, "97px");
+model.matrixWorld.cos = 0;
+model.matrixWorld.sin = 1;
+place();
+assert.strictEqual(alert.style.left, "550px", "alert follows a rotated model");
+model.matrixWorld.x = 100;
+place();
+assert.strictEqual(alert.style.left, "980px", "alert stays inside the viewport");
+model.matrixWorld.z = 100;
+place();
+assert.strictEqual(alert.style.left, "", "off-camera model falls back to dashboard position");
+assert.strictEqual(alert.style.top, "");
+assert.strictEqual(alert.style.bottom, "");
+assert.match(css, /\.hud-door-alert\s*\{[^}]*width:\s*34px;[^}]*height:\s*34px;/s);
+assert.match(css, /\.hud-door-alert svg\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;/s);
+assert.match(source, /nativeCanbus\.anyDoorOpen && \/\* @__PURE__ \*\/ \(0, import_jsx_runtime\.jsx\)\("div", \{\s*ref: doorAlertRef,/);
+console.log("Door alert position checks passed");

@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v155.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v156.js"), "utf8");
 assert(!source.includes("aerodrive_limit_fps_30"));
 assert(!source.includes("30 FPS Limit"));
 
@@ -83,6 +83,7 @@ const context = {
   appModeRef: ref("showroom"),
   wheelControllerRef: ref(null),
   currentModelGroupRef: ref(null),
+  doorAlertRef: ref(null),
   isTransitioningRef: ref(false),
   isPointerOrbiting: true,
   controlsActiveUntil: 0,

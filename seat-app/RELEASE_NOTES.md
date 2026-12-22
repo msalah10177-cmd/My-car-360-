@@ -1,4 +1,11 @@
-# SEAT v1.0.55
+# SEAT v1.0.56
+
+- Makes the door, hood and trunk warning larger and positions it above the 3D car, following its movement and camera view.
+- Keeps the service warning in its existing dashboard position and preserves the reverse-camera rendering pause.
+
+Check the alert position in full and split-screen and test reverse-camera behavior on the head unit while parked. This is a debug APK; a different signing key may require uninstalling the previous app and could erase settings.
+
+## Previous: v1.0.55
 
 - Removes the 30 FPS limiter so active animations can use the display's available frame rate, including for previously saved settings.
 - Reduces small repeated allocations in road and door-state updates without merging GLB meshes or changing their mappings.

@@ -55608,8 +55608,44 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+function resetDoorAlertPosition(alert) {
+	if (!alert) return;
+	alert.style.left = "";
+	alert.style.top = "";
+	alert.style.bottom = "";
+	alert.style.transform = "";
+}
+function positionDoorAlert(alert, bounds, model, camera, width, height, point) {
+	if (!alert || !bounds || !model || width < 4 || height < 4) return;
+	let minX = Infinity;
+	let maxX = -Infinity;
+	let top = Infinity;
+	for (let i = 0; i < 8; i++) {
+		point.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z);
+		point.applyMatrix4(model.matrixWorld).project(camera);
+		if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z) || point.z < -1 || point.z > 1) continue;
+		const x = (point.x + 1) * width / 2;
+		const y = (1 - point.y) * height / 2;
+		minX = Math.min(minX, x);
+		maxX = Math.max(maxX, x);
+		top = Math.min(top, y);
+	}
+	if (!Number.isFinite(top)) {
+		resetDoorAlertPosition(alert);
+		return;
+	}
+	const inset = Math.min(20, width / 2);
+	const x = Math.max(inset, Math.min(width - inset, (Math.max(0, minX) + Math.min(width, maxX)) / 2));
+	const y = Math.max(Math.min(40, height), Math.min(height - 8, top - 8));
+	alert.style.left = `${x}px`;
+	alert.style.top = `${y}px`;
+	alert.style.bottom = "auto";
+	alert.style.transform = "translate(-50%, -100%)";
+}
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef, doorAlertRef }) => {
 	const mountRef = (0, import_react.useRef)(null);
+	const doorAlertBoundsRef = (0, import_react.useRef)(null);
+	const doorAlertPointRef = (0, import_react.useRef)(new Vector3());
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
 	graphicsQualityRef.current = graphicsQuality;
 	const showFpsRef = (0, import_react.useRef)(showFps);
@@ -56006,6 +56042,9 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			const renderStartMs = performance.now();
 			renderer.render(scene, camera);
 			const renderDurationMs = performance.now() - renderStartMs;
+			if (doorAlertRef.current && doorAlertBoundsRef.current && currentModelGroupRef.current) {
+				positionDoorAlert(doorAlertRef.current, doorAlertBoundsRef.current, currentModelGroupRef.current, camera, container.clientWidth, container.clientHeight, doorAlertPointRef.current);
+			}
 			const rawFrameGapMs = currentTime - prevRafTime;
 			prevRafTime = currentTime;
 			frameCount++;
@@ -56283,6 +56322,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			scene.remove(currentModelGroupRef.current);
 			disposeObject3D(currentModelGroupRef.current);
 			currentModelGroupRef.current = null;
+			doorAlertBoundsRef.current = null;
+			resetDoorAlertPosition(doorAlertRef.current);
 			if (rendererRef.current) rendererRef.current.renderLists.dispose();
 		}
 		const startWelcomeDriveInScene = (wrapper) => {
@@ -56342,7 +56383,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		const loadProceduralModel = (type) => {
 			if (onLoadStatusChange) onLoadStatusChange(true, "Welcome");
 			const model = type === "cyber_coupe" ? createProceduralCoupe() : createProceduralRacer();
-			normalizeAndCenterModel(model, 3.8);
+			doorAlertBoundsRef.current = normalizeAndCenterModel(model, 3.8).box;
 			applyModelQualitySettings(model, graphicsQualityRef.current);
 			const wrapper = new Group();
 			wrapper.add(model);
@@ -56369,7 +56410,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 							return;
 						}
 						const rawModel = gltf.scene;
-						normalizeAndCenterModel(rawModel, 3.8);
+						doorAlertBoundsRef.current = normalizeAndCenterModel(rawModel, 3.8).box;
 						applyModelQualitySettings(rawModel, graphicsQualityRef.current);
 						const wrapper = new Group();
 						wrapper.add(rawModel);
@@ -60342,6 +60383,7 @@ function useDismissedAnimation(key, conditionCleared) {
 }
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
+	const doorAlertRef = (0, import_react.useRef)(null);
 	const [ambientWallpaper, setAmbientWallpaper] = (0, import_react.useState)(() => window.__aeroAmbientWallpaper || { enabled: false });
 	const [autoDayNight, setAutoDayNight] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_auto_day_night_v2") === "true";
@@ -60785,6 +60827,7 @@ function App() {
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeCanvas, {
 				sceneSnapshotRef,
+				doorAlertRef,
 				currentTheme,
 				customColorHex,
 				autoRotate,
@@ -60891,17 +60934,18 @@ function App() {
 					isControlsVisible: controlsVisible || showModelPickerModal
 				})
 			}),
-			(nativeCanbus.anyDoorOpen || isServiceAlert) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			nativeCanbus.anyDoorOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				ref: doorAlertRef,
+				role: "status",
+				"aria-label": "Door, hood, or trunk open alert",
+				title: "Door, hood, or trunk open",
+				className: "hud-door-alert",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "text-amber-300 animate-pulse" })
+			}),
+			isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "hud-warnings",
 				style: { bottom: controlsVisible ? "calc(min(26vh, 175px) + 8.5rem + env(safe-area-inset-bottom, 0px))" : "calc(102px + env(safe-area-inset-bottom, 0px))" },
 				children: [
-					nativeCanbus.anyDoorOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						role: "status",
-						"aria-label": "Door, hood, or trunk open alert",
-						title: "Door, hood, or trunk open",
-						className: "flex items-center justify-center p-1 rounded-full bg-zinc-950/90 border border-amber-400/70",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-amber-300 animate-pulse" })
-					}),
 					isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleDismissServiceAnimation,
@@ -61102,8 +61146,8 @@ function App() {
 	});
 }
 // src/main.tsx
-var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v108";
-var BUILD_RELEASE_ID = "native-apk-v155";
+var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v109";
+var BUILD_RELEASE_ID = "native-apk-v156";
 var isWarming = false;
 var INITIAL_CLEAN_HTML = typeof document !== "undefined" && document.documentElement ? "<!doctype html>\n<!-- AERODRIVE_KIOSK_READY -->\n" + document.documentElement.outerHTML : "";
 function isValidAeroDriveHtml(htmlText) {
