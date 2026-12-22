@@ -54565,6 +54565,14 @@ function createCarLightsController(wrapper) {
 		}
 	};
 }
+var EMPTY_DOOR_STATES = {};
+function hasOpenDoor(doors) {
+	if (!doors) return false;
+	for (const key in doors) {
+		if (Object.prototype.hasOwnProperty.call(doors, key) && doors[key]) return true;
+	}
+	return false;
+}
 /**
 * Lazily creates 3D door markers and vehicle alert indicators.
 */
@@ -54897,7 +54905,7 @@ function createCarMaintenanceAlertController(wrapper) {
 	};
 	return {
 		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}) {
-			const anyDoorOpen = Object.values(doors).some(Boolean);
+			const anyDoorOpen = hasOpenDoor(doors);
 			const hoodOpen = Boolean(doors.hood);
 			const hasActiveAlert = lowFuelAlert || serviceAlert;
 			if (!anyDoorOpen && !wasAnyDoorOpen && !hasActiveAlert && !fuelCoverGroup?.visible && !engineHoodGroup?.visible) return false;
@@ -55019,6 +55027,8 @@ function createRoadEnvironment(isDayMode, initialQuality = "quality") {
 		classicLinesMesh.visible = isEnvironmentVisible;
 	};
 	syncVisibility();
+	const movingResult = { steerAngleRad: 0, lateralOffsetX: 0, isAnimating: true };
+	const stationaryResult = { steerAngleRad: 0, lateralOffsetX: 0, isAnimating: false };
 	const update = (speedKmh, delta, time, carModelGroup) => {
 		const isMoving = speedKmh > .5;
 		const effectiveSpeed = isMoving ? speedKmh : 0;
@@ -55039,11 +55049,7 @@ function createRoadEnvironment(isDayMode, initialQuality = "quality") {
 				carModelGroup.rotation.z = 0;
 			}
 		}
-		return {
-			steerAngleRad: 0,
-			lateralOffsetX: 0,
-			isAnimating: isMoving
-		};
+		return isMoving ? movingResult : stationaryResult;
 	};
 	const setDayMode = (isDay) => {
 		const classicCanvas = roadTexture.image;
@@ -55602,12 +55608,10 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", limitFps30 = true, showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
 	graphicsQualityRef.current = graphicsQuality;
-	const limitFps30Ref = (0, import_react.useRef)(limitFps30);
-	limitFps30Ref.current = limitFps30;
 	const showFpsRef = (0, import_react.useRef)(showFps);
 	showFpsRef.current = showFps;
 	const sceneRef = (0, import_react.useRef)(null);
@@ -55759,13 +55763,11 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let isLoopRunning = false;
 		let isDisposed = false;
 		let lastTime = performance.now();
-		let lastRenderTime = performance.now();
 		let prevRafTime = performance.now();
 		let frameCount = 0;
 		let lastFpsUpdate = performance.now();
 		const WELCOME_START_Z = -14;
 		const WELCOME_DURATION = 2.25;
-		const TARGET_30FPS_INTERVAL_MS = 1e3 / 30;
 		const stopRenderLoop = () => {
 			if (animationFrameId !== 0) {
 				cancelAnimationFrame(animationFrameId);
@@ -55778,7 +55780,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			isLoopRunning = true;
 			const now = performance.now();
 			lastTime = now;
-			lastRenderTime = now - TARGET_30FPS_INTERVAL_MS;
 			prevRafTime = now;
 			lastFpsUpdate = now;
 			frameCount = 0;
@@ -55891,14 +55892,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				isLoopRunning = false;
 				return;
 			}
-			if (limitFps30Ref.current) {
-				const elapsedSinceRender = currentTime - lastRenderTime;
-				if (elapsedSinceRender < 31.833333333333336) {
-					animationFrameId = requestAnimationFrame(animate);
-					return;
-				}
-				lastRenderTime = currentTime - elapsedSinceRender % TARGET_30FPS_INTERVAL_MS;
-			} else lastRenderTime = currentTime;
 			const delta = Math.min(Math.max((currentTime - lastTime) / 1e3, .001), .1);
 			lastTime = currentTime;
 			let hasActiveAnimation = false;
@@ -55956,7 +55949,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta) || isBraking) hasActiveAnimation = true;
 				}
 				if (carMaintenanceControllerRef.current) {
-					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || {})) hasActiveAnimation = true;
+					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES)) hasActiveAnimation = true;
 				}
 				if (appModeRef.current === "road") {
 					let steerAngleRad = 0;
@@ -55972,7 +55965,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					}
 				} else {
 					if (wheelControllerRef.current) wheelControllerRef.current.update(0, delta, 0);
-					if (currentModelGroupRef.current && autoRotateRef.current && !ambientSavedCamera && !Object.values(doorStatesRef.current || {}).some(Boolean) && !isTransitioningRef.current) {
+					if (currentModelGroupRef.current && autoRotateRef.current && !ambientSavedCamera && !hasOpenDoor(doorStatesRef.current) && !isTransitioningRef.current) {
 						hasActiveAnimation = true;
 						const rotSpeed = rotationSpeedRef.current * rotationDirRef.current * .55 * delta;
 						currentModelGroupRef.current.rotation.y += rotSpeed;
@@ -56043,7 +56036,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				renderer.domElement.style.visibility = "visible";
 				const resumeNow = performance.now();
 				lastTime = resumeNow;
-				lastRenderTime = resumeNow;
 				prevRafTime = resumeNow;
 				renderer.render(scene, camera);
 				startRenderLoop();
@@ -58010,7 +58002,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58496,7 +58488,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 								]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-3 gap-2",
+								className: "grid grid-cols-2 gap-2",
 								children: [
 									onSelectGraphicsQuality && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
@@ -58508,18 +58500,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: `font-mono font-bold uppercase ${graphicsQuality === "quality" ? "text-cyan-400" : "text-emerald-400"}`,
 											children: graphicsQuality
-										})]
-									}),
-									onToggleLimitFps30 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: onToggleLimitFps30,
-										className: "flex items-center justify-between p-2 rounded-xl bg-zinc-900/80 border border-white/10 text-xs text-white cursor-pointer",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-zinc-300",
-											children: "30 FPS Limit"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: `font-mono font-bold ${limitFps30 ? "text-amber-400" : "text-zinc-500"}`,
-											children: limitFps30 ? "ON" : "OFF"
 										})]
 									}),
 									onToggleShowFps && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
@@ -60416,23 +60396,12 @@ function App() {
 		return saved === "balanced" || saved === "quality" ? saved : "quality";
 	});
 	const [fps, setFps] = (0, import_react.useState)(30);
-	const [limitFps30, setLimitFps30] = (0, import_react.useState)(() => {
-		const saved = localStorage.getItem("aerodrive_limit_fps_30");
-		return saved !== null ? saved === "true" : true;
-	});
 	const [showFps, setShowFps] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_show_fps") === "true";
 	});
 	const handleSelectGraphicsQuality = (0, import_react.useCallback)((quality) => {
 		setGraphicsQuality(quality);
 		localStorage.setItem("aerodrive_graphics_quality", quality);
-	}, []);
-	const handleToggleLimitFps30 = (0, import_react.useCallback)(() => {
-		setLimitFps30((prev) => {
-			const next = !prev;
-			localStorage.setItem("aerodrive_limit_fps_30", String(next));
-			return next;
-		});
 	}, []);
 	const handleToggleShowFps = (0, import_react.useCallback)(() => {
 		setShowFps((prev) => {
@@ -60835,7 +60804,6 @@ function App() {
 				serviceAlert: isServiceAlert && !serviceAnimationDismissed,
 				doorStates: nativeCanbus.snapshot.doors,
 				graphicsQuality,
-				limitFps30,
 				showFps,
 				onFpsUpdate: setFps,
 				onToggleUI: handleToggleUI,
@@ -60987,8 +60955,6 @@ function App() {
 				onToggleDayMode: handleToggleDayMode,
 				graphicsQuality,
 				onSelectGraphicsQuality: handleSelectGraphicsQuality,
-				limitFps30,
-				onToggleLimitFps30: handleToggleLimitFps30,
 				showFps,
 				onToggleShowFps: handleToggleShowFps,
 				appMode,
@@ -61136,8 +61102,8 @@ function App() {
 	});
 }
 // src/main.tsx
-var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v105";
-var BUILD_RELEASE_ID = "native-apk-v137";
+var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v108";
+var BUILD_RELEASE_ID = "native-apk-v155";
 var isWarming = false;
 var INITIAL_CLEAN_HTML = typeof document !== "undefined" && document.documentElement ? "<!doctype html>\n<!-- AERODRIVE_KIOSK_READY -->\n" + document.documentElement.outerHTML : "";
 function isValidAeroDriveHtml(htmlText) {

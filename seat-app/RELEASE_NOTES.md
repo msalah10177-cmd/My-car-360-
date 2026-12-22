@@ -1,4 +1,12 @@
-# SEAT v1.0.54
+# SEAT v1.0.55
+
+- Removes the 30 FPS limiter so active animations can use the display's available frame rate, including for previously saved settings.
+- Reduces small repeated allocations in road and door-state updates without merging GLB meshes or changing their mappings.
+- Keeps the existing idle, background and reverse-camera rendering pauses and graphics quality settings.
+
+Check smoothness, door and wheel animations, and reverse-camera behavior on the head unit while parked. Actual FPS depends on the hardware and model. This is a debug APK; a different signing key may require uninstalling the previous app and could erase settings.
+
+## Previous: v1.0.54
 
 - Reduces the full-screen clock further, limits text autosizing and refreshes the bundled interface assets.
 - Restores manual oil-service distance entry. The countdown estimates distance from GPS speed and alerts at 5,000 km or less; it pauses when GPS speed is unavailable or the app is not running.

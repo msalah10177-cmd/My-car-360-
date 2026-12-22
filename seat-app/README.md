@@ -17,6 +17,7 @@ This directory is the release source. The root `AeroDrive-3D-Native-APK-Project.
 - **Multitasking**: Allow SEAT to display over other apps to show a floating return button. The head unit or selected app may restrict floating/resizable behavior.
 - **Factory camera and background rendering**: The app does not open or control cameras, parking sensors, or CarPlay. During reverse, the FYT signal hides the 3D canvas and stops its render loop without unloading the app or resetting the view. Rendering resumes when reverse ends and the app is visible. The same renderer pause is used when Android reports the app is covered or stopped. The model and GPU resources remain allocated, so memory is not freed; actual performance benefits require head-unit testing.
 - **Headunit GPU Mode**: WebGL defaults to high-quality rendering with antialiasing and a device pixel ratio up to 1.35; the graphics setting can still be changed manually.
+- **Frame rate**: Active animations render at the display's available frame rate without the former 30 FPS limit. Actual performance depends on the head unit, model and other running apps. Idle, background and reverse rendering pauses remain in place.
 - **Native `.glb` / `.gltf` File Picker & GPS Speedometer**: Pick Draco/ETC1S compressed `.glb` cars straight from head-unit storage or USB.
 
 ---
@@ -35,4 +36,4 @@ This directory is the release source. The root `AeroDrive-3D-Native-APK-Project.
 3. Run `gradle assembleRelease`.
 4. Copy `app/build/outputs/apk/release/app-release.apk` to your head unit.
 
-Run the ambient transition, scene snapshot and renderer suspension checks with `node tests/ambient-transition.test.cjs`, `node tests/scene-lifecycle.test.cjs` and `node tests/render-suspension.test.cjs`.
+Run the ambient transition, scene snapshot, renderer suspension and frame-loop checks with `node tests/ambient-transition.test.cjs`, `node tests/scene-lifecycle.test.cjs`, `node tests/render-suspension.test.cjs` and `node tests/render-performance.test.cjs`.

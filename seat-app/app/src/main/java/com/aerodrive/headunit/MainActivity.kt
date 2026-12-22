@@ -435,7 +435,7 @@ class MainActivity : ComponentActivity() {
                     val stream = assets.open("www/$clean")
                     val headers = mapOf(
                         "Access-Control-Allow-Origin" to "*",
-                        "Cache-Control" to if (clean == "index.html" || clean == "assets/hud.css" || clean == "assets/index-BbnEg8j_.js") "no-store" else "public, max-age=31536000"
+                        "Cache-Control" to if (clean == "index.html" || clean == "assets/hud.css" || clean == "assets/index-seat-v155.js") "no-store" else "public, max-age=31536000"
                     )
                     WebResourceResponse(guessMimeType(clean), "UTF-8", 200, "OK", headers, stream)
                 } catch (_: Exception) {
