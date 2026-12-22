@@ -186,7 +186,7 @@ for (const [km, low] of [[81, false], [80, true], [39, true], [0, true]]) {
   const hud = context.NativeCanbusHud({
     snapshot: { ...snapshot, fuelRangeKm: km },
     isDayMode: false,
-    onDismissFuelAnimation: () => fuelDismissals++
+    onToggleFuelAnimation: () => fuelDismissals++
   });
   const button = hud.props.children[0].props.children[0];
   assert.strictEqual(button.props.disabled, !low);
@@ -198,7 +198,7 @@ const fallbackHud = context.NativeCanbusHud({
   snapshot: { ...snapshot, syuBound: false, fuelRangeKm: null },
   fallbackFuelRangeKm: 65,
   isLowFuelAlert: true,
-  onDismissFuelAnimation: () => fuelDismissals++
+  onToggleFuelAnimation: () => fuelDismissals++
 });
 assert.strictEqual(fallbackHud.props.children[0].props.children[0].props.title, "65 km remaining");
 const missingNativeRange = context.NativeCanbusHud({
@@ -213,6 +213,68 @@ assert(context.NativeCanbusHud({
   isLowFuelAlert: false
 }).props.children[0] === false);
 assert(!source.includes('title: `Need to Re-Fuel ('), "low fuel must not create a separate popup");
+
+const shortcutStart = source.indexOf("function FloatingShortcut(");
+const shortcutEnd = source.indexOf("\nvar QuickViewBar", shortcutStart);
+assert(shortcutStart >= 0 && shortcutEnd > shortcutStart);
+const shortcutStorage = new Map();
+let hookIndex = 0;
+const hooks = [];
+const shortcutContext = {
+  import_react: {
+    useState(initial) {
+      const index = hookIndex++;
+      if (!(index in hooks)) hooks[index] = initial();
+      return [hooks[index], value => { hooks[index] = value; }];
+    },
+    useRef(initial) {
+      const index = hookIndex++;
+      if (!(index in hooks)) hooks[index] = { current: initial };
+      return hooks[index];
+    }
+  },
+  import_jsx_runtime: context.import_jsx_runtime,
+  getHudGlassTint: context.getHudGlassTint,
+  getHudGlassHighlight: context.getHudGlassHighlight,
+  window: {
+    innerWidth: 320, innerHeight: 720,
+    localStorage: {
+      getItem: key => shortcutStorage.get(key) ?? null,
+      setItem: (key, value) => shortcutStorage.set(key, value)
+    }
+  },
+  console
+};
+vm.createContext(shortcutContext);
+vm.runInContext(source.slice(shortcutStart, shortcutEnd), shortcutContext);
+let activations = 0;
+const renderShortcut = () => {
+  hookIndex = 0;
+  return shortcutContext.FloatingShortcut({
+    storageKey: "widget", label: "Return", name: "CarPlay", side: "left",
+    glassColor: "#4c1112", onActivate: () => activations++, onStorageError: () => assert.fail()
+  });
+};
+let shortcut = renderShortcut();
+assert.strictEqual(shortcut.props.children[1].props.children, "CarPlay");
+const pointer = (x, y) => ({
+  button: 0, pointerId: 1, clientX: x, clientY: y, stopPropagation() {},
+  currentTarget: { getBoundingClientRect: () => ({ left: 8, top: 614, width: 102, height: 38 }), setPointerCapture() {} }
+});
+shortcut.props.onPointerDown(pointer(50, 630));
+shortcut.props.onPointerMove(pointer(100, 400));
+shortcut.props.onPointerUp(pointer(100, 400));
+shortcut = renderShortcut();
+shortcut.props.onClick(event);
+assert.strictEqual(activations, 0, "dragging must not activate the shortcut");
+const savedPosition = JSON.parse(shortcutStorage.get("widget"));
+assert(Math.abs(savedPosition.x - 58 / 218) < 1e-8);
+assert(Math.abs(savedPosition.y - 384 / 682) < 1e-8);
+hooks.length = 0;
+shortcut = renderShortcut();
+assert.strictEqual(shortcut.props.style.left, `${savedPosition.x * 100}vw`, "dragged position must survive reload");
+shortcut.props.onClick(event);
+assert.strictEqual(activations, 1, "a tap must still activate the shortcut");
 
 const dismissalStart = source.indexOf("function useDismissedAnimation(");
 const dismissalEnd = source.indexOf("\nfunction App()", dismissalStart);
@@ -238,6 +300,11 @@ assert.strictEqual(initialDismissed, false);
 assert.strictEqual(dismiss(), true);
 hookState = undefined;
 assert.strictEqual(dismissalContext.useDismissedAnimation("fuel", false)[0], true, "dismissal must survive a reload while the condition is unknown");
+const [, show] = dismissalContext.useDismissedAnimation("fuel", false);
+assert.strictEqual(show(), true);
+assert.strictEqual(stored.get("fuel"), "false", "a second tap restores the animation");
+const [, hideAgain] = dismissalContext.useDismissedAnimation("fuel", false);
+hideAgain();
 dismissalContext.useDismissedAnimation("fuel", true);
 assert.strictEqual(stored.get("fuel"), "false", "a confirmed clear re-arms the animation");
 assert.strictEqual(dismissalContext.useDismissedAnimation("fuel", false)[0], false);

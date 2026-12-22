@@ -58741,7 +58741,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, defaultOffset, isDayMode, onActivate, onStorageError, children }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58757,13 +58757,17 @@ function FloatingShortcut({ storageKey, label, defaultOffset, isDayMode, onActiv
 	const dragRef = (0, import_react.useRef)(null);
 	const suppressClickRef = (0, import_react.useRef)(false);
 	const pointStyle = position ? {
-		left: `calc(${position.x * 100}vw - ${position.x * 48}px)`,
-		top: `calc(${position.y * 100}vh - ${position.y * 48}px)`
-	} : { right: 20, top: `calc(50% + ${defaultOffset}px)` };
+		left: `${position.x * 100}vw`,
+		top: `${position.y * 100}vh`,
+		transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`
+	} : {
+		[side]: `max(8px, env(safe-area-inset-${side}, 0px))`,
+		bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(68px + env(safe-area-inset-bottom, 0px))"
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,
-		className: `hud-shortcut hud-floating-shortcut flex h-12 w-12 items-center justify-center rounded-full border shadow-lg transition-colors cursor-pointer ${isDayMode ? "text-white border-zinc-700" : "text-zinc-200 border-white/15"}`,
-		style: { position: "fixed", zIndex: 50, touchAction: "none", ...pointStyle },
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
+		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
 			if (event.button !== 0) return;
 			event.stopPropagation();
@@ -58809,10 +58813,10 @@ function FloatingShortcut({ storageKey, label, defaultOffset, isDayMode, onActiv
 			if (suppressClickRef.current) { suppressClickRef.current = false; return; }
 			onActivate();
 		},
-		children
+		children: [children, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: name })]
 	});
 }
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, isDoorAlarmActive = false, alignRight = false, onReturnHome, onStorageError }) => {
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
@@ -58922,13 +58926,6 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 		ref: containerRef,
 		className: `hud-quick ${alignRight ? "hud-quick-right" : ""} relative flex items-center select-none font-bold`,
 		children: [
-			isDoorAlarmActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				role: "status",
-				"aria-label": "Door, hood, or trunk open alert",
-				title: "Door, hood, or trunk open",
-				className: "absolute right-0 bottom-full mb-1.5 z-40 flex items-center justify-center p-1 rounded-full bg-zinc-950/90 border border-amber-400/70 shadow-[0_0_10px_rgba(245,158,11,0.45)]",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-amber-300 animate-pulse" })
-			}),
 			isBarOpen && isPaletteOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			ref: paletteRef,
 			onClick: (e) => e.stopPropagation(),
@@ -59149,7 +59146,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 		!isBarOpen && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_ambient_shortcut_position", label: "Connect to ambient light controller", defaultOffset: -24, isDayMode, onStorageError,
+					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.startBleDiscovery(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 						xmlns: "http://www.w3.org/2000/svg",
@@ -59168,7 +59165,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_return_shortcut_position", label: "Return to launcher", defaultOffset: 32, isDayMode, onStorageError,
+						storageKey: "seat_return_widget_position", label: "Return to launcher", name: "CarPlay", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: onReturnHome,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
@@ -59952,7 +59949,7 @@ function formatDriveTime(minutes) {
 	const m = totalMin % 60;
 	return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
 }
-var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, onDismissFuelAnimation }) => {
+var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisible = false, fallbackFuelRangeKm, isLowFuelAlert = false, fuelAnimationDismissed = false, onToggleFuelAnimation }) => {
 	const { trip, maintenance } = snapshot;
 	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
@@ -59969,8 +59966,8 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, isControlsVisibl
 			fuelRangeKm !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
 				disabled: !isLowFuel,
-				onClick: isLowFuel ? onDismissFuelAnimation : void 0,
-				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; dismiss 3D animation` : `${Math.round(fuelRangeKm)} km remaining`,
+				onClick: isLowFuel ? onToggleFuelAnimation : void 0,
+				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; ${fuelAnimationDismissed ? "show" : "hide"} 3D animation` : `${Math.round(fuelRangeKm)} km remaining`,
 				className: `flex items-center space-x-1 ${isLowFuel ? "pointer-events-auto cursor-pointer" : ""}`,
 				title: `${Math.round(fuelRangeKm)} km remaining`,
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -60411,17 +60408,18 @@ function useDismissedAnimation(key, conditionCleared) {
 			console.error("Unable to clear saved animation dismissal", error);
 		}
 	}, [conditionCleared, dismissed, key]);
-	const dismiss = () => {
-		setDismissed(true);
+	const toggle = () => {
+		const next = !dismissed;
+		setDismissed(next);
 		try {
-			window.localStorage.setItem(key, "true");
+			window.localStorage.setItem(key, String(next));
 			return true;
 		} catch (error) {
 			console.error("Unable to save animation dismissal", error);
 			return false;
 		}
 	};
-	return [dismissed, dismiss];
+	return [dismissed, toggle];
 }
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
@@ -61027,8 +61025,7 @@ function App() {
 					onSelectCustomColor: handleSelectCustomColor,
 					autoRotate,
 					onToggleAutoRotate: handleToggleAutoRotate,
-					isControlsVisible: controlsVisible,
-					isDoorAlarmActive: nativeCanbus.anyDoorOpen
+					isControlsVisible: controlsVisible
 				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
@@ -61037,17 +61034,30 @@ function App() {
 				isControlsVisible: controlsVisible,
 				fallbackFuelRangeKm: fuelRemainingKm,
 				isLowFuelAlert,
-				onDismissFuelAnimation: handleDismissFuelAnimation
+				fuelAnimationDismissed,
+				onToggleFuelAnimation: handleDismissFuelAnimation
 			}),
-			isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			(nativeCanbus.anyDoorOpen || isServiceAlert) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hud-warnings",
+				style: { bottom: controlsVisible ? "calc(min(26vh, 175px) + 8.5rem + env(safe-area-inset-bottom, 0px))" : "calc(102px + env(safe-area-inset-bottom, 0px))" },
+				children: [
+					nativeCanbus.anyDoorOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						role: "status",
+						"aria-label": "Door, hood, or trunk open alert",
+						title: "Door, hood, or trunk open",
+						className: "flex items-center justify-center p-1 rounded-full bg-zinc-950/90 border border-amber-400/70",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-amber-300 animate-pulse" })
+					}),
+					isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleDismissServiceAnimation,
-					title: `Oil Change & Service Check (${Math.round(useCandidateOil && candidateOil ? candidateOil.km : serviceRemainingKm).toLocaleString()} KM ${useCandidateOil && candidateOil?.overdue ? "overdue" : "left"}) • Tap to dismiss 3D animation`,
-					"aria-label": "Oil change service alert; dismiss 3D animation",
-					style: { position: "absolute", right: "10px", bottom: "calc(58px + env(safe-area-inset-bottom, 0px))", zIndex: 30 },
+					title: `Oil Change & Service Check (${Math.round(useCandidateOil && candidateOil ? candidateOil.km : serviceRemainingKm).toLocaleString()} KM ${useCandidateOil && candidateOil?.overdue ? "overdue" : "left"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
+					"aria-label": `Oil change service alert; ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					className: "flex items-center space-x-1 px-2 py-1.5 rounded-xl bg-zinc-950/95 border border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.55)] text-amber-300 animate-pulse cursor-pointer active:scale-95",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" })
-				}),
+				})
+				]
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ControlOverlay, {
 				isVisible: controlsVisible,
 				onToggleVisibility: handleToggleUI,

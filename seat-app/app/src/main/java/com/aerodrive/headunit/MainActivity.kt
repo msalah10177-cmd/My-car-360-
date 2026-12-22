@@ -897,10 +897,8 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), 0, dp(8), dp(8))
         })
         fun updatePreviewBounds() {
-            if (root.height <= 0 || scroll.height <= 0) return
-            val top = minOf(dp(52), root.height - 1)
-            val bottom = (root.height - scroll.top + dp(4)).coerceIn(0, root.height - top - 1)
-            preview.setPreviewInsets(top, bottom, windowWidthFraction(root.width) >= 0.9f)
+            if (root.width <= 0) return
+            preview.setFullScreen(windowWidthFraction(root.width) >= 0.9f)
         }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {

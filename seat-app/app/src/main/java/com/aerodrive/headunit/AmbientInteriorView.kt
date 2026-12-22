@@ -21,15 +21,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private var color = initialColor
     private var intensity = initialLevel.coerceIn(0, 10) / 10f
     private var animator: ValueAnimator? = null
-    private var previewTop = 0
-    private var previewBottom = 0
-    private var showBackdrop = false
+    private var fullScreen = false
 
-    fun setPreviewInsets(top: Int, bottom: Int, fullScreen: Boolean) {
-        if (previewTop == top && previewBottom == bottom && showBackdrop == fullScreen) return
-        previewTop = top
-        previewBottom = bottom
-        showBackdrop = fullScreen
+    fun setFullScreen(fullScreen: Boolean) {
+        if (this.fullScreen == fullScreen) return
+        this.fullScreen = fullScreen
         invalidate()
     }
 
@@ -58,13 +54,13 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val previewHeight = (height - previewTop - previewBottom).coerceAtLeast(1)
-        val scale = minOf(width.toFloat() / base.width, previewHeight.toFloat() / base.height)
+        if (width <= 0 || height <= 0) return
+        val scale = if (fullScreen) maxOf(width.toFloat() / base.width, height.toFloat() / base.height)
+            else minOf(width.toFloat() / base.width, height.toFloat() / base.height)
         val w = base.width * scale
         val h = base.height * scale
-        val centerY = previewTop + previewHeight / 2f
-        val bounds = RectF((width - w) / 2f, centerY - h / 2f, (width + w) / 2f, centerY + h / 2f)
-        if (showBackdrop && w < width - 1f) {
+        val bounds = RectF((width - w) / 2f, (height - h) / 2f, (width + w) / 2f, (height + h) / 2f)
+        if (!fullScreen && (w < width - 1f || h < height - 1f)) {
             val backgroundScale = maxOf(width.toFloat() / base.width, height.toFloat() / base.height)
             val backgroundWidth = base.width * backgroundScale
             val backgroundHeight = base.height * backgroundScale

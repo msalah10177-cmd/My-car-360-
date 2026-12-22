@@ -1,4 +1,17 @@
-# SEAT v1.0.47
+# SEAT v1.0.48
+
+- Adds draggable, wallpaper-tinted Ambient Light and CarPlay-style widgets on either side of the fuel range. Their positions are saved separately. The CarPlay widget backgrounds SEAT; it does not launch CarPlay.
+- Places door and oil-service warnings above the fuel range. Tap the fuel or oil warning again to restore its 3D animation without clearing the warning.
+- Fills the full-screen ambient preview with the interior wallpaper, with translucent controls overlaid; split-screen fits the complete interior over a softened background.
+
+Please test the widget positions, warning toggles and ambient preview while
+parked. AB Launcher controls split-screen sizing; double-tap to force full
+screen is not included. The vehicle oil-service reading remains experimental
+and should only be enabled after comparing it with the car's service display.
+Debug APKs signed with a different key may require uninstalling the old app,
+potentially erasing settings.
+
+## Previous: v1.0.47
 
 - Reserves space for the volume controls in full and split-screen layouts.
 - Adds independent, draggable ambient and green launcher shortcuts. Their positions are saved; tapping the green shortcut backgrounds the app rather than launching CarPlay. The 3D/Road button now only switches modes.
