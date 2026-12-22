@@ -1,4 +1,10 @@
-# SEAT v1.0.50
+# SEAT v1.0.51
+
+- Aligns the time and greeting to the left edge of the right dashboard widget, matching the left widget, while keeping the day/night toggle at the far right. Preserves the existing responsive font sizing and split-screen layout.
+
+Please check both layouts and readability on the head unit while parked. Debug APKs signed with a different key may require uninstalling the old app, potentially erasing settings.
+
+## Previous: v1.0.50
 
 - Keeps Ambient Light and CarPlay shortcuts hidden until the loading screen finishes.
 - Tints day-mode glass to match the selected wallpaper, using the same static, low-overhead approach as night mode.

@@ -4,9 +4,13 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-BbnEg8j_.js"), "utf8");
+const hudCss = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
 const start = source.indexOf("var DAYS = [");
 const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
 assert(start >= 0 && end > start);
+assert.match(hudCss, /\.hud-clock\s*\{[^}]*justify-content:\s*space-between/s);
+assert.match(hudCss, /\.hud-clock-content\s*\{[^}]*justify-items:\s*start;[^}]*text-align:\s*left;/s);
+assert.match(hudCss, /\.hud-theme-toggle\s*\{\s*width:\s*36px;\s*height:\s*36px;\s*flex:\s*0 0 36px;/);
 
 const context = {
   import_react: {
