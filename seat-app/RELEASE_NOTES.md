@@ -1,4 +1,10 @@
-# SEAT v1.0.51
+# SEAT v1.0.52
+
+- Reduces the maximum clock font size to give the greeting more space while preserving the split-screen sizing and day/night toggle position.
+
+Please check readability on the head unit while parked. Debug APKs signed with a different key may require uninstalling the old app, potentially erasing settings.
+
+## Previous: v1.0.51
 
 - Aligns the time and greeting to the left edge of the right dashboard widget, matching the left widget, while keeping the day/night toggle at the far right. Preserves the existing responsive font sizing and split-screen layout.
 

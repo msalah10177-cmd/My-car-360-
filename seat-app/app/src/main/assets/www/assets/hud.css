@@ -110,7 +110,7 @@
 .hud-surface-day .hud-fps { color: #065f46; }
 
 .hud-clock-value {
-  font-size: clamp(16px, 2.4vw, 30px);
+  font-size: clamp(16px, 2.4vw, 24px);
   line-height: 1;
   white-space: nowrap;
 }
