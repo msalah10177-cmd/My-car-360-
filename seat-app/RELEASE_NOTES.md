@@ -1,4 +1,16 @@
-# SEAT v1.0.48
+# SEAT v1.0.49
+
+- Reduces GPU load by replacing live glass blur with tinted static highlights; actual FPS improvements depend on the head unit.
+- Fits the shortcut labels inside their existing split-screen widgets and centers Quick Views above its button where space permits. Shortcuts and fuel range hide while bottom menus are open.
+- Uses the user-confirmed CANBus oil-service distance for the 5,000 km warning. Shows unavailable if no valid reading arrives; removes the manual service countdown and reset.
+
+Please test performance, layouts, and the service reading while parked.
+Double-tapping the model to force full screen is not included: AB Launcher
+controls its panels and no supported integration was confirmed.
+Debug APKs signed with a different key may require uninstalling the old app,
+potentially erasing settings.
+
+## Previous: v1.0.48
 
 - Adds draggable, wallpaper-tinted Ambient Light and CarPlay-style widgets on either side of the fuel range. Their positions are saved separately. The CarPlay widget backgrounds SEAT; it does not launch CarPlay.
 - Places door and oil-service warnings above the fuel range. Tap the fuel or oil warning again to restore its 3D animation without clearing the warning.

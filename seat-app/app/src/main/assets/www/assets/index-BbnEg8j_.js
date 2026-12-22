@@ -58003,11 +58003,10 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, serviceRemainingKm = 1e4, isServiceAlert = false, onSetServiceRemainingKm, onResetServiceCheck, candidateOil, useCandidateOil, onToggleCandidateOil, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, isServiceAlert = false, candidateOil, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [showIOSGuide, setShowIOSGuide] = (0, import_react.useState)(false);
 	const [fuelInputKm, setFuelInputKm] = (0, import_react.useState)("");
-	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const fileInputRef = (0, import_react.useRef)(null);
 	const isCriticalFuel = fuelRemainingKm < 40;
 	const handleFileChange = (e) => {
@@ -58518,7 +58517,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: `w-3.5 h-3.5 ${isServiceAlert ? "text-amber-400 animate-pulse" : "text-cyan-400"}` }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-xs font-semibold text-white",
-														children: "Oil & Service Check (manual)"
+														children: "Oil & Service Check"
 													}),
 													isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: "px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-bold text-amber-300 animate-pulse",
@@ -58528,72 +58527,15 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 												className: `font-digital text-sm font-bold ${isServiceAlert ? "text-amber-400 animate-pulse" : "text-cyan-400"}`,
 												children: [
-													Math.round(serviceRemainingKm).toLocaleString(),
+													candidateOil ? Math.round(candidateOil.km).toLocaleString() : "--",
 													" ",
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-[10px] font-mono text-zinc-400",
-														children: "/ 10,000 KM"
+														children: candidateOil ? candidateOil.overdue ? "KM overdue" : "KM remaining" : "unavailable"
 													})
 												]
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center space-x-1.5",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "number",
-													min: 0,
-													max: 3e4,
-													placeholder: "KM left (e.g. 5000)",
-													value: serviceInputKm,
-													onChange: (e) => setServiceInputKm(e.target.value),
-													className: "w-full px-2 py-1 rounded bg-zinc-900 border border-white/15 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => {
-														const parsed = parseFloat(serviceInputKm);
-														if (!isNaN(parsed) && onSetServiceRemainingKm) {
-															onSetServiceRemainingKm(parsed);
-															setServiceInputKm("");
-														}
-													},
-													className: "px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-mono font-bold shrink-0 cursor-pointer",
-													children: "Set KM"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => {
-														onSetServiceRemainingKm?.(5e3);
-														setServiceInputKm("");
-													},
-													className: "px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold shrink-0 cursor-pointer",
-													title: "Test 5,000 KM Oil & Service Alert",
-													children: "5K KM"
-												}),
-												onResetServiceCheck && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-													type: "button",
-													onClick: () => {
-														onResetServiceCheck();
-														setServiceInputKm("");
-													},
-													className: "flex items-center space-x-1 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-mono font-bold text-zinc-200 hover:text-white shrink-0 cursor-pointer",
-													title: "Reset service period (10,000 KM) & clear yellow engine alert",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-2.5 h-2.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reset 10K" })]
-												})
-											]
 										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "p-2 rounded-lg border border-amber-400/40 text-xs text-zinc-200 space-y-1",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: candidateOil ? `Experimental vehicle oil distance: ${Math.round(candidateOil.km).toLocaleString()} km ${candidateOil.overdue ? "overdue" : "remaining"}` : "Experimental vehicle oil distance: unavailable" }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Compare with the car's oil-service distance, not its odometer. If unavailable, the manual countdown is used." }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												type: "button", disabled: !useCandidateOil && !candidateOil, onClick: onToggleCandidateOil,
-												className: "px-2 py-1 rounded bg-zinc-700 text-white disabled:opacity-40",
-												children: useCandidateOil ? "Use manual countdown" : "I confirmed this matches; use for alerts"
-											})
-										]
 									})
 								]
 							}),
@@ -58816,13 +58758,32 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		children: [children, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: name })]
 	});
 }
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError }) => {
+var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError, onMenuStateChange }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
 	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
 	const containerRef = (0, import_react.useRef)(null);
+	const menuRef = (0, import_react.useRef)(null);
 	const paletteRef = (0, import_react.useRef)(null);
 	const colorInputRef = (0, import_react.useRef)(null);
+	(0, import_react.useLayoutEffect)(() => {
+		onMenuStateChange(isBarOpen);
+		return () => onMenuStateChange(false);
+	}, [isBarOpen, onMenuStateChange]);
+	(0, import_react.useLayoutEffect)(() => {
+		if (!isBarOpen || !menuRef.current) return;
+		const adjust = () => {
+			const menu = menuRef.current;
+			if (!menu) return;
+			menu.style.setProperty("--menu-adjust", "0px");
+			const rect = menu.getBoundingClientRect();
+			const shift = rect.left < 8 ? 8 - rect.left : rect.right > window.innerWidth - 8 ? window.innerWidth - 8 - rect.right : 0;
+			menu.style.setProperty("--menu-adjust", `${shift}px`);
+		};
+		adjust();
+		window.addEventListener("resize", adjust);
+		return () => window.removeEventListener("resize", adjust);
+	}, [isBarOpen]);
 	(0, import_react.useEffect)(() => {
 		if (!isBarOpen && !isPaletteOpen) return;
 		const handleOutsidePress = (e) => {
@@ -59070,6 +59031,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 			className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
 		}), isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			ref: menuRef,
 			className: "hud-quick-menu absolute bottom-full mb-1.5 left-0 flex items-center flex-nowrap gap-0.5 p-1 rounded-xl bg-zinc-950/95 border border-white/15 overflow-x-auto no-scrollbar font-bold",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -59143,7 +59105,7 @@ var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, i
 				})
 			]
 		}),
-		!isBarOpen && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
+		!isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
 					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
@@ -59294,24 +59256,15 @@ function useGpsSpeed(canbusActive = false) {
 	});
 	const FULL_FUEL_TANK_KM = 600;
 	const LOW_FUEL_THRESHOLD_KM = 80;
-	const FULL_SERVICE_INTERVAL_KM = 1e4;
-	const SERVICE_ALERT_THRESHOLD_KM = 5e3;
 	const [fuelRemainingKm, setFuelRemainingKmState] = (0, import_react.useState)(() => {
 		const saved = safeStorageGet("aerodrive_fuel_remaining_km_v1");
 		const parsed = saved !== null ? parseFloat(saved) : FULL_FUEL_TANK_KM;
 		return isNaN(parsed) ? FULL_FUEL_TANK_KM : Math.max(0, Math.min(2e3, parsed));
 	});
-	const [serviceRemainingKm, setServiceRemainingKmState] = (0, import_react.useState)(() => {
-		const saved = safeStorageGet("aerodrive_service_remaining_km_v2");
-		const parsed = saved !== null ? parseFloat(saved) : FULL_SERVICE_INTERVAL_KM;
-		return isNaN(parsed) ? FULL_SERVICE_INTERVAL_KM : Math.max(0, Math.min(5e4, parsed));
-	});
 	const lastTripTimestampRef = (0, import_react.useRef)(Date.now());
 	const lastSaveTimeRef = (0, import_react.useRef)(Date.now());
 	const fuelRemainingRef = (0, import_react.useRef)(fuelRemainingKm);
 	fuelRemainingRef.current = fuelRemainingKm;
-	const serviceRemainingRef = (0, import_react.useRef)(serviceRemainingKm);
-	serviceRemainingRef.current = serviceRemainingKm;
 	const resetTrip = (0, import_react.useCallback)(() => {
 		setTripMeters(0);
 		safeStorageSet("aerodrive_trip_meters", "0");
@@ -59326,17 +59279,6 @@ function useGpsSpeed(canbusActive = false) {
 		fuelRemainingRef.current = FULL_FUEL_TANK_KM;
 		setFuelRemainingKmState(FULL_FUEL_TANK_KM);
 		safeStorageSet("aerodrive_fuel_remaining_km_v1", String(FULL_FUEL_TANK_KM));
-	}, []);
-	const setServiceRemainingKm = (0, import_react.useCallback)((km) => {
-		const clamped = Math.max(0, Math.min(5e4, isNaN(km) ? FULL_SERVICE_INTERVAL_KM : km));
-		serviceRemainingRef.current = clamped;
-		setServiceRemainingKmState(clamped);
-		safeStorageSet("aerodrive_service_remaining_km_v2", clamped.toFixed(2));
-	}, []);
-	const resetServiceCheck = (0, import_react.useCallback)(() => {
-		serviceRemainingRef.current = FULL_SERVICE_INTERVAL_KM;
-		setServiceRemainingKmState(FULL_SERVICE_INTERVAL_KM);
-		safeStorageSet("aerodrive_service_remaining_km_v2", String(FULL_SERVICE_INTERVAL_KM));
 	}, []);
 	const accumulateTripFromSpeed = (0, import_react.useCallback)((speedMs) => {
 		if (canbusActive) return;
@@ -59358,13 +59300,6 @@ function useGpsSpeed(canbusActive = false) {
 				fuelRemainingRef.current = nextFuel;
 				if (shouldPersist || crossedLowFuel) safeStorageSet("aerodrive_fuel_remaining_km_v1", nextFuel.toFixed(2));
 				return nextFuel;
-			});
-			setServiceRemainingKmState((prevService) => {
-				const nextService = Math.max(0, prevService - deltaKm);
-				const crossedService = prevService > SERVICE_ALERT_THRESHOLD_KM && nextService <= SERVICE_ALERT_THRESHOLD_KM;
-				serviceRemainingRef.current = nextService;
-				if (shouldPersist || crossedService) safeStorageSet("aerodrive_service_remaining_km_v2", nextService.toFixed(2));
-				return nextService;
 			});
 			if (shouldPersist) lastSaveTimeRef.current = now;
 		}
@@ -59510,7 +59445,6 @@ function useGpsSpeed(canbusActive = false) {
 	const tripDistance = unit === "kmh" ? (tripMeters / 1e3).toFixed(1) : (tripMeters / 1e3 * .621371).toFixed(1);
 	const tripUnit = unit === "kmh" ? "km" : "mi";
 	const isLowFuelAlert = fuelRemainingKm <= LOW_FUEL_THRESHOLD_KM;
-	const isServiceAlert = serviceRemainingKm <= SERVICE_ALERT_THRESHOLD_KM;
 	return {
 		speed,
 		unit,
@@ -59526,10 +59460,6 @@ function useGpsSpeed(canbusActive = false) {
 		isLowFuelAlert,
 		setFuelRemainingKm,
 		resetFuelTank,
-		serviceRemainingKm,
-		isServiceAlert,
-		setServiceRemainingKm,
-		resetServiceCheck,
 		resetTrip,
 		toggleUnit,
 		toggleDemo
@@ -59570,6 +59500,9 @@ function decodeCandidateOil(raw) {
 	if ((status !== 1 && status !== 2) || (unit !== 0 && unit !== 1)) return null;
 	const distance = (raw & 65535) * 100;
 	return { km: unit === 1 ? distance * 1.609344 : distance, overdue: status === 2 };
+}
+function serviceAlertState(reading) {
+	return reading ? reading.overdue || reading.km <= 5e3 : null;
 }
 function parseNativePayload(payload) {
 	if (!payload || typeof payload !== "object") return EMPTY_STATE;
@@ -60503,6 +60436,7 @@ function App() {
 		});
 	}, []);
 	const [controlsVisible, setControlsVisible] = (0, import_react.useState)(false);
+	const [quickMenuOpen, setQuickMenuOpen] = (0, import_react.useState)(false);
 	const [showModelPickerModal, setShowModelPickerModal] = (0, import_react.useState)(false);
 	const [activeView, setActiveView] = (0, import_react.useState)("tilt");
 	const [viewNonce, setViewNonce] = (0, import_react.useState)(0);
@@ -60536,15 +60470,15 @@ function App() {
 	const { isOnline, isInstallable, isInstalled, isIOS, installPWA } = usePWA();
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetFuelTank, serviceRemainingKm, isServiceAlert: manualServiceAlert, setServiceRemainingKm, resetServiceCheck, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
-	const [useCandidateOil, setUseCandidateOil] = (0, import_react.useState)(() => safeStorageGet("seat_use_candidate_oil") === "true");
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetFuelTank, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
 	const maintenance = nativeCanbus.snapshot.maintenance;
 	const candidateOil = nativeCanbus.snapshot.syuBound && maintenance.candidateOilKm !== null ? { km: maintenance.candidateOilKm, overdue: maintenance.candidateOilOverdue } : null;
-	const isServiceAlert = useCandidateOil && candidateOil ? candidateOil.overdue || candidateOil.km <= 5e3 : manualServiceAlert;
+	const serviceAlert = serviceAlertState(candidateOil);
+	const isServiceAlert = serviceAlert === true;
 	const knownFuelRange = nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.fuelRangeKm : null;
 	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
 	const [fuelAnimationDismissed, dismissFuelAnimation] = useDismissedAnimation("seat_dismissed_fuel_animation", nativeCanbus.isNativeApk ? nativeCanbus.snapshot.fuelRangeLive && knownFuelRange !== null && knownFuelRange > 80 : !manualLowFuelAlert);
-	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_dismissed_service_animation", useCandidateOil ? Boolean(candidateOil && !candidateOil.overdue && candidateOil.km > 5e3) : !manualServiceAlert);
+	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_dismissed_service_animation", serviceAlert === false);
 	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
@@ -60554,15 +60488,6 @@ function App() {
 		...baseWeather,
 		temperature: baseWeather.tempUnit === "F" ? Math.round(canbusTempC * 9 / 5 + 32) : Math.round(canbusTempC)
 	} : baseWeather;
-	const lastCanbusOdometerRef = (0, import_react.useRef)((() => { const saved = safeStorageGet("seat_last_canbus_odometer_km"); const parsed = saved === null ? null : Number(saved); return Number.isFinite(parsed) ? parsed : null; })());
-	(0, import_react.useEffect)(() => {
-		const odometerKm = nativeCanbus.snapshot.trip.odometerKm;
-		if (!nativeCanbus.snapshot.syuBound || odometerKm === null) return;
-		const previousKm = lastCanbusOdometerRef.current;
-		lastCanbusOdometerRef.current = odometerKm;
-		safeStorageSet("seat_last_canbus_odometer_km", String(odometerKm));
-		if (previousKm !== null && odometerKm > previousKm) setServiceRemainingKm(Math.max(0, serviceRemainingKm - (odometerKm - previousKm)));
-	}, [nativeCanbus.snapshot.syuBound, nativeCanbus.snapshot.trip.odometerKm, serviceRemainingKm, setServiceRemainingKm]);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
 	const [customGlbBuffer, setCustomGlbBuffer] = (0, import_react.useState)(null);
 	const [storedModelName, setStoredModelName] = (0, import_react.useState)(void 0);
@@ -60578,17 +60503,6 @@ function App() {
 		const timer = setTimeout(() => setToastMessage(null), 2800);
 		return () => clearTimeout(timer);
 	}, []);
-	const handleToggleCandidateOil = () => {
-		const next = !useCandidateOil;
-		if (next && !candidateOil) return;
-		try {
-			window.localStorage.setItem("seat_use_candidate_oil", String(next));
-			setUseCandidateOil(next);
-		} catch (error) {
-			console.error("Unable to save oil distance preference", error);
-			showToast("Could not save oil distance preference", "error");
-		}
-	};
 	const handleDismissFuelAnimation = () => {
 		if (!dismissFuelAnimation()) showToast("Could not save animation dismissal", "error");
 	};
@@ -60888,12 +60802,9 @@ function App() {
 	}, [
 		nativeCanbus.snapshot.syuBound,
 		nativeCanbus.snapshot.fuelRangeKm,
-		nativeCanbus.snapshot.maintenance.oilKm,
 		nativeCanbus.anyDoorOpen,
 		fuelRemainingKm,
-		serviceRemainingKm,
 		setFuelRemainingKm,
-		setServiceRemainingKm,
 		playLowFuelAlarmChime
 	]);
 	const handleSetFuelRemainingKm = (0, import_react.useCallback)((km) => {
@@ -60909,19 +60820,6 @@ function App() {
 		resetFuelTank();
 		showToast("Fuel Tank Reset to 600 KM", "success");
 	}, [resetFuelTank, showToast]);
-	const handleSetServiceRemainingKm = (0, import_react.useCallback)((km) => {
-		setServiceRemainingKm(km);
-		if (km <= 5e3) playLowFuelAlarmChime();
-		showToast(km <= 5e3 ? `Service Check Alarm: ${Math.round(km).toLocaleString()} KM left` : `Service Range set to ${Math.round(km).toLocaleString()} KM`, km <= 5e3 ? "error" : "info");
-	}, [
-		setServiceRemainingKm,
-		showToast,
-		playLowFuelAlarmChime
-	]);
-	const handleResetServiceCheck = (0, import_react.useCallback)(() => {
-		resetServiceCheck();
-		showToast("Oil & Service Reset to 10,000 KM", "success");
-	}, [resetServiceCheck, showToast]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: `fixed inset-0 w-full h-full overflow-hidden select-none transition-colors duration-200 ${isDayMode ? "bg-white" : "bg-black"}`,
 		style: {
@@ -61012,6 +60910,7 @@ function App() {
 				onVolumeCommand: handleVolumeCommand,
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					alignRight: nativeCanbus.isNativeApk,
+					onMenuStateChange: setQuickMenuOpen,
 					onReturnHome: handleReturnHome,
 					onStorageError: () => showToast("Could not save shortcut position", "error"),
 					appMode,
@@ -61025,10 +60924,10 @@ function App() {
 					onSelectCustomColor: handleSelectCustomColor,
 					autoRotate,
 					onToggleAutoRotate: handleToggleAutoRotate,
-					isControlsVisible: controlsVisible
+					isControlsVisible: controlsVisible || showModelPickerModal
 				})
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
+			!controlsVisible && !quickMenuOpen && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
 				snapshot: nativeCanbus.snapshot,
 				isDayMode,
 				isControlsVisible: controlsVisible,
@@ -61051,7 +60950,7 @@ function App() {
 					isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleDismissServiceAnimation,
-					title: `Oil Change & Service Check (${Math.round(useCandidateOil && candidateOil ? candidateOil.km : serviceRemainingKm).toLocaleString()} KM ${useCandidateOil && candidateOil?.overdue ? "overdue" : "left"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
+					title: `Oil Change & Service Check (${Math.round(candidateOil.km).toLocaleString()} KM ${candidateOil.overdue ? "overdue" : "left"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					"aria-label": `Oil change service alert; ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					className: "flex items-center space-x-1 px-2 py-1.5 rounded-xl bg-zinc-950/95 border border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.55)] text-amber-300 animate-pulse cursor-pointer active:scale-95",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" })
@@ -61095,13 +60994,8 @@ function App() {
 				isLowFuelAlert,
 				onSetFuelRemainingKm: handleSetFuelRemainingKm,
 				onResetFuelTank: handleResetFuelTank,
-				serviceRemainingKm,
-				isServiceAlert: manualServiceAlert,
-				onSetServiceRemainingKm: handleSetServiceRemainingKm,
-				onResetServiceCheck: handleResetServiceCheck,
+				isServiceAlert,
 				candidateOil,
-				useCandidateOil,
-				onToggleCandidateOil: handleToggleCandidateOil,
 				isOnline,
 				isInstallable,
 				isInstalled,
