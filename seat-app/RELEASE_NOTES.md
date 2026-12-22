@@ -1,4 +1,11 @@
-# SEAT v1.0.56
+# SEAT v1.0.57
+
+- Uses the last valid vehicle oil-service distance received during the current FYT connection, rather than a GPS estimate. Warns at 5,000 km or less and identifies overdue service.
+- Shows unavailable when disconnected or no valid reading has arrived; the native app does not fall back to a manual estimate. Speed remains GPS-based.
+
+Compare the reading with the car's service display while parked. Opening the factory vehicle-settings screen may be necessary for a reading to arrive. A connected service can stop sending updates without a detectable disconnect, so the last reading is not guaranteed current. This is a debug APK; a different signing key may require uninstalling the previous app and could erase settings.
+
+## Previous: v1.0.56
 
 - Makes the door, hood and trunk warning larger and positions it above the 3D car, following its movement and camera view.
 - Keeps the service warning in its existing dashboard position and preserves the reverse-camera rendering pause.

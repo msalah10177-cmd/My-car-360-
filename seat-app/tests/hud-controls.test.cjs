@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v156.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v157.js"), "utf8");
 const hudCss = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
 const start = source.indexOf("var DAYS = [");
 const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
@@ -134,6 +134,30 @@ assert.strictEqual(context.serviceAlertState(null), null);
 assert.strictEqual(context.serviceAlertState({ km: 5001, overdue: false }), false);
 assert.strictEqual(context.serviceAlertState({ km: 5000, overdue: false }), true);
 assert.strictEqual(context.serviceAlertState({ km: 10000, overdue: true }), true);
+for (const km of [5000, 4900]) {
+  const snapshot = context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | (km / 100) } });
+  const reading = context.getServiceReading(true, snapshot, 12000);
+  assert.strictEqual(reading.km, km);
+  assert.strictEqual(context.serviceAlertState(reading), true);
+  assert.strictEqual(context.serviceStatusLabel(true, reading.km, reading.overdue), "KM remaining (last received)");
+}
+const nativeOverdue = context.getServiceReading(true, context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: (2 << 24) | 100 } }), 12000);
+assert.strictEqual(context.serviceAlertState(nativeOverdue), true);
+assert.strictEqual(context.serviceStatusLabel(true, nativeOverdue.km, nativeOverdue.overdue), "KM overdue (last received)");
+for (const snapshot of [
+  context.parseNativePayload({ syuBound: false, maintenance: { candidateOilRaw: (1 << 24) | 50 } }),
+  context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: 50 } }),
+  context.parseNativePayload({ syuBound: true })
+]) {
+  assert.strictEqual(context.getServiceReading(true, snapshot, 4900), null, "native must not fall back to the manual estimate");
+  assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, snapshot, 4900)), null);
+}
+assert.strictEqual(context.serviceStatusLabel(true, null, false), "unavailable");
+assert.strictEqual(context.getServiceReading(false, context.parseNativePayload({}), 4900).km, 4900);
+assert.strictEqual(context.serviceStatusLabel(false, 4900, false), "KM remaining (estimated)");
+assert(source.includes("serviceAlert === false"), "unavailable readings must not clear a service animation dismissal");
+assert(source.includes("nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed"), "native service must not use GPS distance");
+assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the selected service reading");
 
 const manualStored = new Map();
 const manualListeners = new Map();
