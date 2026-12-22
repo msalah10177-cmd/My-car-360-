@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v158.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v159.js"), "utf8");
 const hudCss = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
 const start = source.indexOf("var DAYS = [");
 const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
@@ -150,25 +150,21 @@ for (const snapshot of [
   context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: 50 } }),
   context.parseNativePayload({ syuBound: true })
 ]) {
-  const fallback = context.getServiceReading(true, snapshot, 4900);
-  assert.strictEqual(fallback.km, 4900, "missing or invalid vehicle readings use the manual estimate");
-  assert.strictEqual(fallback.source, "manual");
-  assert.strictEqual(context.serviceAlertState(fallback), true);
-  assert.strictEqual(context.getServiceReading(true, snapshot, null), null, "no reading and no manual entry remains unavailable");
+  assert.strictEqual(context.getServiceReading(true, snapshot, 4900), null, "native must not fall back to manual entry");
 }
 assert.strictEqual(context.serviceStatusLabel(true, null, false), "unavailable");
 assert.strictEqual(context.getServiceReading(false, context.parseNativePayload({}), 4900).km, 4900);
 assert.strictEqual(context.serviceStatusLabel(false, 4900, false), "KM remaining (estimated)");
 const sourceSwitch = context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | 60 } });
 assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, sourceSwitch, 4900)), false, "vehicle distance controls the warning when present");
-assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, context.parseNativePayload({ syuBound: false }), 4900)), true, "manual distance controls the warning after disconnect");
+assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, context.parseNativePayload({ syuBound: false }), 4900)), null, "disconnect must not trigger the manual warning");
 const vehicleZero = context.getServiceReading(true, context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: 1 << 24 } }), 12000);
 assert.strictEqual(vehicleZero.km, 0, "zero is a valid vehicle service distance");
 assert.strictEqual(vehicleZero.source, "vehicle");
 assert.strictEqual(context.serviceAlertState(vehicleZero), true);
-assert(source.includes("serviceAlert === false"), "unavailable readings must not clear a service animation dismissal");
-assert(source.includes("useGpsSpeed(nativeCanbus.snapshot.syuBound, manualService.recordGpsSpeed)"), "manual fallback must track GPS even while the vehicle reading is in use");
-assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes('vehicleService: serviceReading?.source === "vehicle"'), "settings must display the selected service reading");
+assert(source.includes('useDismissedAnimation("seat_cleared_oil_alarm_v1", false)'), "cleared oil alarm persists until explicitly restored");
+assert(source.includes("nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed"), "native oil distance must not use GPS");
+assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the vehicle reading or unavailable");
 
 const overlayStart = source.indexOf("var ControlOverlay =");
 const overlayEnd = source.indexOf("\n// src/components/QuickViewBar.tsx", overlayStart);
@@ -197,17 +193,28 @@ const descendants = node => {
 };
 for (const vehicleService of [false, true]) {
   let entered;
+  let toggled = 0;
   const overlay = overlayContext.ControlOverlay({
     isVisible: true, vehicleService, serviceRemainingKm: 6000, speedUnit: "kmh",
+    serviceAlarmCleared: vehicleService, onToggleServiceAlarm: () => toggled++,
     onSetServiceRemainingKm: km => { entered = km; return true; }
   });
   const nodes = descendants(overlay);
-  assert(nodes.some(node => node.props?.["aria-label"] === "Oil service kilometres remaining"), "manual input is available for both reading sources");
+  assert.strictEqual(nodes.some(node => node.props?.["aria-label"] === "Oil service kilometres remaining"), !vehicleService, "manual entry is only available in standalone mode");
   const setButton = nodes.find(node => node.type === "button" && node.props.children === "Set KM");
-  assert(setButton, "manual entry button is available for both reading sources");
-  setButton.props.onClick();
-  assert.strictEqual(entered, 4900, "manual input submits the entered kilometres");
+  if (!vehicleService) {
+    setButton.props.onClick();
+    assert.strictEqual(entered, 4900, "standalone manual input submits the entered kilometres");
+  } else assert.strictEqual(setButton, undefined);
+  const alarmButton = nodes.find(node => node.type === "button" && node.props.children === (vehicleService ? "Restore oil alarm" : "Clear oil alarm"));
+  assert(alarmButton);
+  assert.strictEqual(alarmButton.props["aria-pressed"], vehicleService);
+  alarmButton.props.onClick();
+  assert.strictEqual(toggled, 1);
 }
+
+assert(source.includes("serviceAlert: isServiceAlert && !serviceAnimationDismissed"), "clearing hides the 3D service animation");
+assert(source.includes("isServiceAlert && !serviceAnimationDismissed && !prevServiceAlertRef.current"), "cleared oil warnings must not chime");
 
 const manualStored = new Map();
 const manualListeners = new Map();

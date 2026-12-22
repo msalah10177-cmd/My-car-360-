@@ -1,4 +1,12 @@
-# SEAT v1.0.58
+# SEAT v1.0.59
+
+- Restores vehicle-only oil-service distance in the native app. The wrench follows above the 3D car, alongside any door warning.
+- Clear or restore the oil alarm in Headunit settings. Clearing hides its wrench, 3D animation and sound until explicitly restored, including across restarts; it does not reset the vehicle's service interval.
+- Retains the offline weather display without the `~` marker.
+
+Check oil and alert placement on the head unit while parked. The Golf 7 fuel-range and outside-temperature signals and vehicle speed remain unverified; speed remains GPS-based. Offline weather is still an estimate. A vehicle reading can stop updating without a detectable disconnect. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.58
 
 - Removes the `~` marker from the offline weather display. The offline temperature remains a location-based estimate, not a sensor measurement.
 - Restores manual oil-service entry in Headunit settings. When the vehicle reading is unavailable, the saved value is used as a GPS-based estimate; the vehicle reading takes priority when available. The warning still activates at 5,000 km or less or when the vehicle reports service overdue.
