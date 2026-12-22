@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v157.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v158.js"), "utf8");
 const hudCss = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
 const start = source.indexOf("var DAYS = [");
 const end = source.indexOf("\n// src/constants/wallpapers.ts", start);
@@ -138,6 +138,7 @@ for (const km of [5000, 4900]) {
   const snapshot = context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | (km / 100) } });
   const reading = context.getServiceReading(true, snapshot, 12000);
   assert.strictEqual(reading.km, km);
+  assert.strictEqual(reading.source, "vehicle", "a valid vehicle reading takes priority over manual input");
   assert.strictEqual(context.serviceAlertState(reading), true);
   assert.strictEqual(context.serviceStatusLabel(true, reading.km, reading.overdue), "KM remaining (last received)");
 }
@@ -149,15 +150,64 @@ for (const snapshot of [
   context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: 50 } }),
   context.parseNativePayload({ syuBound: true })
 ]) {
-  assert.strictEqual(context.getServiceReading(true, snapshot, 4900), null, "native must not fall back to the manual estimate");
-  assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, snapshot, 4900)), null);
+  const fallback = context.getServiceReading(true, snapshot, 4900);
+  assert.strictEqual(fallback.km, 4900, "missing or invalid vehicle readings use the manual estimate");
+  assert.strictEqual(fallback.source, "manual");
+  assert.strictEqual(context.serviceAlertState(fallback), true);
+  assert.strictEqual(context.getServiceReading(true, snapshot, null), null, "no reading and no manual entry remains unavailable");
 }
 assert.strictEqual(context.serviceStatusLabel(true, null, false), "unavailable");
 assert.strictEqual(context.getServiceReading(false, context.parseNativePayload({}), 4900).km, 4900);
 assert.strictEqual(context.serviceStatusLabel(false, 4900, false), "KM remaining (estimated)");
+const sourceSwitch = context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | 60 } });
+assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, sourceSwitch, 4900)), false, "vehicle distance controls the warning when present");
+assert.strictEqual(context.serviceAlertState(context.getServiceReading(true, context.parseNativePayload({ syuBound: false }), 4900)), true, "manual distance controls the warning after disconnect");
+const vehicleZero = context.getServiceReading(true, context.parseNativePayload({ syuBound: true, maintenance: { candidateOilRaw: 1 << 24 } }), 12000);
+assert.strictEqual(vehicleZero.km, 0, "zero is a valid vehicle service distance");
+assert.strictEqual(vehicleZero.source, "vehicle");
+assert.strictEqual(context.serviceAlertState(vehicleZero), true);
 assert(source.includes("serviceAlert === false"), "unavailable readings must not clear a service animation dismissal");
-assert(source.includes("nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed"), "native service must not use GPS distance");
-assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the selected service reading");
+assert(source.includes("useGpsSpeed(nativeCanbus.snapshot.syuBound, manualService.recordGpsSpeed)"), "manual fallback must track GPS even while the vehicle reading is in use");
+assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes('vehicleService: serviceReading?.source === "vehicle"'), "settings must display the selected service reading");
+
+const overlayStart = source.indexOf("var ControlOverlay =");
+const overlayEnd = source.indexOf("\n// src/components/QuickViewBar.tsx", overlayStart);
+assert(overlayStart >= 0 && overlayEnd > overlayStart);
+const overlaySource = source.slice(overlayStart, overlayEnd);
+const overlayContext = {
+  import_react: {
+    memo: component => component,
+    useState: initial => [initial === "wallpapers" ? "settings" : initial === "" ? "4900" : initial, () => {}],
+    useRef: initial => ({ current: initial })
+  },
+  import_jsx_runtime: {
+    jsx: (type, props) => ({ type, props }),
+    jsxs: (type, props) => ({ type, props }),
+    Fragment: "Fragment"
+  },
+  serviceStatusLabel: context.serviceStatusLabel
+};
+for (const match of overlaySource.matchAll(/import_jsx_runtime\.jsxs?\)\(([A-Z]\w*),/g)) overlayContext[match[1]] = match[1];
+vm.createContext(overlayContext);
+vm.runInContext(overlaySource, overlayContext);
+const descendants = node => {
+  if (!node || typeof node !== "object") return [];
+  const children = node.props?.children;
+  return [node, ...(Array.isArray(children) ? children : [children]).flatMap(descendants)];
+};
+for (const vehicleService of [false, true]) {
+  let entered;
+  const overlay = overlayContext.ControlOverlay({
+    isVisible: true, vehicleService, serviceRemainingKm: 6000, speedUnit: "kmh",
+    onSetServiceRemainingKm: km => { entered = km; return true; }
+  });
+  const nodes = descendants(overlay);
+  assert(nodes.some(node => node.props?.["aria-label"] === "Oil service kilometres remaining"), "manual input is available for both reading sources");
+  const setButton = nodes.find(node => node.type === "button" && node.props.children === "Set KM");
+  assert(setButton, "manual entry button is available for both reading sources");
+  setButton.props.onClick();
+  assert.strictEqual(entered, 4900, "manual input submits the entered kilometres");
+}
 
 const manualStored = new Map();
 const manualListeners = new Map();
@@ -367,7 +417,8 @@ const estimatedWeatherHud = context.ClockHUD({
 });
 const estimatedWeatherTop = estimatedWeatherHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
 const estimatedWeatherButton = estimatedWeatherTop.props.children[0].props.children[0].props.children[1];
-assert(estimatedWeatherButton.props.children.includes("~"), "offline temperatures should be marked as estimates");
+assert(!estimatedWeatherButton.props.children.includes("~"), "offline temperatures should not display a tilde");
+assert(estimatedWeatherButton.props.title.includes("Estimated weather"), "offline temperatures must remain identifiable as estimates");
 assert(estimatedWeatherButton.props.children.includes(0), "0°C must not be hidden as unavailable");
 
 const fuelStart = source.indexOf("function formatDriveTime(");

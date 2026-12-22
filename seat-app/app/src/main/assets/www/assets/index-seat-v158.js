@@ -57580,7 +57580,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 							onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
 							title: weather.temperature == null ? "Weather unavailable; location and connection may be needed" : weather.isOfflineGpsEstimate ? "Estimated weather, not a live reading • Click to toggle °C / °F" : "Weather forecast • Click to toggle °C / °F",
 							className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
-							children: [weather.temperature != null && renderWeatherIcon(weather.weatherCode, weather.isDay), weather.isOfflineGpsEstimate && "~", weather.temperature ?? "--", weather.temperature != null ? "°" : "", weather.temperature != null ? weather.tempUnit : ""]
+							children: [weather.temperature != null && renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature ?? "--", weather.temperature != null ? "°" : "", weather.temperature != null ? weather.tempUnit : ""]
 						})
 					]
 				}),
@@ -58499,7 +58499,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 													})
 												]
 											})]
-										}), !vehicleService && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "flex items-center space-x-1.5",
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
@@ -58522,9 +58522,9 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 												})
 											]
 										}),
-										!vehicleService && serviceInputError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Enter a distance from 0 to 999999 KM." }),
-										!vehicleService && serviceStorageError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Could not save the service distance; it may be lost on restart." }),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: vehicleService ? "Vehicle reading may not update continuously; check the car's service display." : "Estimated from GPS speed while available; update after servicing." })]
+										serviceInputError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Enter a distance from 0 to 999999 KM." }),
+										serviceStorageError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Could not save the service distance; it may be lost on restart." }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: vehicleService ? "Vehicle reading is used when available and may not update continuously. Manual KM is a GPS-estimated fallback." : "Manual KM is estimated from GPS while available; vehicle reading takes priority." })]
 									})
 								]
 							}),
@@ -59528,9 +59528,8 @@ function serviceStatusLabel(vehicleService, km, overdue) {
 	return km == null ? vehicleService ? "unavailable" : "enter remaining KM" : vehicleService ? overdue ? "KM overdue (last received)" : "KM remaining (last received)" : "KM remaining (estimated)";
 }
 function getServiceReading(isNativeApk, snapshot, manualKm) {
-	if (!isNativeApk) return Number.isFinite(manualKm) && manualKm >= 0 ? { km: manualKm, overdue: false } : null;
-	if (!snapshot.syuBound || snapshot.maintenance.candidateOilKm == null) return null;
-	return { km: snapshot.maintenance.candidateOilKm, overdue: snapshot.maintenance.candidateOilOverdue };
+	if (isNativeApk && snapshot.syuBound && snapshot.maintenance.candidateOilKm != null) return { km: snapshot.maintenance.candidateOilKm, overdue: snapshot.maintenance.candidateOilOverdue, source: "vehicle" };
+	return Number.isFinite(manualKm) && manualKm >= 0 ? { km: manualKm, overdue: false, source: "manual" } : null;
 }
 function parseNativePayload(payload) {
 	if (!payload || typeof payload !== "object") return EMPTY_STATE;
@@ -60495,7 +60494,7 @@ function App() {
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
 	const manualService = useManualService();
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed);
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, manualService.recordGpsSpeed);
 	const serviceReading = getServiceReading(nativeCanbus.isNativeApk, nativeCanbus.snapshot, manualService.remainingKm);
 	const serviceAlert = serviceAlertState(serviceReading);
 	const isServiceAlert = serviceAlert === true;
@@ -60958,7 +60957,7 @@ function App() {
 					isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleDismissServiceAnimation,
-					title: `Oil service (${Math.round(serviceReading.km).toLocaleString()} KM ${serviceReading.overdue ? "overdue" : nativeCanbus.isNativeApk ? "remaining, last received" : "remaining, estimated"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
+					title: `Oil service (${Math.round(serviceReading.km).toLocaleString()} KM ${serviceReading.overdue ? "overdue" : serviceReading.source === "vehicle" ? "remaining, last received" : "remaining, estimated"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					"aria-label": `Oil change service alert; ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					className: "flex items-center space-x-1 px-2 py-1.5 rounded-xl bg-zinc-950/95 border border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.55)] text-amber-300 animate-pulse cursor-pointer active:scale-95",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" })
@@ -61001,7 +61000,7 @@ function App() {
 				isServiceAlert,
 				serviceRemainingKm: serviceReading?.km ?? null,
 				serviceOverdue: serviceReading?.overdue ?? false,
-				vehicleService: nativeCanbus.isNativeApk,
+				vehicleService: serviceReading?.source === "vehicle",
 				onSetServiceRemainingKm: manualService.setManualRemaining,
 				serviceStorageError: manualService.storageError,
 				autoDayNight,
@@ -61157,8 +61156,8 @@ function App() {
 	});
 }
 // src/main.tsx
-var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v110";
-var BUILD_RELEASE_ID = "native-apk-v157";
+var OFFLINE_CACHE_NAME = "aerodrive-3d-offline-v111";
+var BUILD_RELEASE_ID = "native-apk-v158";
 var isWarming = false;
 var INITIAL_CLEAN_HTML = typeof document !== "undefined" && document.documentElement ? "<!doctype html>\n<!-- AERODRIVE_KIOSK_READY -->\n" + document.documentElement.outerHTML : "";
 function isValidAeroDriveHtml(htmlText) {

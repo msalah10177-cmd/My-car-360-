@@ -32,7 +32,7 @@ jobs:
       - name: Check JavaScript and scene behavior
         working-directory: seat-app
         run: |
-          node --check app/src/main/assets/www/assets/index-seat-v157.js
+          node --check app/src/main/assets/www/assets/index-seat-v158.js
           node tests/ambient-transition.test.cjs
           node tests/scene-lifecycle.test.cjs
           node tests/render-suspension.test.cjs

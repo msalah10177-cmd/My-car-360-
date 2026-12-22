@@ -1,4 +1,11 @@
-# SEAT v1.0.57
+# SEAT v1.0.58
+
+- Removes the `~` marker from the offline weather display. The offline temperature remains a location-based estimate, not a sensor measurement.
+- Restores manual oil-service entry in Headunit settings. When the vehicle reading is unavailable, the saved value is used as a GPS-based estimate; the vehicle reading takes priority when available. The warning still activates at 5,000 km or less or when the vehicle reports service overdue.
+
+Enter the current remaining kilometres again after upgrading or servicing: an older saved estimate may be out of date. GPS-based distance pauses without valid GPS or while the app is not running. A vehicle reading can also stop updating without a detectable disconnect. Compare with the car's service display while parked. This is a debug APK; a different signing key may require uninstalling the previous app and could erase settings.
+
+## Previous: v1.0.57
 
 - Uses the last valid vehicle oil-service distance received during the current FYT connection, rather than a GPS estimate. Warns at 5,000 km or less and identifies overdue service.
 - Shows unavailable when disconnected or no valid reading has arrived; the native app does not fall back to a manual estimate. Speed remains GPS-based.

@@ -3,7 +3,7 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("assert");
 
-const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v157.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v158.js"), "utf8");
 const start = source.indexOf("function captureSceneSnapshot(");
 const end = source.indexOf("\nvar ThreeCanvas", start);
 assert(start >= 0 && end > start);
