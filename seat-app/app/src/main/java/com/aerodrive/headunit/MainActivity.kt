@@ -382,16 +382,19 @@ class MainActivity : ComponentActivity() {
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
 
         @JavascriptInterface
-        fun moveAppToBackground() {
+        fun openHomeScreen() {
             runOnUiThread {
                 try {
-                    if (!moveTaskToBack(true)) {
-                        Log.w("AeroDrive", "Unable to move the app to the background")
-                        Toast.makeText(this@MainActivity, "Could not leave SEAT", Toast.LENGTH_LONG).show()
-                    }
+                    val homeIntent = Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(homeIntent)
+                } catch (error: ActivityNotFoundException) {
+                    Log.e("AeroDrive", "No home screen is available", error)
+                    Toast.makeText(this@MainActivity, "Home screen unavailable", Toast.LENGTH_LONG).show()
                 } catch (error: SecurityException) {
-                    Log.e("AeroDrive", "Not allowed to move the app to the background", error)
-                    Toast.makeText(this@MainActivity, "Could not leave SEAT", Toast.LENGTH_LONG).show()
+                    Log.e("AeroDrive", "Not allowed to open the home screen", error)
+                    Toast.makeText(this@MainActivity, "Could not open home screen", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -432,7 +435,7 @@ class MainActivity : ComponentActivity() {
                     val stream = assets.open("www/$clean")
                     val headers = mapOf(
                         "Access-Control-Allow-Origin" to "*",
-                        "Cache-Control" to "public, max-age=31536000"
+                        "Cache-Control" to if (clean == "index.html" || clean == "assets/hud.css" || clean == "assets/index-BbnEg8j_.js") "no-store" else "public, max-age=31536000"
                     )
                     WebResourceResponse(guessMimeType(clean), "UTF-8", 200, "OK", headers, stream)
                 } catch (_: Exception) {

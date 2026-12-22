@@ -58010,12 +58010,11 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, isOnline = true, isInstallable = false, isInstalled = false, isIOS = false, onInstallPWA, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, fuelRemainingKm = 600, isLowFuelAlert = false, onSetFuelRemainingKm, onResetFuelTank, isServiceAlert = false, candidateOil, isOilReadingStale = false, oilSignalStatus, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, limitFps30 = true, onToggleLimitFps30, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
-	const [showIOSGuide, setShowIOSGuide] = (0, import_react.useState)(false);
-	const [fuelInputKm, setFuelInputKm] = (0, import_react.useState)("");
+	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
+	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
 	const fileInputRef = (0, import_react.useRef)(null);
-	const isCriticalFuel = fuelRemainingKm < 40;
 	const handleFileChange = (e) => {
 		const file = e.target.files?.[0];
 		if (file && (file.name.toLowerCase().endsWith(".glb") || file.name.toLowerCase().endsWith(".gltf"))) onUploadGLB(file);
@@ -58440,81 +58439,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: `p-2 rounded-lg border space-y-1.5 transition-colors ${isCriticalFuel ? "bg-red-950/40 border-red-500/70" : isLowFuelAlert ? "bg-amber-950/40 border-amber-400/70" : "bg-zinc-950 border-white/5"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center justify-between",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center space-x-1.5",
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `w-3.5 h-3.5 ${isCriticalFuel ? "text-red-500 animate-pulse" : isLowFuelAlert ? "text-amber-400 animate-pulse" : "text-emerald-400"}` }),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-xs font-semibold text-white",
-														children: "Petrol Re-Fuel Range"
-													}),
-													isLowFuelAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: `px-1.5 py-0.2 rounded border text-[9px] font-mono font-bold animate-pulse ${isCriticalFuel ? "bg-red-500/20 border-red-400/50 text-red-300" : "bg-amber-500/20 border-amber-400/50 text-amber-300"}`,
-														children: "RE-FUEL"
-													})
-												]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-												className: `font-digital text-sm font-bold ${isCriticalFuel ? "text-red-500 animate-pulse" : isLowFuelAlert ? "text-amber-400 animate-pulse" : "text-emerald-400"}`,
-												children: [
-													Math.round(fuelRemainingKm),
-													" ",
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-[10px] font-mono text-zinc-400",
-														children: "/ 600 KM"
-													})
-												]
-											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center space-x-1.5",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-													type: "number",
-													min: 0,
-													max: 2e3,
-													placeholder: "KM left (e.g. 80)",
-													value: fuelInputKm,
-													onChange: (e) => setFuelInputKm(e.target.value),
-													className: "w-full px-2 py-1 rounded bg-zinc-900 border border-white/15 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => {
-														const parsed = parseFloat(fuelInputKm);
-														if (!isNaN(parsed) && onSetFuelRemainingKm) {
-															onSetFuelRemainingKm(parsed);
-															setFuelInputKm("");
-														}
-													},
-													className: "px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-mono font-bold shrink-0 cursor-pointer",
-													children: "Set KM"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-													type: "button",
-													onClick: () => {
-														onSetFuelRemainingKm?.(80);
-														setFuelInputKm("");
-													},
-													className: "px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[10px] font-mono font-bold shrink-0 cursor-pointer",
-													title: "Test 80 KM Low Fuel Alert",
-													children: "80 KM"
-												}),
-												onResetFuelTank && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-													type: "button",
-													onClick: () => {
-														onResetFuelTank();
-														setFuelInputKm("");
-													},
-													className: "flex items-center space-x-1 px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[10px] font-mono font-bold text-zinc-200 hover:text-white shrink-0 cursor-pointer",
-													title: "Reset full tank (600 KM) & clear yellow alert",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-2.5 h-2.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reset 600" })]
-												})
-											]
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: `p-2 rounded-lg border space-y-1.5 transition-colors ${isServiceAlert ? "bg-amber-950/40 border-amber-400/70" : "bg-zinc-950 border-white/5"}`,
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "flex items-center justify-between",
@@ -58524,7 +58448,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: `w-3.5 h-3.5 ${isServiceAlert ? "text-amber-400 animate-pulse" : "text-cyan-400"}` }),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-xs font-semibold text-white",
-														children: "Oil & Service Check"
+														children: "Oil & Service Check (manual)"
 													}),
 													isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: "px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-bold text-amber-300 animate-pulse",
@@ -58534,16 +58458,40 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 												className: `font-digital text-sm font-bold ${isServiceAlert ? "text-amber-400 animate-pulse" : "text-cyan-400"}`,
 												children: [
-													candidateOil ? Math.round(candidateOil.km).toLocaleString() : "--",
+													serviceRemainingKm != null ? Math.round(serviceRemainingKm).toLocaleString() : "--",
 													" ",
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "text-[10px] font-mono text-zinc-400",
-														children: candidateOil ? `${candidateOil.overdue ? "KM overdue" : "KM remaining"}${isOilReadingStale ? " (last reported)" : ""}` : "unavailable"
+														children: serviceRemainingKm != null ? "KM remaining (estimated)" : "enter remaining KM"
 													})
 												]
 											})]
-										}), isOilReadingStale && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-amber-300", children: "May be outdated; live service alerts are unavailable." }),
-										oilSignalStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: oilSignalStatus })]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center space-x-1.5",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+													type: "number", min: 0, max: 999999, step: "any",
+													placeholder: "Oil service KM remaining", "aria-label": "Oil service kilometres remaining",
+													value: serviceInputKm,
+													onChange: (e) => { setServiceInputKm(e.target.value); setServiceInputError(false); },
+													className: "w-full px-2 py-1 rounded bg-zinc-900 border border-white/15 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-400"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => {
+														const value = serviceInputKm.trim() === "" ? NaN : Number(serviceInputKm);
+														if (!onSetServiceRemainingKm?.(value)) { setServiceInputError(true); return; }
+														setServiceInputKm("");
+														setServiceInputError(false);
+													},
+													className: "px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-mono font-bold shrink-0 cursor-pointer",
+													children: "Set KM"
+												})
+											]
+										}),
+										serviceInputError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Enter a distance from 0 to 999999 KM." }),
+										serviceStorageError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { role: "alert", className: "text-[10px] text-amber-300", children: "Could not save the service distance; it may be lost on restart." }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: "Estimated from GPS speed while available; update after servicing." })]
 									})
 								]
 							}),
@@ -58628,60 +58576,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 										})]
 									})
 								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between p-2.5 rounded-xl bg-zinc-900/80 border border-white/10",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center space-x-2",
-									children: [isOnline ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wifi, { className: "w-3.5 h-3.5 text-emerald-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WifiOff, { className: "w-3.5 h-3.5 text-amber-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-xs text-zinc-300",
-										children: "Offline PWA Ready"
-									})]
-								}), !isInstalled && isInstallable && onInstallPWA ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => onInstallPWA(),
-									className: "flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Install" })]
-								}) : !isInstalled && isIOS ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => setShowIOSGuide((prev) => !prev),
-									className: "text-[10px] font-mono text-cyan-400 underline cursor-pointer",
-									children: "iOS Install Guide"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[10px] font-mono text-emerald-400",
-									children: "Active"
-								})]
-							}),
-							showIOSGuide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "p-2 rounded-xl bg-black/60 border border-white/10 text-[10px] text-zinc-300",
-								children: [
-									"Tap ",
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Share" }),
-									" in Safari and select ",
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Add to Home Screen" }),
-									"."
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-900/90 border border-emerald-500/35",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center space-x-2 min-w-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-4 h-4 text-emerald-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Export Native Android APK"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "Full offline app + FYT CANbus + GitHub APK builder"
-										})]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-									href: "/downloads/AeroDrive-3D-Native-APK-Project.zip",
-									download: "AeroDrive-3D-Native-APK-Project.zip",
-									className: "flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold shrink-0 cursor-pointer transition-colors whitespace-nowrap",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Export ZIP" })]
-								})]
 							})
 						]
 					})
@@ -59232,7 +59126,85 @@ function calculateBearing(lat1, lon1, lat2, lon2) {
 	const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLambda);
 	return (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
 }
-function useGpsSpeed(canbusActive = false) {
+function useManualService() {
+	const storageKey = "seat_manual_service_remaining_km_v1";
+	const [remainingKm, setRemainingKm] = (0, import_react.useState)(() => {
+		try {
+			const stored = window.localStorage.getItem(storageKey);
+			if (stored === null || stored.trim() === "") return null;
+			const value = Number(stored);
+			if (Number.isFinite(value) && value >= 0 && value <= 999999) return value;
+			console.warn("Invalid saved oil-service distance");
+		} catch (error) {
+			console.warn("Unable to read oil-service distance", error);
+		}
+		return null;
+	});
+	const [storageError, setStorageError] = (0, import_react.useState)(false);
+	const remainingRef = (0, import_react.useRef)(remainingKm);
+	const lastSampleRef = (0, import_react.useRef)(null);
+	const lastSaveRef = (0, import_react.useRef)(0);
+	const persist = (0, import_react.useCallback)((value, notify = true) => {
+		try {
+			window.localStorage.setItem(storageKey, value.toFixed(5));
+			if (notify) setStorageError(false);
+			return true;
+		} catch (error) {
+			console.error("Unable to save oil-service distance", error);
+			if (notify) setStorageError(true);
+			return false;
+		}
+	}, []);
+	const setManualRemaining = (0, import_react.useCallback)((value) => {
+		if (!Number.isFinite(value) || value < 0 || value > 999999) return false;
+		remainingRef.current = value;
+		lastSampleRef.current = null;
+		setRemainingKm(value);
+		lastSaveRef.current = Date.now();
+		persist(value);
+		return true;
+	}, [persist]);
+	const recordGpsSpeed = (0, import_react.useCallback)((speedMs, timestamp) => {
+		if (!Number.isFinite(speedMs) || speedMs < 0 || speedMs > 70 || !Number.isFinite(timestamp)) {
+			lastSampleRef.current = null;
+			return;
+		}
+		const previous = lastSampleRef.current;
+		lastSampleRef.current = { speedMs, timestamp };
+		const current = remainingRef.current;
+		if (!previous || current === null || current <= 0) return;
+		const seconds = (timestamp - previous.timestamp) / 1e3;
+		const averageSpeed = (speedMs + previous.speedMs) / 2;
+		if (seconds <= 0 || seconds > 10 || averageSpeed < .28) return;
+		const next = Math.max(0, current - averageSpeed * seconds / 1e3);
+		remainingRef.current = next;
+		setRemainingKm(next);
+		const now = Date.now();
+		if (now - lastSaveRef.current >= 15e3 || current > 5e3 && next <= 5e3 || next === 0) {
+			lastSaveRef.current = now;
+			persist(next);
+		}
+	}, [persist]);
+	(0, import_react.useEffect)(() => {
+		const flush = () => {
+			lastSampleRef.current = null;
+			if (remainingRef.current !== null) persist(remainingRef.current, false);
+		};
+		const visibilityChanged = () => { if (document.hidden) flush(); };
+		const sceneChanged = () => { if (window.__aeroSceneActive === false) flush(); };
+		window.addEventListener("pagehide", flush);
+		window.addEventListener("aerodrive:scene-activity", sceneChanged);
+		document.addEventListener("visibilitychange", visibilityChanged);
+		return () => {
+			window.removeEventListener("pagehide", flush);
+			window.removeEventListener("aerodrive:scene-activity", sceneChanged);
+			document.removeEventListener("visibilitychange", visibilityChanged);
+			flush();
+		};
+	}, [persist]);
+	return { remainingKm, setManualRemaining, recordGpsSpeed, storageError };
+}
+function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 	const [speed, setSpeed] = (0, import_react.useState)(null);
 	const [unit, setUnit] = (0, import_react.useState)(() => {
 		return safeStorageGet("aerodrive_speed_unit") || "kmh";
@@ -59329,6 +59301,7 @@ function useGpsSpeed(canbusActive = false) {
 		setGpsStatus("connected");
 		const { latitude, longitude, speed: gpsSpeedMs, heading: gpsHeading } = position.coords;
 		const now = position.timestamp || Date.now();
+		onServiceGpsSpeed?.(gpsSpeedMs, now);
 		if (!lastFixRef.current || Math.abs(lastFixRef.current.latitude - latitude) > .002 || Math.abs(lastFixRef.current.longitude - longitude) > .002) {
 			const nextCoords = {
 				latitude,
@@ -59367,14 +59340,15 @@ function useGpsSpeed(canbusActive = false) {
 			setSpeed(Math.round(converted));
 		}
 		if (rawSpeedMsRef.current !== null) accumulateTripFromSpeed(rawSpeedMsRef.current);
-	}, [unit, accumulateTripFromSpeed]);
+	}, [unit, accumulateTripFromSpeed, onServiceGpsSpeed]);
 	const handleError = (0, import_react.useCallback)((error) => {
+		onServiceGpsSpeed?.(null, Date.now());
 		if (error.code === error.PERMISSION_DENIED) {
 			setGpsStatus("unavailable");
 			return;
 		}
 		setGpsStatus("acquiring");
-	}, []);
+	}, [onServiceGpsSpeed]);
 	(0, import_react.useEffect)(() => {
 		let demoIntervalId = null;
 		let lastOrientationUpdate = 0;
@@ -59387,6 +59361,7 @@ function useGpsSpeed(canbusActive = false) {
 		};
 		if (isDemo) {
 			stopWatch();
+			onServiceGpsSpeed?.(null, Date.now());
 			setGpsStatus("demo");
 			let tick = 0;
 			let simHeading = 0;
@@ -59451,6 +59426,7 @@ function useGpsSpeed(canbusActive = false) {
 		});
 		return () => {
 			stopWatch();
+			onServiceGpsSpeed?.(null, Date.now());
 			if (typeof window !== "undefined") {
 				window.removeEventListener("deviceorientationabsolute", handleDeviceOrientation, true);
 				window.removeEventListener("deviceorientation", handleDeviceOrientation, true);
@@ -59461,7 +59437,8 @@ function useGpsSpeed(canbusActive = false) {
 		handleSuccess,
 		handleError,
 		unit,
-		accumulateTripFromSpeed
+		accumulateTripFromSpeed,
+		onServiceGpsSpeed
 	]);
 	const tripDistance = unit === "kmh" ? (tripMeters / 1e3).toFixed(1) : (tripMeters / 1e3 * .621371).toFixed(1);
 	const tripUnit = unit === "kmh" ? "km" : "mi";
@@ -59573,38 +59550,13 @@ function useNativeCanbus() {
 		return typeof window !== "undefined" && Boolean(window.AeroDriveNative?.isNativeApk?.());
 	});
 	const [snapshot, setSnapshot] = (0, import_react.useState)(EMPTY_STATE);
-	const [lastOilRaw, setLastOilRaw] = (0, import_react.useState)(() => {
-		try {
-			const stored = window.localStorage.getItem("seat_last_vehicle_oil_raw");
-			const raw = stored !== null && /^-?\d+$/.test(stored) ? Number(stored) : null;
-			return decodeCandidateOil(raw) ? raw : null;
-		} catch (error) {
-			console.warn("Unable to read last vehicle oil-service value", error);
-			return null;
-		}
-	});
-	const lastOilRawRef = (0, import_react.useRef)(lastOilRaw);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined") return;
-		const updateSnapshot = (payload) => {
-			const next = parseNativePayload(payload);
-			setSnapshot(next);
-			const raw = next.maintenance.candidateOilRaw;
-			if (next.syuBound && next.maintenance.candidateOilKm !== null && raw !== lastOilRawRef.current) {
-				lastOilRawRef.current = raw;
-				setLastOilRaw(raw);
-				try {
-					window.localStorage.setItem("seat_last_vehicle_oil_raw", String(raw));
-				} catch (error) {
-					console.warn("Unable to save last vehicle oil-service value", error);
-				}
-			}
-		};
 		if (window.AeroDriveNative?.isNativeApk?.()) {
 			setIsNativeApk(true);
 			try {
 				const raw = window.AeroDriveNative.getCanbusJson?.();
-				if (raw) updateSnapshot(JSON.parse(raw));
+				if (raw) setSnapshot(parseNativePayload(JSON.parse(raw)));
 			} catch (error) {
 				console.warn("Unable to read initial CANBus snapshot", error);
 			}
@@ -59613,7 +59565,7 @@ function useNativeCanbus() {
 			const detail = e.detail;
 			if (!detail || typeof detail !== "object") return;
 			setIsNativeApk(true);
-			updateSnapshot(detail);
+			setSnapshot(parseNativePayload(detail));
 		};
 		window.addEventListener("aerodrive:native-canbus", handleNativeEvent);
 		return () => {
@@ -59623,7 +59575,6 @@ function useNativeCanbus() {
 	return {
 		isNativeApk,
 		snapshot,
-		lastKnownOil: decodeCandidateOil(lastOilRaw),
 		anyDoorOpen: snapshot.doors.fl || snapshot.doors.fr || snapshot.doors.rl || snapshot.doors.rr || snapshot.doors.trunk || snapshot.doors.hood
 	};
 }
@@ -60513,7 +60464,7 @@ function App() {
 	}, []);
 	const handleReturnHome = (0, import_react.useCallback)(() => {
 		if (typeof window !== "undefined" && window.AeroDriveNative?.isNativeApk?.()) {
-			window.AeroDriveNative.moveAppToBackground();
+			window.AeroDriveNative.openHomeScreen();
 			return;
 		}
 		setAppMode("showroom");
@@ -60522,15 +60473,11 @@ function App() {
 		setActiveView("tilt");
 		setViewNonce((prev) => prev + 1);
 	}, []);
-	const { isOnline, isInstallable, isInstalled, isIOS, installPWA } = usePWA();
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetFuelTank, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound);
-	const maintenance = nativeCanbus.snapshot.maintenance;
-	const candidateOil = nativeCanbus.snapshot.syuBound && maintenance.candidateOilKm !== null ? { km: maintenance.candidateOilKm, overdue: maintenance.candidateOilOverdue } : null;
-	const displayOil = candidateOil || nativeCanbus.lastKnownOil;
-	const oilSignalStatus = candidateOil ? null : !nativeCanbus.snapshot.syuBound ? "Waiting for CANBus connection." : maintenance.candidateOilRaw === null ? "Waiting for vehicle service signal 170." : `Vehicle service signal 170: ${maintenance.candidateOilRaw} (not a valid reading).`;
-	const serviceAlert = serviceAlertState(candidateOil);
+	const manualService = useManualService();
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, manualService.recordGpsSpeed);
+	const serviceAlert = serviceAlertState(manualService.remainingKm === null ? null : { km: manualService.remainingKm, overdue: false });
 	const isServiceAlert = serviceAlert === true;
 	const knownFuelRange = nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.fuelRangeKm : null;
 	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
@@ -60859,19 +60806,6 @@ function App() {
 		setFuelRemainingKm,
 		playLowFuelAlarmChime
 	]);
-	const handleSetFuelRemainingKm = (0, import_react.useCallback)((km) => {
-		setFuelRemainingKm(km);
-		if (km <= 80) playLowFuelAlarmChime();
-		showToast(km <= 80 ? `Low Fuel Alarm: ${Math.round(km)} KM left` : `Fuel Range set to ${Math.round(km)} KM`, km <= 80 ? "error" : "info");
-	}, [
-		setFuelRemainingKm,
-		showToast,
-		playLowFuelAlarmChime
-	]);
-	const handleResetFuelTank = (0, import_react.useCallback)(() => {
-		resetFuelTank();
-		showToast("Fuel Tank Reset to 600 KM", "success");
-	}, [resetFuelTank, showToast]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
 		className: `fixed inset-0 w-full h-full overflow-hidden select-none transition-colors duration-200 ${isDayMode ? "bg-white" : "bg-black"}`,
 		style: {
@@ -61003,7 +60937,7 @@ function App() {
 					isServiceAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: handleDismissServiceAnimation,
-					title: `Oil Change & Service Check (${Math.round(candidateOil.km).toLocaleString()} KM ${candidateOil.overdue ? "overdue" : "left"}) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
+					title: `Oil Change & Service Check (approximately ${Math.round(manualService.remainingKm).toLocaleString()} KM left) • Tap to ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					"aria-label": `Oil change service alert; ${serviceAnimationDismissed ? "show" : "hide"} 3D animation`,
 					className: "flex items-center space-x-1 px-2 py-1.5 rounded-xl bg-zinc-950/95 border border-amber-400 shadow-[0_0_16px_rgba(245,158,11,0.55)] text-amber-300 animate-pulse cursor-pointer active:scale-95",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" })
@@ -61043,19 +60977,10 @@ function App() {
 				tripDistance: nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.trip.distanceKm === null ? "--" : nativeCanbus.snapshot.trip.distanceKm.toFixed(1) : tripDistance,
 				tripUnit: nativeCanbus.snapshot.syuBound ? "km" : tripUnit,
 				onResetTrip: nativeCanbus.snapshot.syuBound ? undefined : handleResetTrip,
-				fuelRemainingKm,
-				isLowFuelAlert,
-				onSetFuelRemainingKm: handleSetFuelRemainingKm,
-				onResetFuelTank: handleResetFuelTank,
 				isServiceAlert,
-				candidateOil: displayOil,
-				isOilReadingStale: !candidateOil && Boolean(displayOil),
-				oilSignalStatus,
-				isOnline,
-				isInstallable,
-				isInstalled,
-				isIOS,
-				onInstallPWA: installPWA,
+				serviceRemainingKm: manualService.remainingKm,
+				onSetServiceRemainingKm: manualService.setManualRemaining,
+				serviceStorageError: manualService.storageError,
 				autoDayNight,
 				onToggleAutoDayNight: handleToggleAutoDayNight,
 				isDayMode,

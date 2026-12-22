@@ -1,4 +1,13 @@
-# SEAT v1.0.53
+# SEAT v1.0.54
+
+- Reduces the full-screen clock further, limits text autosizing and refreshes the bundled interface assets.
+- Restores manual oil-service distance entry. The countdown estimates distance from GPS speed and alerts at 5,000 km or less; it pauses when GPS speed is unavailable or the app is not running.
+- Removes manual fuel entry and the PWA and APK export entries from the menu, while keeping native CANBus fuel readings.
+- Makes the CarPlay shortcut open the head unit's home screen; it does not launch CarPlay.
+
+Enter the remaining oil-service kilometres in Headunit settings and check the clock, countdown and home shortcut on the head unit while parked. GPS distance is an estimate and does not reset the car's service interval. Debug APKs signed with a different key may require uninstalling the old app, potentially erasing settings.
+
+## Previous: v1.0.53
 
 - Uses the weather forecast instead of the unverified CANBus temperature that could report a constant 0°C. Offline estimates are marked `~`; unavailable weather is shown as `--`.
 - Saves the last valid vehicle oil-service value and labels it "last reported" when live data is unavailable. A missing or invalid service signal is shown in Headunit settings. Stale values are not used for live service alerts.

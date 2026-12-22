@@ -91,13 +91,13 @@ settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
 const homeStart = source.indexOf("\tconst handleReturnHome = ");
-const homeEnd = source.indexOf("\n\tconst { isOnline", homeStart);
+const homeEnd = source.indexOf("\n\tconst emptyUploadInputRef", homeStart);
 assert(homeStart >= 0 && homeEnd > homeStart);
-let backgrounds = 0;
+let homeLaunches = 0;
 const fallbackCalls = [];
 const homeContext = {
   import_react: { useCallback: fn => fn },
-  window: { AeroDriveNative: { isNativeApk: () => true, moveAppToBackground: () => backgrounds++ } },
+  window: { AeroDriveNative: { isNativeApk: () => true, openHomeScreen: () => homeLaunches++ } },
   setAppMode: value => fallbackCalls.push(["mode", value]),
   setControlsVisible: value => fallbackCalls.push(["controls", value]),
   setActiveView: value => fallbackCalls.push(["view", value]),
@@ -107,11 +107,14 @@ const homeContext = {
 vm.createContext(homeContext);
 vm.runInContext(source.slice(homeStart, homeEnd) + "\nthis.goHome = handleReturnHome;", homeContext);
 homeContext.goHome();
-assert.strictEqual(backgrounds, 1, "launcher shortcut should background the native activity");
-assert.deepStrictEqual(fallbackCalls, [], "backgrounding must preserve the current view");
+assert.strictEqual(homeLaunches, 1, "launcher shortcut should open the native home screen");
+assert.deepStrictEqual(fallbackCalls, [], "opening home must preserve the current view");
 homeContext.window.AeroDriveNative = undefined;
 homeContext.goHome();
 assert(fallbackCalls.some(([key, value]) => key === "view" && value === "tilt"), "browser fallback should remain unchanged");
+const nativeActivity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+const homeBridge = nativeActivity.slice(nativeActivity.indexOf("fun openHomeScreen()"), nativeActivity.indexOf("fun openAppPicker()"));
+assert(homeBridge.includes("Intent.ACTION_MAIN") && homeBridge.includes("Intent.CATEGORY_HOME"), "native shortcut must launch the Android home intent");
 
 const nativeStart = source.indexOf("var EMPTY_STATE = {", end);
 const nativeEnd = source.indexOf("\nfunction useNativeCanbus()", nativeStart);
@@ -132,64 +135,117 @@ assert.strictEqual(context.serviceAlertState({ km: 5001, overdue: false }), fals
 assert.strictEqual(context.serviceAlertState({ km: 5000, overdue: false }), true);
 assert.strictEqual(context.serviceAlertState({ km: 10000, overdue: true }), true);
 
-const oilStored = new Map();
-const oilListeners = new Map();
-const oilHooks = [];
-let oilHookIndex = 0;
-let oilEffect;
-const oilContext = {
+const manualStored = new Map();
+const manualListeners = new Map();
+const manualHooks = [];
+let manualHookIndex = 0;
+let manualEffect;
+let manualNow = 100000;
+let storageFails = false;
+const manualContext = {
   import_react: {
     useState(initial) {
-      const index = oilHookIndex++;
-      if (!(index in oilHooks)) oilHooks[index] = typeof initial === "function" ? initial() : initial;
-      return [oilHooks[index], value => { oilHooks[index] = value; }];
+      const index = manualHookIndex++;
+      if (!(index in manualHooks)) manualHooks[index] = typeof initial === "function" ? initial() : initial;
+      return [manualHooks[index], value => { manualHooks[index] = value; }];
     },
     useRef(initial) {
-      const index = oilHookIndex++;
-      if (!(index in oilHooks)) oilHooks[index] = { current: initial };
-      return oilHooks[index];
+      const index = manualHookIndex++;
+      if (!(index in manualHooks)) manualHooks[index] = { current: initial };
+      return manualHooks[index];
     },
-    useEffect(effect) { oilEffect = effect; }
+    useCallback: fn => fn,
+    useEffect(effect) { manualEffect = effect; }
   },
   window: {
     localStorage: {
-      getItem: key => oilStored.get(key) ?? null,
-      setItem: (key, value) => oilStored.set(key, value)
+      getItem: key => manualStored.get(key) ?? null,
+      setItem: (key, value) => {
+        if (storageFails) throw new Error("storage unavailable");
+        manualStored.set(key, value);
+      }
     },
-    addEventListener: (name, listener) => oilListeners.set(name, listener),
-    removeEventListener: name => oilListeners.delete(name)
+    addEventListener: (name, listener) => manualListeners.set(name, listener),
+    removeEventListener: name => manualListeners.delete(name)
   },
-  console
+  document: { hidden: false, addEventListener() {}, removeEventListener() {} },
+  Date: { now: () => manualNow },
+  console: { warn() {}, error() {} }
 };
-vm.createContext(oilContext);
+vm.createContext(manualContext);
 const nativeHookEnd = source.indexOf("\n// src/hooks/useWeather.ts", nativeStart);
 assert(nativeHookEnd > nativeEnd);
-vm.runInContext(source.slice(nativeStart, nativeHookEnd), oilContext);
-const renderOilHook = () => {
-  oilHookIndex = 0;
-  return oilContext.useNativeCanbus();
+const manualStart = source.indexOf("function useManualService()");
+const manualEnd = source.indexOf("\nfunction useGpsSpeed(", manualStart);
+assert(manualStart >= 0 && manualEnd > manualStart);
+vm.runInContext(source.slice(manualStart, manualEnd), manualContext);
+const renderManual = () => {
+  manualHookIndex = 0;
+  return manualContext.useManualService();
 };
-assert.strictEqual(renderOilHook().lastKnownOil, null);
-const cleanupOilHook = oilEffect();
-const sendOil = detail => oilListeners.get("aerodrive:native-canbus")({ detail });
-sendOil({ syuBound: true, maintenance: { candidateOilRaw: 0 } });
-assert.strictEqual(renderOilHook().lastKnownOil, null, "uninitialized data must not become a saved reading");
-sendOil({ syuBound: true, maintenance: { candidateOilRaw: (1 << 24) | 50 } });
-assert.strictEqual(renderOilHook().lastKnownOil.km, 5000);
-assert.strictEqual(oilStored.get("seat_last_vehicle_oil_raw"), String((1 << 24) | 50));
-sendOil({ syuBound: true, maintenance: { candidateOilRaw: 0 } });
-let oilResult = renderOilHook();
-assert.strictEqual(oilResult.snapshot.maintenance.candidateOilKm, null, "invalid live data must remain unavailable");
-assert.strictEqual(oilResult.lastKnownOil.km, 5000, "last reported value survives unavailable live data");
-sendOil({ syuBound: false, maintenance: { candidateOilRaw: (1 << 24) | 42 } });
-oilResult = renderOilHook();
-assert.strictEqual(oilResult.lastKnownOil.km, 5000, "disconnected data must not replace the last reading");
-cleanupOilHook();
-oilHooks.length = 0;
-assert.strictEqual(renderOilHook().lastKnownOil.km, 5000, "last reported value survives an app restart");
-oilStored.set("seat_last_vehicle_oil_raw", "0");
-oilHooks.length = 0;
-assert.strictEqual(renderOilHook().lastKnownOil, null, "invalid stored values must not produce a reading");
+let manual = renderManual();
+assert.strictEqual(manual.remainingKm, null, "a service interval must be entered rather than guessed");
+const cleanupManual = manualEffect();
+assert.strictEqual(manual.setManualRemaining(-1), false);
+assert.strictEqual(manual.setManualRemaining(Infinity), false);
+assert.strictEqual(manual.setManualRemaining(5000.05), true);
+manual.recordGpsSpeed(10, 1000);
+manual.recordGpsSpeed(10, 6000);
+manual = renderManual();
+assert(Math.abs(manual.remainingKm - 5000) < 1e-8, "GPS speed should reduce the service distance");
+assert.strictEqual(context.serviceAlertState({ km: manual.remainingKm, overdue: false }), true);
+assert.strictEqual(manualStored.get("seat_manual_service_remaining_km_v1"), "5000.00000", "threshold crossing is saved");
+manual.recordGpsSpeed(null, 7000);
+manual.recordGpsSpeed(10, 8000);
+manual.recordGpsSpeed(10, 30000);
+assert.strictEqual(renderManual().remainingKm, 5000, "missing data and long gaps must not add distance");
+manual.recordGpsSpeed(100, 31000);
+manual.recordGpsSpeed(10, 32000);
+assert.strictEqual(renderManual().remainingKm, 5000, "invalid speed must reset the sample");
+manual.recordGpsSpeed(10, 33000);
+manualListeners.get("pagehide")();
+manualHooks.length = 0;
+manual = renderManual();
+assert(Math.abs(manual.remainingKm - 4999.99) < 1e-8, "backgrounding saves the accumulated estimate");
+storageFails = true;
+assert.strictEqual(manual.setManualRemaining(4000), true);
+assert.strictEqual(renderManual().storageError, true, "failed persistence must be visible");
+storageFails = false;
+cleanupManual();
+
+const gpsEffects = [];
+const serviceSpeeds = [];
+let gpsSuccess, gpsError;
+const gpsContext = {
+  import_react: {
+    useState: initial => [typeof initial === "function" ? initial() : initial, () => {}],
+    useRef: initial => ({ current: initial }),
+    useCallback: fn => fn,
+    useEffect: effect => gpsEffects.push(effect)
+  },
+  safeStorageGet: () => null,
+  safeStorageSet() {},
+  navigator: { geolocation: {
+    watchPosition: (success, error) => { gpsSuccess = success; gpsError = error; return 1; },
+    clearWatch() {}
+  } },
+  window: { addEventListener() {}, removeEventListener() {} },
+  document: { hidden: false, body: { classList: { contains: () => false } } },
+  Date: { now: () => 100000 },
+  console
+};
+vm.createContext(gpsContext);
+const gpsStart = source.indexOf("function getCardinalDirection(");
+const gpsEnd = source.indexOf("// src/hooks/useNativeCanbus.ts", gpsStart);
+assert(gpsStart >= 0 && gpsEnd > gpsStart);
+vm.runInContext(source.slice(gpsStart, gpsEnd), gpsContext);
+gpsContext.useGpsSpeed(true, (speed, timestamp) => serviceSpeeds.push([speed, timestamp]));
+const stopGps = gpsEffects.at(-1)();
+gpsSuccess({ timestamp: 1000, coords: { latitude: 30, longitude: 31, speed: 10, heading: null } });
+assert.deepStrictEqual(serviceSpeeds.at(-1), [10, 1000], "GPS service distance must update even when CANBus is connected");
+gpsError({ code: 1, PERMISSION_DENIED: 1 });
+assert.strictEqual(serviceSpeeds.at(-1)[0], null, "GPS errors reset the distance sample");
+stopGps();
 
 const weatherStorage = new Map();
 const weatherEffects = [];
