@@ -1,0 +1,20 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
+const start = source.indexOf("function ambientWarningMaskFor(");
+const end = source.indexOf("\nfunction useGpsSpeed(", start);
+assert(start >= 0 && end > start);
+const context = {};
+vm.createContext(context);
+vm.runInContext(source.slice(start, end), context);
+const mask = context.ambientWarningMaskFor;
+assert.strictEqual(mask({ syuBound: false, fuelRangeLive: true }, true, true, true), 0);
+assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, true, true, true), 7);
+assert.strictEqual(mask({ syuBound: true, fuelRangeLive: false }, false, true, false), 0);
+assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, false, true, false), 2);
+assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, true, false, false), 1);
+assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, false, false, true), 4);
+console.log("Ambient warning source checks passed");

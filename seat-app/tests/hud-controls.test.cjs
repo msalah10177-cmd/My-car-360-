@@ -153,7 +153,7 @@ assert.strictEqual(vehicleZero.km, 0, "zero is a valid vehicle service distance"
 assert.strictEqual(vehicleZero.source, "vehicle");
 assert.strictEqual(context.serviceAlertState(vehicleZero), true);
 assert(source.includes('useDismissedAnimation("seat_cleared_oil_alarm_v1", false)'), "cleared oil alarm persists until explicitly restored");
-assert(source.includes("nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed"), "native oil distance must not use GPS");
+assert.match(source, /if \(!nativeCanbus\.isNativeApk\) \{\s*manualService\.recordGpsSpeed\(speed, timestamp\);\s*return;/, "native oil distance must not use GPS");
 assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the vehicle reading or unavailable");
 
 const overlayStart = source.indexOf("var ControlOverlay =");
