@@ -9,7 +9,7 @@ class WakeLaunchReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (action !in WAKE_ACTIONS) return
-        val preferences = context.getSharedPreferences(MainActivity.APP_PREFERENCES, Context.MODE_PRIVATE)
+        val preferences = context.getSharedPreferences("aerodrive_preferences", Context.MODE_PRIVATE)
         if (!preferences.getBoolean(KEY_OPEN_ON_WAKE, false)) return
         try {
             context.startActivity(
