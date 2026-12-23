@@ -1,4 +1,12 @@
-# SEAT v1.0.65
+# SEAT v1.0.66
+
+- Centers the fuel-range indicator above the bottom bar and lowers the initial vehicle framing in 3D and Road modes.
+- Moves model alerts closer to the vehicle and away from the speed widget where space allows.
+- Replaces the views button's car icon with an eye icon to distinguish it from Car info.
+
+Vehicle readings and alert placement should be checked on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.65
 
 - Adds a separate car-icon Info button to the bottom bar. Info retains the current 3D or Road scene; the mode button switches only between those two scenes.
 - Uses car-angle icons for the front, back, tilt and side camera views, and adjusts dock spacing for the extra button.

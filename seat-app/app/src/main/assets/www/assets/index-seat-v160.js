@@ -55475,7 +55475,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 	if (mode === "road") {
 		const speedFactor = Math.min(1, speedKmh / 140);
 		const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-		const yOffset = isPortrait ? .64 + aspectFactor * .95 : .64;
+		const yOffset = isPortrait ? .84 + aspectFactor * .95 : .84;
 		switch (view) {
 			case "tilt": {
 				const lateralX = isPortrait ? 1.25 + aspect * .75 + speedFactor * .15 : 2.35 + speedFactor * .2;
@@ -55537,7 +55537,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 		}
 	}
 	const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-	const yOffset = isPortrait ? .66 + aspectFactor * .95 : .66;
+	const yOffset = isPortrait ? .86 + aspectFactor * .95 : .86;
 	switch (view) {
 		case "top": {
 			const topZOffset = -.8 * (isPortrait ? aspectFactor * 1.6 : .6);
@@ -55619,7 +55619,7 @@ function resetDoorAlertPosition(alert) {
 	alert.style.bottom = "";
 	alert.style.transform = "";
 }
-function positionDoorAlert(alert, bounds, model, camera, width, height, point) {
+function positionDoorAlert(alert, bounds, model, camera, width, height, point, speedBounds = null) {
 	if (!alert || !bounds || !model || width < 4 || height < 4) return;
 	let minX = Infinity;
 	let maxX = -Infinity;
@@ -55640,7 +55640,10 @@ function positionDoorAlert(alert, bounds, model, camera, width, height, point) {
 	}
 	const inset = Math.min(alert.childElementCount > 1 ? 37 : 20, width / 2);
 	const x = Math.max(inset, Math.min(width - inset, (Math.max(0, minX) + Math.min(width, maxX)) / 2));
-	const y = Math.max(Math.min(40, height), Math.min(height - 8, top - 8));
+	let y = Math.max(Math.min(40, height), Math.min(height - 8, top - 2));
+	if (speedBounds && x + inset > speedBounds.left && x - inset < speedBounds.right && y > speedBounds.top && y - 34 < speedBounds.bottom + 6) {
+		y = Math.min(height - 8, speedBounds.bottom + 40);
+	}
 	alert.style.left = `${x}px`;
 	alert.style.top = `${y}px`;
 	alert.style.bottom = "auto";
@@ -56050,7 +56053,15 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			renderer.render(scene, camera);
 			const renderDurationMs = performance.now() - renderStartMs;
 			if (doorAlertRef.current && doorAlertBoundsRef.current && currentModelGroupRef.current) {
-				positionDoorAlert(doorAlertRef.current, doorAlertBoundsRef.current, currentModelGroupRef.current, camera, container.clientWidth, container.clientHeight, doorAlertPointRef.current);
+				const speedRect = document.querySelector(".hud-speed")?.getBoundingClientRect();
+				const containerRect = speedRect && container.getBoundingClientRect();
+				const speedBounds = speedRect && {
+					left: speedRect.left - containerRect.left,
+					right: speedRect.right - containerRect.left,
+					top: speedRect.top - containerRect.top,
+					bottom: speedRect.bottom - containerRect.top
+				};
+				positionDoorAlert(doorAlertRef.current, doorAlertBoundsRef.current, currentModelGroupRef.current, camera, container.clientWidth, container.clientHeight, doorAlertPointRef.current, speedBounds);
 			}
 			const rawFrameGapMs = currentTime - prevRafTime;
 			prevRafTime = currentTime;
@@ -57664,6 +57675,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			})]
 		})]
 		}),
+		fuelHud,
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
@@ -57671,7 +57683,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "hud-mode-container",
-				children: [fuelHud, /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 				type: "button",
 				onClick: (e) => {
 					e.stopPropagation();
@@ -57684,7 +57696,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					appMode === "road" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
 				]
-				})]
+				})
 			}),
 			onToggleInfo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
@@ -58782,7 +58794,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 				"aria-label": "Camera views",
 				"aria-expanded": isBarOpen,
 				className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]", "aria-hidden": true })
 			}),
 			isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				ref: menuRef,

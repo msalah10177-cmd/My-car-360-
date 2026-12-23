@@ -86,7 +86,7 @@ const menuContext = {
   },
   import_jsx_runtime: context.import_jsx_runtime,
   useShortcutsReady: () => false,
-  Car: "car", RotateCw: "rotate"
+  Eye: "eye", RotateCw: "rotate"
 };
 const menuStart = source.indexOf("function CarViewIcon(");
 const menuEnd = source.indexOf("\n// src/", menuStart);
@@ -98,6 +98,7 @@ const menuProps = {
   onSelectView: view => { selectedView = view; }, onToggleAutoRotate: () => { rotationToggles++; }, onMenuStateChange() {}
 };
 const menu = menuContext.QuickViewBar(menuProps);
+assert.strictEqual(menu.props.children[0].props.children.type, "eye", "view trigger should differ from the car info icon");
 const [viewButtons, rotationButton] = menu.props.children[1].props.children;
 assert.deepStrictEqual(Array.from(viewButtons, button => button.props["aria-label"]), ["Front view", "Back view", "Tilt view", "Side view"]);
 assert.deepStrictEqual(Array.from(viewButtons, button => button.props.children.props.view), ["front", "back", "tilt", "side"]);

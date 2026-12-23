@@ -76,7 +76,7 @@ assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
 assert.strictEqual(nativeDock.props.children[4], quickViews, "Quick Views should be between info and settings");
 const modeContainer = dock.props.children[2];
 assert(modeContainer.props.className.includes("hud-mode-container"));
-const mode = modeContainer.props.children[1];
+const mode = modeContainer.props.children;
 const rangeElement = { type: "range" };
 const hudWithRange = context.ClockHUD({
   currentTheme: { accentTextColor: "#fff" },
@@ -84,8 +84,8 @@ const hudWithRange = context.ClockHUD({
   onToggleAppMode() {},
   fuelHud: rangeElement
 });
-const rangeDock = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-dock "));
-assert.strictEqual(rangeDock.props.children[2].props.children[0], rangeElement, "range should be anchored to the mode button");
+assert(hudWithRange.props.children.includes(rangeElement), "range should be positioned relative to the whole HUD");
+assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
 const infoButton = dock.props.children[3];
 const settingsButton = dock.props.children[5];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
