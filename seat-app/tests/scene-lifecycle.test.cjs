@@ -38,4 +38,22 @@ const withoutModel = context.captureSceneSnapshot(camera, controls, null, null);
 assert.strictEqual(withoutModel.modelPosition, null);
 assert.strictEqual(withoutModel.modelRotation, null);
 context.restoreSceneSnapshot(withoutModel, camera, controls, model, false);
+
+const configStart = source.indexOf("function getTargetCameraConfig(");
+const configEnd = source.indexOf("\nfunction getTargetModelPosX(", configStart);
+assert(configStart >= 0 && configEnd > configStart);
+vm.runInContext(source.slice(configStart, configEnd), context);
+const point = () => ({ set(x, y, z) { Object.assign(this, { x, y, z }); return this; } });
+function projectedGroundCenter(mode, aspect) {
+  const { pos, lookAt } = context.getTargetCameraConfig(mode, "tilt", aspect, 0, point(), point());
+  const dx = lookAt.x - pos.x, dy = lookAt.y - pos.y, dz = lookAt.z - pos.z;
+  const length = Math.hypot(dx, dy, dz), horizontal = Math.hypot(dx, dz);
+  const depth = (-pos.x * dx - pos.y * dy - pos.z * dz) / length;
+  const up = -pos.y * horizontal / length - dy * (-pos.x * dx - pos.z * dz) / (length * horizontal);
+  return 0.5 - up / depth / Math.tan(Math.PI / 8) / 2;
+}
+for (const aspect of [16 / 9, 0.65]) {
+  assert(projectedGroundCenter("showroom", aspect) > 0.66, "initial 3D framing should place the model lower");
+  assert(projectedGroundCenter("road", aspect) > 0.72, "initial Road framing should place the model lower");
+}
 console.log("Scene snapshot checks passed");

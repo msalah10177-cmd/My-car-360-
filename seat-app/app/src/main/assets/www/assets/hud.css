@@ -271,18 +271,10 @@
 }
 
 .hud-range {
-  position: fixed;
-  left: 50vw;
+  position: absolute;
+  left: 50%;
   bottom: calc(72px + env(safe-area-inset-bottom, 0px));
   white-space: nowrap;
-}
-
-@media (min-width: 721px) {
-  .hud-range {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 10px);
-  }
 }
 
 .hud-floating-shortcut {
