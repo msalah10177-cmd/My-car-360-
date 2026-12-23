@@ -1,4 +1,11 @@
-# SEAT v1.0.60
+# SEAT v1.0.61
+
+- The temperature now uses the car's outside-temperature signal (CANBus 107, raw × 0.5) when the vehicle reports it, shown to 0.1°C. It falls back to the forecast/estimate only if the signal is absent. This signal is still unverified on every model; report if it differs from the dashboard.
+- New Headunit setting "Open SEAT on wake" brings SEAT to the front after the head unit wakes from sleep or boots. It needs the Display over other apps permission, which the toggle requests. Some head units wake without sending the standard screen-on broadcast, so this may not work on every unit.
+
+This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.60
 
 - Adds an opt-in vehicle-speed diagnostic in Headunit settings. It records passenger-entered dashboard speeds alongside recent CANBus numeric updates so the signal can be investigated. It does not yet replace GPS speed.
 - Start and share while parked; only a passenger should enter speeds during a drive. Review the raw vehicle data before sharing. Data is held in memory and is never sent automatically.

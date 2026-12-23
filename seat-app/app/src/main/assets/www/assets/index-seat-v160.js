@@ -58043,7 +58043,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, speedDiagnostic, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, speedDiagnostic, wakeLaunch, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58405,6 +58405,13 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
+							wakeLaunch && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: wakeLaunch.toggle, "aria-pressed": wakeLaunch.enabled, className: "px-2.5 py-1 rounded bg-zinc-800 border border-white/15 text-xs text-white cursor-pointer", children: wakeLaunch.enabled ? "Open SEAT on wake: ON" : "Open SEAT on wake: OFF" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "text-[10px] text-zinc-400", children: "Brings SEAT to the front when the head unit wakes from sleep. Requires Display over other apps permission." })
+								]
+							}),
 							speedDiagnostic && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
@@ -59686,7 +59693,26 @@ function estimateOfflineWeatherFromGps(latitude, longitude, now = /* @__PURE__ *
 		updatedAt: Date.now()
 	};
 }
-function useWeather(speedUnit, gpsCoords) {
+function useWakeLaunch(isNative) {
+	const [enabled, setEnabled] = (0, import_react.useState)(() => {
+		try {
+			return Boolean(isNative && window.AeroDriveNative?.isWakeLaunchEnabled?.());
+		} catch {
+			return false;
+		}
+	});
+	const toggle = (0, import_react.useCallback)(() => {
+		const next = !enabled;
+		try {
+			window.AeroDriveNative?.setWakeLaunchEnabled?.(next);
+			setEnabled(next);
+		} catch (error) {
+			console.warn("Unable to change wake launch", error);
+		}
+	}, [enabled]);
+	return isNative ? { enabled, toggle } : null;
+}
+function useWeather(speedUnit, gpsCoords, carTempC) {
 	const [weather, setWeather] = (0, import_react.useState)(() => {
 		try {
 			const cached = safeStorageGet("aerodrive_weather_v2");
@@ -59849,13 +59875,15 @@ function useWeather(speedUnit, gpsCoords) {
 			window.removeEventListener("online", resolveCoordsAndFetchWeather);
 		};
 	}, [resolveCoordsAndFetchWeather]);
+	const hasCarTemp = typeof carTempC === "number" && Number.isFinite(carTempC);
+	const shownTempC = hasCarTemp ? carTempC : weather?.temperatureC;
 	return {
-		temperature: weather ? tempUnit === "F" ? Math.round(weather.temperatureC * 9 / 5 + 32) : weather.temperatureC : null,
+		temperature: Number.isFinite(shownTempC) ? tempUnit === "F" ? Math.round(shownTempC * 9 / 5 + 32) : Math.round(shownTempC * 10) / 10 : null,
 		tempUnit,
 		weatherCode: weather?.weatherCode ?? null,
 		condition: weather?.condition ?? null,
 		isDay: weather?.isDay ?? false,
-		isOfflineGpsEstimate: Boolean(weather?.isOfflineGpsEstimate),
+		isOfflineGpsEstimate: hasCarTemp ? false : Boolean(weather?.isOfflineGpsEstimate),
 		toggleTempUnit,
 		refreshWeather: resolveCoordsAndFetchWeather
 	};
@@ -60622,7 +60650,8 @@ function App() {
 	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
-	const weather = useWeather(speedUnit, gpsCoords);
+	const weather = useWeather(speedUnit, gpsCoords, nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.outdoorTempC : null);
+	const wakeLaunch = useWakeLaunch(nativeCanbus.isNativeApk);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
 	const [customGlbBuffer, setCustomGlbBuffer] = (0, import_react.useState)(null);
 	const [storedModelName, setStoredModelName] = (0, import_react.useState)(void 0);
@@ -61116,6 +61145,7 @@ function App() {
 				onSetServiceRemainingKm: manualService.setManualRemaining,
 				serviceStorageError: manualService.storageError,
 				speedDiagnostic,
+				wakeLaunch,
 				autoDayNight,
 				onToggleAutoDayNight: handleToggleAutoDayNight,
 				isDayMode,

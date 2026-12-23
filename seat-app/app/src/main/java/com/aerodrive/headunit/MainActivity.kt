@@ -411,6 +411,29 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun isWakeLaunchEnabled(): Boolean =
+            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                .getBoolean(WakeLaunchReceiver.KEY_OPEN_ON_WAKE, false)
+
+        @JavascriptInterface
+        fun setWakeLaunchEnabled(enabled: Boolean) {
+            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                .putBoolean(WakeLaunchReceiver.KEY_OPEN_ON_WAKE, enabled).apply()
+            if (enabled && !Settings.canDrawOverlays(this@MainActivity)) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Allow SEAT to display over other apps for wake launch", Toast.LENGTH_LONG).show()
+                    try {
+                        startActivity(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                        )
+                    } catch (error: ActivityNotFoundException) {
+                        Log.w("AeroDrive", "Overlay permission settings unavailable", error)
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
 
         @JavascriptInterface
