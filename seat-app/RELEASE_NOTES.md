@@ -1,4 +1,11 @@
-# SEAT v1.0.66
+# SEAT v1.0.67
+
+- Places steady door and oil-service warning icons beneath the speedometer instead of above the car.
+- Removes per-frame alert positioning to reduce rendering overhead. Door and service model animations remain unchanged.
+
+Check alert visibility and rotation smoothness on the head unit while parked; the FPS improvement has not been measured on the vehicle. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.66
 
 - Centers the fuel-range indicator above the bottom bar and lowers the initial vehicle framing in 3D and Road modes.
 - Moves model alerts closer to the vehicle and away from the speed widget where space allows.
