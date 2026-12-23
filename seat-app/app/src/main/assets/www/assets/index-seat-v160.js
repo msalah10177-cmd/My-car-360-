@@ -55588,8 +55588,8 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
-function setInfoCameraOffset(camera, width, height, mode) {
-	if (mode === "info" && width >= height) camera.setViewOffset(width, height, width * .24, 0, width, height);
+function setInfoCameraOffset(camera, width, height, infoOpen) {
+	if (infoOpen && width >= height) camera.setViewOffset(width, height, width * .24, 0, width, height);
 	else camera.clearViewOffset();
 }
 function captureSceneSnapshot(camera, controls, model, ambientCamera) {
@@ -55646,7 +55646,7 @@ function positionDoorAlert(alert, bounds, model, camera, width, height, point) {
 	alert.style.bottom = "auto";
 	alert.style.transform = "translate(-50%, -100%)";
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef, doorAlertRef }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef, doorAlertRef }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const doorAlertBoundsRef = (0, import_react.useRef)(null);
 	const doorAlertPointRef = (0, import_react.useRef)(new Vector3());
@@ -55674,6 +55674,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const rotationSpeedRef = (0, import_react.useRef)(rotationSpeed);
 	const rotationDirRef = (0, import_react.useRef)(rotationDirection);
 	const appModeRef = (0, import_react.useRef)(appMode);
+	const infoOpenRef = (0, import_react.useRef)(infoOpen);
 	const headingRef = (0, import_react.useRef)(heading);
 	const speedRef = (0, import_react.useRef)(speed);
 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
@@ -55687,6 +55688,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	rotationSpeedRef.current = rotationSpeed;
 	rotationDirRef.current = rotationDirection;
 	appModeRef.current = appMode;
+	infoOpenRef.current = infoOpen;
 	headingRef.current = heading;
 	speedRef.current = speed;
 	speedUnitRef.current = speedUnit;
@@ -55905,7 +55907,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
-			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, appModeRef.current);
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			if (!isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
@@ -56223,8 +56225,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	}, [isDayMode]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current || !controlsRef.current) return;
-		const container = mountRef.current;
-		if (container) setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, appMode);
 		const aspect = cameraRef.current.aspect || 1;
 		if (appMode === "road") {
 			if (gridHelperRef.current) gridHelperRef.current.visible = false;
@@ -56267,6 +56267,12 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		showGrid,
 		activeView
 	]);
+	(0, import_react.useEffect)(() => {
+		const container = mountRef.current;
+		if (!cameraRef.current || !container) return;
+		setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen);
+		wakeRenderLoopRef.current?.();
+	}, [infoOpen]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;
 		if (isWelcomeIntroRef.current) {
@@ -57530,7 +57536,7 @@ function MuteButton({ sound, onCommand }) {
 		})
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
@@ -57671,14 +57677,23 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					e.stopPropagation();
 					onToggleAppMode();
 				},
-				title: `${appMode === "showroom" ? "3D Showroom" : appMode === "road" ? "Road" : "Info"} mode (tap to switch)`,
-				"aria-label": `${appMode === "showroom" ? "3D showroom" : appMode === "road" ? "Road" : "Info"} mode. Tap to switch modes.`,
+				title: `${appMode === "showroom" ? "3D Showroom" : "Road"} mode (tap to switch)`,
+				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes.`,
 				className: "hud-dock-button hud-mode-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: [
 					appMode === "road" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : appMode === "road" ? "ROAD" : "INFO" })
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
 				]
 				})]
+			}),
+			onToggleInfo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: (e) => { e.stopPropagation(); onToggleInfo(); },
+				title: infoOpen ? "Close vehicle info" : "Open vehicle info",
+				"aria-label": "Vehicle info",
+				"aria-pressed": infoOpen,
+				className: "hud-dock-button hud-info-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-5 h-5 text-cyan-400 shrink-0 stroke-[2.25]", "aria-hidden": true })
 			}),
 			volumeSound && quickViews,
 			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -58132,11 +58147,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 							onClick: () => onSelectAppMode("road"),
 							className: `flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${appMode === "road" ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 shadow-xs" : "text-zinc-400 hover:text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3 h-3 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Road Line" })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							onClick: () => onSelectAppMode("info"),
-							className: `flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${appMode === "info" ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/50 shadow-xs" : "text-zinc-400 hover:text-white"}`,
-							children: "Info"
 						})]
 					})]
 				}), appMode === "road" && onSelectView && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -58706,6 +58716,31 @@ function useShortcutsReady(loading) {
 	}, [loading]);
 	return !loading && shortcutsReady;
 }
+function CarViewIcon({ view }) {
+	const paths = {
+		front: [
+			"M5 14l2-6c.4-1.2 1.4-2 2.7-2h12.6c1.3 0 2.3.8 2.7 2l2 6 1 1.5V19H4v-3.5L5 14Z",
+			"M7 13h18M8 12l1.5-4h13l1.5 4M6 16h4m12 0h4M12 17h8M6 19v2m20-2v2"
+		],
+		back: [
+			"M5 14l2-6c.4-1.2 1.4-2 2.7-2h12.6c1.3 0 2.3.8 2.7 2l2 6 1 1.5V19H4v-3.5L5 14Z",
+			"M8 12l1.5-4h13l1.5 4M5 14h5m12 0h5M12 15h8v2h-8zM6 19v2m20-2v2"
+		],
+		tilt: [
+			"M3 13l3-4 9-4 8 2 3 4 3 2v5l-10 3-13-3-3-2v-3Z",
+			"M6 9l8 2 9-4M14 11l1 5 11-3M5 13l5 1m11 2 4-1M7 18v2m15-1v2"
+		],
+		side: [
+			"M3 15l2-3 5-1 4-4h8l4 4 3 1v5h-2M5 17H3v-2m6 2h13M10 11h15M14 8l-1 3m7-3 2 3",
+			"M9 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Zm18 0a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"
+		]
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+		viewBox: "0 0 32 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5,
+		strokeLinecap: "round", strokeLinejoin: "round", className: "hud-car-view-icon", "aria-hidden": true,
+		children: paths[view].map((d, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d }, index))
+	});
+}
 var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const shortcutsReady = useShortcutsReady(loading);
@@ -58730,10 +58765,10 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 		};
 	}, [isBarOpen]);
 	const views = [
-		{ id: "front", label: "Front view", icon: Eye },
-		{ id: "back", label: "Back view", icon: Camera },
-		{ id: "tilt", label: "Tilt view", icon: Compass },
-		{ id: "side", label: "Side view", icon: MoveHorizontal }
+		{ id: "front", label: "Front view" },
+		{ id: "back", label: "Back view" },
+		{ id: "tilt", label: "Tilt view" },
+		{ id: "side", label: "Side view" }
 	];
 	const activeColorValue = customColorHex || currentTheme?.colorHex || "#0a0a0c";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -58747,7 +58782,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 				"aria-label": "Camera views",
 				"aria-expanded": isBarOpen,
 				className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
 			}),
 			isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				ref: menuRef,
@@ -58759,7 +58794,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button", title: view.label, "aria-label": view.label, "aria-pressed": selected,
 						onClick: (e) => { e.stopPropagation(); onSelectView(view.id); },
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(view.icon, { className: "w-5 h-5", "aria-hidden": true })
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CarViewIcon, { view: view.id })
 					}, view.id);
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
@@ -59667,50 +59702,37 @@ function formatFactoryTrip(raw, kind) {
 	if (unit > 1 || value === (kind === "distance" ? 536870911 : 65535)) return "--";
 	return `${value} ${kind === "speed" ? unit ? "mph" : "km/h" : unit ? "mi" : "km"}`;
 }
-function formatFactoryService(raw, days = false) {
+function formatFactoryService(raw) {
 	if (!Number.isInteger(raw) || raw < 0 || raw > 2147483647) return "--";
-	if (days) {
-		const status = raw >>> 24;
-		return status === 1 || status === 2 ? `${raw & 65535} days ${status === 2 ? "overdue" : "remaining"}` : "--";
-	}
 	const reading = decodeCandidateOil(raw);
 	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
 }
 var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = false }) => {
-	const [page, setPage] = (0, import_react.useState)(0);
-	const touchStart = (0, import_react.useRef)(null);
+	const [period, setPeriod] = (0, import_react.useState)("start");
 	const data = snapshot.syuBound ? snapshot.factoryInfo : {};
-	const rows = page === 0 ? [
-		["Average fuel", formatFactoryTrip(data["97"], "fuel")],
-		["Cruising range", formatFactoryTrip(data["98"], "range")],
-		["Running mileage", formatFactoryTrip(data["99"], "distance")],
-		["Elapsed time", formatFactoryTrip(data["100"], "time")],
-		["Average speed", formatFactoryTrip(data["101"], "speed")]
-	] : [
-		["Inspection distance", formatFactoryService(data["168"])],
-		["Inspection time", formatFactoryService(data["167"], true)],
-		["Oil service distance", formatFactoryService(data["170"])],
-		["Oil service time", formatFactoryService(data["169"], true)]
+	const firstCode = period === "refuel" ? 107 : 97;
+	const rows = [
+		["Average fuel", formatFactoryTrip(data[firstCode], "fuel")],
+		["Cruising range", formatFactoryTrip(data[firstCode + 1], "range")],
+		["Running mileage", formatFactoryTrip(data[firstCode + 2], "distance")],
+		["Elapsed time", formatFactoryTrip(data[firstCode + 3], "time")],
+		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
+		["Oil service distance", formatFactoryService(data["170"])]
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: `vehicle-info ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
-		"aria-label": "Vehicle information",
-		onTouchStart: (event) => { touchStart.current = event.touches[0]?.clientX ?? null; },
-		onTouchEnd: (event) => {
-			const end = event.changedTouches[0]?.clientX;
-			if (touchStart.current !== null && end !== void 0 && Math.abs(end - touchStart.current) > 40) setPage(end < touchStart.current ? 1 : 0);
-			touchStart.current = null;
-		},
+		"aria-label": "Car info",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-tabs", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": page === 0, onClick: () => setPage(0), children: "Trip" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": page === 1, onClick: () => setPage(1), children: "Maintenance" })
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "start", onClick: () => setPeriod("start"), children: "Since start" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "refuel", onClick: () => setPeriod("refuel"), children: "Since refuel" })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "vehicle-info-reading",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value })]
 			}, label)) }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: snapshot.syuBound ? "Since start · last received · verify on vehicle" : "Vehicle data unavailable" })
+			!snapshot.syuBound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Vehicle data unavailable" })
 		]
 	});
 });
@@ -60261,13 +60283,20 @@ function App() {
 	const [showModelPickerModal, setShowModelPickerModal] = (0, import_react.useState)(false);
 	const [activeView, setActiveView] = (0, import_react.useState)("tilt");
 	const [viewNonce, setViewNonce] = (0, import_react.useState)(0);
+	const [infoOpen, setInfoOpen] = (0, import_react.useState)(() => localStorage.getItem("seat_info_open") === "true" || localStorage.getItem("aerodrive_app_mode") === "info");
 	const [appMode, setAppMode] = (0, import_react.useState)(() => {
 		const saved = localStorage.getItem("aerodrive_app_mode");
-		return saved === "road" || saved === "info" ? saved : "showroom";
+		return saved === "road" ? "road" : "showroom";
 	});
+	(0, import_react.useEffect)(() => {
+		if (localStorage.getItem("aerodrive_app_mode") === "info") {
+			localStorage.setItem("aerodrive_app_mode", "showroom");
+			localStorage.setItem("seat_info_open", "true");
+		}
+	}, []);
 	const handleToggleAppMode = (0, import_react.useCallback)(() => {
 		setAppMode((prev) => {
-			const next = prev === "showroom" ? "road" : prev === "road" ? "info" : "showroom";
+			const next = prev === "showroom" ? "road" : "showroom";
 			localStorage.setItem("aerodrive_app_mode", next);
 			if (next === "road") setControlsVisible(false);
 			return next;
@@ -60277,6 +60306,13 @@ function App() {
 		setAppMode(mode);
 		localStorage.setItem("aerodrive_app_mode", mode);
 		if (mode === "road") setControlsVisible(false);
+	}, []);
+	const handleToggleInfo = (0, import_react.useCallback)(() => {
+		setInfoOpen((prev) => {
+			const next = !prev;
+			localStorage.setItem("seat_info_open", String(next));
+			return next;
+		});
 	}, []);
 	const handleCarPlayShortcut = (0, import_react.useCallback)(() => {
 		if (window.AeroDriveNative?.isNativeApk?.()) window.AeroDriveNative.openCarPlayShortcut();
@@ -60637,6 +60673,7 @@ function App() {
 				activeView,
 				viewNonce,
 				appMode,
+				infoOpen,
 				heading,
 				speed: sceneSpeed,
 				speedUnit,
@@ -60650,7 +60687,7 @@ function App() {
 				onToggleUI: handleToggleUI,
 				onLoadStatusChange: handleLoadStatusChange
 			}),
-			appMode === "info" && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
+			infoOpen && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
 				isDayMode,
 				viewsOpen: quickMenuOpen
@@ -60705,6 +60742,8 @@ function App() {
 				onSetDayMode: handleSetDayMode,
 				appMode,
 				onToggleAppMode: handleToggleAppMode,
+				infoOpen,
+				onToggleInfo: handleToggleInfo,
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
