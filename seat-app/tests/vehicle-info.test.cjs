@@ -4,13 +4,11 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
-let page = 0;
-const touch = { current: null };
+let period = "start";
 const context = {
   import_react: {
     memo: component => component,
-    useState: () => [page, next => { page = next; }],
-    useRef: () => touch
+    useState: () => [period, next => { period = next; }]
   },
   import_jsx_runtime: {
     jsx: (type, props) => ({ type, props }),
@@ -36,33 +34,43 @@ assert.strictEqual(context.formatFactoryTrip(65535, "fuel"), "--");
 assert.strictEqual(context.formatFactoryTrip(null, "speed"), "--");
 assert.strictEqual(context.formatFactoryTrip(-1, "time"), "--");
 assert.strictEqual(context.formatFactoryService((1 << 24) | 50), "5,000 km remaining");
-assert.strictEqual(context.formatFactoryService((2 << 24) | 10, true), "10 days overdue");
+assert.strictEqual(context.formatFactoryService((2 << 24) | 10), "1,000 km overdue");
 assert.strictEqual(context.formatFactoryService(0), "--");
 
-const snapshot = { syuBound: true, factoryInfo: { 97: (1 << 29) | 177, 100: 43, 170: (1 << 24) | 50 } };
+const snapshot = { syuBound: true, factoryInfo: { 97: (1 << 29) | 177, 100: 43, 107: (1 << 29) | 123, 108: 300, 109: 99, 110: 61, 111: 55, 170: (1 << 24) | 50 } };
 let panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
-let rows = panel.props.children[1].props.children;
+let rows = panel.props.children[2].props.children;
+assert.strictEqual(panel.props.children[0].props.children, "Car info");
 assert.strictEqual(rows[0].props.children[1].props.children, "17.7 km/L");
-panel.props.onTouchStart({ touches: [{ clientX: 200 }] });
-panel.props.onTouchEnd({ changedTouches: [{ clientX: 100 }] });
-assert.strictEqual(page, 1);
+assert.strictEqual(rows.length, 6);
+assert.strictEqual(rows[5].props.children[0].props.children, "Oil service distance");
+assert.strictEqual(rows[5].props.children[1].props.children, "5,000 km remaining");
+assert.strictEqual(panel.props.onTouchStart, undefined);
+assert.strictEqual(panel.props.onTouchEnd, undefined);
+assert.strictEqual(panel.props.children[1].props.children[0].props["aria-pressed"], true);
+panel.props.children[1].props.children[1].props.onClick();
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
-rows = panel.props.children[1].props.children;
-assert.strictEqual(rows[2].props.children[1].props.children, "5,000 km remaining");
-panel.props.children[0].props.children[0].props.onClick();
-assert.strictEqual(page, 0);
+rows = panel.props.children[2].props.children;
+assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
+assert.deepStrictEqual(Array.from(rows, row => row.props.children[1].props.children), ["12.3 km/L", "300 km", "99 km", "1h 01m", "55 km/h", "5,000 km remaining"]);
+panel.props.children[1].props.children[0].props.onClick();
+assert.strictEqual(period, "start");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, isDayMode: false });
-assert.strictEqual(panel.props.children[1].props.children[0].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[2].props.children[0].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "--");
+const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
+const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
+assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
 
 const calls = [];
 const camera = {
   setViewOffset: (...args) => calls.push(args),
   clearViewOffset: () => calls.push("clear")
 };
-context.setInfoCameraOffset(camera, 1000, 500, "info");
+context.setInfoCameraOffset(camera, 1000, 500, true);
 assert.deepStrictEqual(calls[0], [1000, 500, 240, 0, 1000, 500]);
-context.setInfoCameraOffset(camera, 1000, 500, "road");
-context.setInfoCameraOffset(camera, 500, 1000, "info");
+context.setInfoCameraOffset(camera, 1000, 500, false);
+context.setInfoCameraOffset(camera, 500, 1000, true);
 assert.deepStrictEqual(calls.slice(1), ["clear", "clear"]);
 
 let menuOpen = true;
@@ -78,21 +86,23 @@ const menuContext = {
   },
   import_jsx_runtime: context.import_jsx_runtime,
   useShortcutsReady: () => false,
-  Eye: "eye", Camera: "camera", Compass: "compass", MoveHorizontal: "side",
-  SlidersHorizontal: "sliders", RotateCw: "rotate"
+  Car: "car", RotateCw: "rotate"
 };
-const menuStart = source.indexOf("var QuickViewBar =");
+const menuStart = source.indexOf("function CarViewIcon(");
 const menuEnd = source.indexOf("\n// src/", menuStart);
 assert(menuStart >= 0 && menuEnd > menuStart);
 vm.createContext(menuContext);
 vm.runInContext(source.slice(menuStart, menuEnd), menuContext);
 const menuProps = {
-  currentTheme: { colorHex: "#000" }, activeView: "tilt", appMode: "info", autoRotate: false,
+  currentTheme: { colorHex: "#000" }, activeView: "tilt", appMode: "showroom", autoRotate: false,
   onSelectView: view => { selectedView = view; }, onToggleAutoRotate: () => { rotationToggles++; }, onMenuStateChange() {}
 };
 const menu = menuContext.QuickViewBar(menuProps);
 const [viewButtons, rotationButton] = menu.props.children[1].props.children;
 assert.deepStrictEqual(Array.from(viewButtons, button => button.props["aria-label"]), ["Front view", "Back view", "Tilt view", "Side view"]);
+assert.deepStrictEqual(Array.from(viewButtons, button => button.props.children.props.view), ["front", "back", "tilt", "side"]);
+const iconPaths = Array.from(viewButtons, button => menuContext.CarViewIcon(button.props.children.props).props.children.map(path => path.props.d).join(" "));
+assert.strictEqual(new Set(iconPaths).size, 4, "each view should have distinct car artwork");
 assert.strictEqual(viewButtons[2].props["aria-pressed"], true);
 viewButtons[3].props.onClick({ stopPropagation() {} });
 assert.strictEqual(selectedView, "side");
@@ -106,4 +116,48 @@ const roadMenu = menuContext.QuickViewBar({ ...menuProps, appMode: "road" });
 assert.strictEqual(roadMenu.props.children[1].props.children[1].props.disabled, true);
 menu.props.children[0].props.onClick({ stopPropagation() {} });
 assert.strictEqual(menuOpen, false);
+
+const stateStart = source.indexOf('\tconst [infoOpen, setInfoOpen]');
+const stateEnd = source.indexOf("\n\tconst handleCarPlayShortcut", stateStart);
+assert(stateStart >= 0 && stateEnd > stateStart);
+function createModeState(saved) {
+  const values = { ...saved };
+  const states = [];
+  const stateContext = {
+    localStorage: {
+      getItem: key => values[key] ?? null,
+      setItem: (key, value) => { values[key] = value; }
+    },
+    setControlsVisible() {},
+    import_react: {
+      useState: initial => {
+        const cell = { value: initial() };
+        states.push(cell);
+        return [cell.value, update => { cell.value = typeof update === "function" ? update(cell.value) : update; }];
+      },
+      useCallback: fn => fn,
+      useEffect: fn => fn()
+    }
+  };
+  vm.createContext(stateContext);
+  vm.runInContext(`(function () { ${source.slice(stateStart, stateEnd)}; this.actions = { handleToggleInfo, handleToggleAppMode, handleSelectAppMode }; }).call(this);`, stateContext);
+  return { values, states, actions: stateContext.actions };
+}
+for (const initialMode of ["road", "showroom"]) {
+  const state = createModeState({ aerodrive_app_mode: initialMode });
+  state.actions.handleToggleInfo();
+  assert.strictEqual(state.states[0].value, true);
+  assert.strictEqual(state.states[1].value, initialMode, "Info must preserve the current scene");
+  state.actions.handleToggleInfo();
+  assert.strictEqual(state.states[0].value, false);
+  assert.strictEqual(state.states[1].value, initialMode);
+  state.actions.handleToggleAppMode();
+  assert.strictEqual(state.states[1].value, initialMode === "road" ? "showroom" : "road");
+}
+const legacy = createModeState({ aerodrive_app_mode: "info" });
+assert.strictEqual(legacy.states[0].value, true);
+assert.strictEqual(legacy.states[1].value, "showroom");
+assert.strictEqual(legacy.values.aerodrive_app_mode, "showroom");
+legacy.actions.handleToggleInfo();
+assert.strictEqual(legacy.values.seat_info_open, "false");
 console.log("Vehicle info checks passed");

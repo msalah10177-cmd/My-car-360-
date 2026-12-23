@@ -1,4 +1,12 @@
-# SEAT v1.0.64
+# SEAT v1.0.65
+
+- Adds a separate car-icon Info button to the bottom bar. Info retains the current 3D or Road scene; the mode button switches only between those two scenes.
+- Uses car-angle icons for the front, back, tilt and side camera views, and adjusts dock spacing for the extra button.
+- Replaces the swipeable maintenance page with oil-service distance in Car info, with selectable since-start and since-refuel trip readings.
+
+Vehicle readings and units should be compared with the factory display while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.64
 
 - Adds an auto-rotation on/off icon to the camera views menu. It shares the saved rotation setting with Settings and is disabled in Road mode.
 

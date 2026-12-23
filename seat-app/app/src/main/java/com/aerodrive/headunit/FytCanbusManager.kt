@@ -32,7 +32,7 @@ class FytCanbusManager(
         private const val SOUND_COMMAND_VOLUME = 0
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
-        private val INFO_CODES = listOf(97, 98, 99, 100, 101, 167, 168, 169, 170)
+        private val INFO_CODES = listOf(97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 167, 168, 169, 170)
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()

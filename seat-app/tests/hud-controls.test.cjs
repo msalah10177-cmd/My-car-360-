@@ -24,7 +24,7 @@ const context = {
     jsxs: (type, props) => ({ type, props })
   },
   window: {},
-  Box: "Box", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
+  Box: "Box", Car: "Car", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
@@ -47,17 +47,19 @@ assert(context.getHudGlassDayTint("#ff0000").endsWith(", 0.86)"), "day glass sho
 assert(!/backdrop-filter\s*:/.test(hudCss), "HUD glass should not require live blur");
 let modes = 0;
 let settings = 0;
+let infoToggles = 0;
 const quickViews = { type: "quickViews" };
 const hud = context.ClockHUD({
   currentTheme: { accentTextColor: "#fff" },
   showSpeedometer: false,
   quickViews,
   onToggleAppMode: () => modes++,
+  onToggleInfo: () => infoToggles++,
   onToggleSettings: () => settings++
 });
 const dock = hud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert(dock);
-assert.strictEqual(dock.props.children.length, 5);
+assert.strictEqual(dock.props.children.length, 6);
 assert.strictEqual(dock.props.children[0], quickViews);
 const nativeHud = context.ClockHUD({
   currentTheme: { accentTextColor: "#fff" },
@@ -66,11 +68,12 @@ const nativeHud = context.ClockHUD({
   volumeSound: { available: true, volume: 12, muted: false },
   onVolumeCommand() {},
   onToggleAppMode() {},
+  onToggleInfo() {},
   onToggleSettings() {}
 });
 const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
-assert.strictEqual(nativeDock.props.children[3], quickViews, "Quick Views should be between mode and settings");
+assert.strictEqual(nativeDock.props.children[4], quickViews, "Quick Views should be between info and settings");
 const modeContainer = dock.props.children[2];
 assert(modeContainer.props.className.includes("hud-mode-container"));
 const mode = modeContainer.props.children[1];
@@ -83,12 +86,19 @@ const hudWithRange = context.ClockHUD({
 });
 const rangeDock = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert.strictEqual(rangeDock.props.children[2].props.children[0], rangeElement, "range should be anchored to the mode button");
-const settingsButton = dock.props.children[4];
+const infoButton = dock.props.children[3];
+const settingsButton = dock.props.children[5];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
 mode.props.onClick(event);
 assert.strictEqual(modes, 1);
 assert.strictEqual(mode.props.onPointerDown, undefined, "mode must not have a hold-to-leave action");
 assert.strictEqual(mode.props.children.length, 2, "mode must not contain the launcher icon");
+assert.strictEqual(infoButton.props["aria-label"], "Vehicle info");
+assert.strictEqual(infoButton.props["aria-pressed"], false);
+infoButton.props.onClick(event);
+assert.strictEqual(infoToggles, 1);
+const openInfo = context.ClockHUD({ currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false, infoOpen: true, onToggleInfo() {} });
+assert.strictEqual(openInfo.props.children.find(child => child && child.props.className?.includes("hud-dock ")).props.children[3].props["aria-pressed"], true);
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
