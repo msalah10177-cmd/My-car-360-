@@ -445,6 +445,8 @@
   gap: 4px;
   padding: 5px;
   border-radius: 18px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
 }
 
 .hud-view-menu button {
@@ -457,6 +459,11 @@
 
 .hud-view-menu button[aria-pressed="true"] {
   background: rgba(34, 211, 238, .3);
+}
+
+.hud-view-menu button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 
 @media (max-height: 360px) {
