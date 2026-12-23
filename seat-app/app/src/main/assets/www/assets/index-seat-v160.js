@@ -58706,7 +58706,7 @@ function useShortcutsReady(loading) {
 	}, [loading]);
 	return !loading && shortcutsReady;
 }
-var QuickViewBar = import_react.memo(({ activeView, onSelectView, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
+var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const shortcutsReady = useShortcutsReady(loading);
 	const containerRef = (0, import_react.useRef)(null);
@@ -58749,19 +58749,27 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, currentTheme, 
 				className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
 			}),
-			isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				ref: menuRef,
 				className: `hud-view-menu hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 				role: "group",
 				"aria-label": "Camera views",
-				children: views.map((view) => {
+				children: [views.map((view) => {
 					const selected = activeView === view.id || view.id === "side" && activeView === "side-left";
 					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button", title: view.label, "aria-label": view.label, "aria-pressed": selected,
 						onClick: (e) => { e.stopPropagation(); onSelectView(view.id); },
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(view.icon, { className: "w-5 h-5", "aria-hidden": true })
 					}, view.id);
-				})
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					title: appMode === "road" ? "Auto-rotation unavailable in Road mode" : "Auto-rotation",
+					"aria-label": "Auto-rotation",
+					"aria-pressed": autoRotate,
+					disabled: appMode === "road",
+					onClick: (e) => { e.stopPropagation(); onToggleAutoRotate(); },
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCw, { className: "w-5 h-5", "aria-hidden": true })
+				})]
 			}),
 		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
@@ -60711,6 +60719,9 @@ function App() {
 				}),
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					loading,
+					appMode,
+					autoRotate,
+					onToggleAutoRotate: handleToggleAutoRotate,
 					onMenuStateChange: setQuickMenuOpen,
 					onReturnHome: handleCarPlayShortcut,
 					onStorageError: () => showToast("Could not save shortcut position", "error"),

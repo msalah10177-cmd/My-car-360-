@@ -67,6 +67,7 @@ assert.deepStrictEqual(calls.slice(1), ["clear", "clear"]);
 
 let menuOpen = true;
 let selectedView;
+let rotationToggles = 0;
 const menuContext = {
   import_react: {
     memo: component => component,
@@ -78,22 +79,31 @@ const menuContext = {
   import_jsx_runtime: context.import_jsx_runtime,
   useShortcutsReady: () => false,
   Eye: "eye", Camera: "camera", Compass: "compass", MoveHorizontal: "side",
-  SlidersHorizontal: "sliders"
+  SlidersHorizontal: "sliders", RotateCw: "rotate"
 };
 const menuStart = source.indexOf("var QuickViewBar =");
 const menuEnd = source.indexOf("\n// src/", menuStart);
 assert(menuStart >= 0 && menuEnd > menuStart);
 vm.createContext(menuContext);
 vm.runInContext(source.slice(menuStart, menuEnd), menuContext);
-const menu = menuContext.QuickViewBar({
-  currentTheme: { colorHex: "#000" }, activeView: "tilt",
-  onSelectView: view => { selectedView = view; }, onMenuStateChange() {}
-});
-const viewButtons = menu.props.children[1].props.children;
+const menuProps = {
+  currentTheme: { colorHex: "#000" }, activeView: "tilt", appMode: "info", autoRotate: false,
+  onSelectView: view => { selectedView = view; }, onToggleAutoRotate: () => { rotationToggles++; }, onMenuStateChange() {}
+};
+const menu = menuContext.QuickViewBar(menuProps);
+const [viewButtons, rotationButton] = menu.props.children[1].props.children;
 assert.deepStrictEqual(Array.from(viewButtons, button => button.props["aria-label"]), ["Front view", "Back view", "Tilt view", "Side view"]);
 assert.strictEqual(viewButtons[2].props["aria-pressed"], true);
 viewButtons[3].props.onClick({ stopPropagation() {} });
 assert.strictEqual(selectedView, "side");
+assert.strictEqual(rotationButton.props["aria-pressed"], false);
+assert.strictEqual(rotationButton.props.disabled, false);
+rotationButton.props.onClick({ stopPropagation() {} });
+assert.strictEqual(rotationToggles, 1);
+const enabledMenu = menuContext.QuickViewBar({ ...menuProps, autoRotate: true });
+assert.strictEqual(enabledMenu.props.children[1].props.children[1].props["aria-pressed"], true);
+const roadMenu = menuContext.QuickViewBar({ ...menuProps, appMode: "road" });
+assert.strictEqual(roadMenu.props.children[1].props.children[1].props.disabled, true);
 menu.props.children[0].props.onClick({ stopPropagation() {} });
 assert.strictEqual(menuOpen, false);
 console.log("Vehicle info checks passed");

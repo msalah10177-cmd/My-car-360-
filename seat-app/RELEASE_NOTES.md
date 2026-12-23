@@ -1,4 +1,10 @@
-# SEAT v1.0.63
+# SEAT v1.0.64
+
+- Adds an auto-rotation on/off icon to the camera views menu. It shares the saved rotation setting with Settings and is disabled in Road mode.
+
+Vehicle readings and units should be compared with the factory display while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.63
 
 - Adds Info mode with a rotatable vehicle, trip information and a swipeable maintenance page. The usual dashboard, wallpaper, dock and shortcuts remain available.
 - Replaces the quick-view bar with a right-side vertical menu of front, back, tilt and side icons. Wallpaper and rotation controls remain in Settings.
