@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">SEAT Split</string>
+    <string name="accessibility_description">Opens SEAT and your selected CarLink app in split screen. Reads window information only to control and check the layout; no information is collected or sent.</string>
+</resources>
