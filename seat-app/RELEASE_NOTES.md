@@ -1,4 +1,13 @@
-# SEAT v1.0.61
+# SEAT v1.0.62
+
+- Select SEAT as the default Android home app in the head unit settings. Double-tap the 3D car to invoke Android Home.
+- The CarPlay shortcut opens AB Launcher if installed, or lets you choose and remember another app. It does not configure split-screen; Android and the head unit determine whether AB remains visible or in the background.
+- Removes Open SEAT on wake and the CANBus speed capture; normal vehicle data and GPS speed remain unchanged.
+- Makes day and night widgets more opaque and wallpaper-tinted without live blur.
+
+Test Home, split-screen and the double-tap on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.61
 
 - The temperature now uses the car's outside-temperature signal (CANBus 107, raw × 0.5) when the vehicle reports it, shown to 0.1°C. It falls back to the forecast/estimate only if the signal is absent. This signal is still unverified on every model; report if it differs from the dashboard.
 - New Headunit setting "Open SEAT on wake" brings SEAT to the front after the head unit wakes from sleep or boots. It needs the Display over other apps permission, which the toggle requests. Some head units wake without sending the standard screen-on broadcast, so this may not work on every unit.

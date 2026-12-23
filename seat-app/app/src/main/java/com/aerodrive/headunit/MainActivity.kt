@@ -379,61 +379,6 @@ class MainActivity : ComponentActivity() {
         fun getCanbusJson(): String = canbusManager.buildJsonSnapshot()
 
         @JavascriptInterface
-        fun startSpeedDiagnostic(): Boolean = canbusManager.startSpeedDiagnostic()
-
-        @JavascriptInterface
-        fun readSpeedDiagnostic(): String = canbusManager.readSpeedDiagnostic()
-
-        @JavascriptInterface
-        fun stopSpeedDiagnostic() = canbusManager.stopSpeedDiagnostic()
-
-        @JavascriptInterface
-        fun shareSpeedDiagnostic(report: String): Boolean {
-            if (report.isEmpty() || report.length > 200_000) {
-                Log.w("AeroDrive", "Invalid speed diagnostic report size")
-                return false
-            }
-            runOnUiThread {
-                try {
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "SEAT speed diagnostic")
-                        .putExtra(Intent.EXTRA_TEXT, report)
-                    startActivity(Intent.createChooser(send, "Share speed diagnostic"))
-                } catch (error: ActivityNotFoundException) {
-                    Log.e("AeroDrive", "No application can share speed diagnostic", error)
-                    Toast.makeText(this@MainActivity, "No app available to share the capture", Toast.LENGTH_LONG).show()
-                } catch (error: SecurityException) {
-                    Log.e("AeroDrive", "Sharing speed diagnostic was denied", error)
-                    Toast.makeText(this@MainActivity, "Could not share the capture", Toast.LENGTH_LONG).show()
-                }
-            }
-            return true
-        }
-
-        @JavascriptInterface
-        fun isWakeLaunchEnabled(): Boolean =
-            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-                .getBoolean(WakeLaunchReceiver.KEY_OPEN_ON_WAKE, false)
-
-        @JavascriptInterface
-        fun setWakeLaunchEnabled(enabled: Boolean) {
-            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-                .putBoolean(WakeLaunchReceiver.KEY_OPEN_ON_WAKE, enabled).apply()
-            if (enabled && !Settings.canDrawOverlays(this@MainActivity)) {
-                runOnUiThread {
-                    Toast.makeText(this@MainActivity, "Allow SEAT to display over other apps for wake launch", Toast.LENGTH_LONG).show()
-                    try {
-                        startActivity(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
-                        )
-                    } catch (error: ActivityNotFoundException) {
-                        Log.w("AeroDrive", "Overlay permission settings unavailable", error)
-                    }
-                }
-            }
-        }
-
-        @JavascriptInterface
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
 
         @JavascriptInterface
@@ -452,6 +397,11 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this@MainActivity, "Could not open home screen", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+
+        @JavascriptInterface
+        fun openCarPlayShortcut() {
+            runOnUiThread { openCarPlayApp() }
         }
 
         @JavascriptInterface
@@ -1467,6 +1417,65 @@ class MainActivity : ComponentActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun openCarPlayApp() {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        val saved = preferences.getString("carplay_shortcut_package", null)
+        val target = saved ?: "com.aibox.launcher"
+        val intent = packageManager.getLaunchIntentForPackage(target)
+        if (intent == null) {
+            if (saved != null) {
+                preferences.edit().remove("carplay_shortcut_package").apply()
+                Toast.makeText(this, "Saved app is unavailable. Choose another app.", Toast.LENGTH_LONG).show()
+            }
+            showCarPlayAppPicker()
+            return
+        }
+        launchCarPlayApp(target, intent)
+    }
+
+    private fun showCarPlayAppPicker() {
+        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val apps = packageManager.queryIntentActivities(query, 0)
+            .mapNotNull { result ->
+                val info = result.activityInfo ?: return@mapNotNull null
+                if (info.packageName == packageName) return@mapNotNull null
+                LaunchableApp(info.packageName, result.loadLabel(packageManager).toString().ifBlank { info.packageName })
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+        if (apps.isEmpty()) {
+            Toast.makeText(this, "No launchable apps were found", Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Choose CarPlay shortcut app")
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
+                val app = apps[index]
+                val intent = packageManager.getLaunchIntentForPackage(app.packageName)
+                if (intent == null) {
+                    Toast.makeText(this, "${app.label} is unavailable", Toast.LENGTH_LONG).show()
+                } else {
+                    launchCarPlayApp(app.packageName, intent)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun launchCarPlayApp(packageName: String, intent: Intent) {
+        try {
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                .putString("carplay_shortcut_package", packageName).apply()
+        } catch (error: ActivityNotFoundException) {
+            Log.w("AeroDrive", "Could not open $packageName", error)
+            Toast.makeText(this, "Could not open the selected app", Toast.LENGTH_LONG).show()
+        } catch (error: SecurityException) {
+            Log.e("AeroDrive", "Not allowed to open $packageName", error)
+            Toast.makeText(this, "Not allowed to open the selected app", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun openSavedAppOrPicker() {

@@ -7,7 +7,7 @@
 }
 
 .hud-surface-day {
-  background-color: var(--hud-glass-day, rgba(226, 242, 250, .72));
+  background-color: var(--hud-glass-day, rgba(145, 150, 156, .86));
   background-image:
     linear-gradient(180deg, rgba(255, 255, 255, .28), transparent 48%, rgba(var(--hud-glass-highlight, 160, 180, 195), .24)),
     linear-gradient(125deg, rgba(var(--hud-glass-highlight, 160, 180, 195), .25), transparent 55%);
@@ -16,7 +16,7 @@
 }
 
 .hud-surface-night {
-  background-color: var(--hud-glass-night, rgba(20, 29, 42, .5));
+  background-color: var(--hud-glass-night, rgba(20, 29, 42, .78));
   background-image:
     linear-gradient(180deg, rgba(var(--hud-glass-highlight, 52, 66, 87), .32), transparent 48%, rgba(var(--hud-glass-highlight, 52, 66, 87), .18)),
     linear-gradient(125deg, rgba(var(--hud-glass-highlight, 52, 66, 87), .2), transparent 55%);

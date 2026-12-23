@@ -7,13 +7,11 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import com.syu.ipc.IModuleCallback
 import com.syu.ipc.IRemoteModule
 import com.syu.ipc.IRemoteToolkit
 import org.json.JSONObject
-import org.json.JSONArray
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -37,9 +35,6 @@ class FytCanbusManager(
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
-    private data class DiagnosticValue(val receivedAt: Long, val ints: List<Int>, val floats: List<Double>)
-    private val diagnosticData = ConcurrentHashMap<Int, DiagnosticValue>()
-    @Volatile private var diagnosticStart: Long? = null
     private val preferences = context.getSharedPreferences("vehicle_state", Context.MODE_PRIVATE)
     @Volatile
     private var lastKnownFuelRangeKm: Int? =
@@ -67,17 +62,6 @@ class FytCanbusManager(
 
     private val canbusCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
-            val started = diagnosticStart
-            if (started != null && isSyuBound && updateCode in 0..255) {
-                val now = SystemClock.elapsedRealtime()
-                if (now - started <= 300_000) {
-                    diagnosticData[updateCode] = DiagnosticValue(
-                        now,
-                        ints?.take(16) ?: emptyList(),
-                        flts?.take(16)?.filter { it.isFinite() }?.map { it.toDouble() } ?: emptyList()
-                    )
-                }
-            }
             val value = ints?.firstOrNull() ?: return
             val prev = canbusData.put(updateCode, value)
             if (prev == null || prev != value) {
@@ -88,44 +72,6 @@ class FytCanbusManager(
                 scheduleDispatch()
             }
         }
-    }
-
-    @Synchronized
-    fun startSpeedDiagnostic(): Boolean {
-        if (!isSyuBound || canbusModule == null) return false
-        diagnosticStart = null
-        diagnosticData.clear()
-        diagnosticStart = SystemClock.elapsedRealtime()
-        return true
-    }
-
-    @Synchronized
-    fun readSpeedDiagnostic(): String {
-        val now = SystemClock.elapsedRealtime()
-        val started = diagnosticStart
-        val active = started != null && isSyuBound && now - started <= 300_000
-        val root = JSONObject()
-        root.put("active", active)
-        if (!active) return root.toString()
-        val startTime = started ?: return root.toString()
-        root.put("elapsedMs", now - startTime)
-        val values = JSONObject()
-        for ((code, value) in diagnosticData.entries.sortedBy { it.key }) {
-            if (value.receivedAt < startTime) continue
-            val item = JSONObject()
-            item.put("ageMs", maxOf(0, now - value.receivedAt))
-            item.put("ints", JSONArray(value.ints))
-            item.put("floats", JSONArray(value.floats))
-            values.put(code.toString(), item)
-        }
-        root.put("canbus", values)
-        return root.toString()
-    }
-
-    @Synchronized
-    fun stopSpeedDiagnostic() {
-        diagnosticStart = null
-        diagnosticData.clear()
     }
 
     private val mainCallback = object : IModuleCallback.Stub() {
@@ -261,7 +207,6 @@ class FytCanbusManager(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             isSyuBound = false
-            stopSpeedDiagnostic()
             canbusData.remove(170)
             canbusData.remove(108)
             clearSoundModule()
@@ -293,7 +238,6 @@ class FytCanbusManager(
 
     fun stop() {
         isStarted = false
-        stopSpeedDiagnostic()
         canbusData.remove(170)
         canbusData.remove(108)
         mainHandler.removeCallbacksAndMessages(null)
