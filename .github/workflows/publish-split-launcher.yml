@@ -1,14 +1,13 @@
-name: Publish SEAT Split test APK
+name: Build SEAT Split test APK
 
 on:
   push:
     branches:
       - "split-launcher/**"
-    tags:
-      - "split-launcher-v*"
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish:
@@ -29,21 +28,9 @@ jobs:
         run: |
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           gradle assembleDebug --no-daemon --max-workers=2
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-Split-${GITHUB_REF_NAME}-debug.apk"
-          cd "$RUNNER_TEMP"
-          sha256sum "SEAT-Split-${GITHUB_REF_NAME}-debug.apk" > "SEAT-Split-${GITHUB_REF_NAME}-debug.apk.sha256"
-      - name: Publish launcher release without changing the latest SEAT release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+      - name: Upload launcher APK
+        uses: actions/upload-artifact@v4
         with:
-          name: SEAT Split ${{ github.ref_name }} (Test APK)
-          make_latest: false
-          body: |
-            Separate debug-signed test launcher for SEAT and the installed CarLink app. Does not update SEAT.
-
-            Enable the SEAT Split accessibility service and choose CarLink in the launcher. Exit any existing split screen before starting. On later launches, the app attempts the split automatically.
-
-            Android controls the divider and system bars; full screen and 50/50 sizing are not guaranteed. This build requires testing on the target head unit. If it fails, use the head unit's manual split screen.
-          files: |
-            ${{ runner.temp }}/SEAT-Split-${{ github.ref_name }}-debug.apk
-            ${{ runner.temp }}/SEAT-Split-${{ github.ref_name }}-debug.apk.sha256
+          name: SEAT-Split-debug
+          path: split-launcher/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
