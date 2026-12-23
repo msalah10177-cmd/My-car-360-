@@ -40,6 +40,7 @@ jobs:
           node tests/door-alert-position.test.cjs
           node tests/hud-controls.test.cjs
           node tests/launcher-gesture.test.cjs
+          node tests/vehicle-info.test.cjs
 
       - name: Build debug APK
         working-directory: seat-app

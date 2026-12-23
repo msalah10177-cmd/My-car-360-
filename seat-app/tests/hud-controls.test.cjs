@@ -92,28 +92,6 @@ assert.strictEqual(mode.props.children.length, 2, "mode must not contain the lau
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
-const homeStart = source.indexOf("\tconst handleReturnHome = ");
-const homeEnd = source.indexOf("\n\tconst emptyUploadInputRef", homeStart);
-assert(homeStart >= 0 && homeEnd > homeStart);
-let homeLaunches = 0;
-const fallbackCalls = [];
-const homeContext = {
-  import_react: { useCallback: fn => fn },
-  window: { AeroDriveNative: { isNativeApk: () => true, openHomeScreen: () => homeLaunches++ } },
-  setAppMode: value => fallbackCalls.push(["mode", value]),
-  setControlsVisible: value => fallbackCalls.push(["controls", value]),
-  setActiveView: value => fallbackCalls.push(["view", value]),
-  setViewNonce: fn => fallbackCalls.push(["nonce", fn(1)]),
-  localStorage: { setItem: (key, value) => fallbackCalls.push([key, value]) }
-};
-vm.createContext(homeContext);
-vm.runInContext(source.slice(homeStart, homeEnd) + "\nthis.goHome = handleReturnHome;", homeContext);
-homeContext.goHome();
-assert.strictEqual(homeLaunches, 1, "launcher shortcut should open the native home screen");
-assert.deepStrictEqual(fallbackCalls, [], "opening home must preserve the current view");
-homeContext.window.AeroDriveNative = undefined;
-homeContext.goHome();
-assert(fallbackCalls.some(([key, value]) => key === "view" && value === "tilt"), "browser fallback should remain unchanged");
 const nativeActivity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const homeBridge = nativeActivity.slice(nativeActivity.indexOf("fun openHomeScreen()"), nativeActivity.indexOf("fun openAppPicker()"));
 assert(homeBridge.includes("Intent.ACTION_MAIN") && homeBridge.includes("Intent.CATEGORY_HOME"), "native shortcut must launch the Android home intent");

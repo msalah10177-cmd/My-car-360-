@@ -1,4 +1,12 @@
-# SEAT v1.0.62
+# SEAT v1.0.63
+
+- Adds Info mode with a rotatable vehicle, trip information and a swipeable maintenance page. The usual dashboard, wallpaper, dock and shortcuts remain available.
+- Replaces the quick-view bar with a right-side vertical menu of front, back, tilt and side icons. Wallpaper and rotation controls remain in Settings.
+- Removes the double-tap-to-Home action from the 3D vehicle.
+
+Vehicle readings and units depend on the CANBus profile and may be the last received values rather than live data. Compare them with the factory display while parked; opening the vehicle-settings app may be necessary to receive them. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.62
 
 - Select SEAT as the default Android home app in the head unit settings. Double-tap the 3D car to invoke Android Home.
 - The CarPlay shortcut opens AB Launcher if installed, or lets you choose and remember another app. It does not configure split-screen; Android and the head unit determine whether AB remains visible or in the background.

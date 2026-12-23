@@ -55588,6 +55588,10 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
+function setInfoCameraOffset(camera, width, height, mode) {
+	if (mode === "info" && width >= height) camera.setViewOffset(width, height, width * .24, 0, width, height);
+	else camera.clearViewOffset();
+}
 function captureSceneSnapshot(camera, controls, model, ambientCamera) {
 	return {
 		camera: camera.position.toArray(),
@@ -55642,39 +55646,7 @@ function positionDoorAlert(alert, bounds, model, camera, width, height, point) {
 	alert.style.bottom = "auto";
 	alert.style.transform = "translate(-50%, -100%)";
 }
-function installModelDoubleTap(canvas, hitTest, onDoubleTap) {
-	let pointer = null, previous = null;
-	const down = (event) => {
-		if (!event.isPrimary || event.button !== 0 || pointer) { pointer = null; previous = null; return; }
-		pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: performance.now(), moved: false };
-	};
-	const move = (event) => {
-		if (pointer?.id === event.pointerId && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 12) pointer.moved = true;
-	};
-	const up = (event) => {
-		if (!pointer || pointer.id !== event.pointerId) return;
-		const tap = pointer;
-		pointer = null;
-		const now = performance.now();
-		if (tap.moved || now - tap.time > 400 || Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > 12 || !hitTest(event.clientX, event.clientY)) { previous = null; return; }
-		if (previous && now - previous.time <= 350 && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 35) {
-			previous = null;
-			onDoubleTap();
-		} else previous = { x: event.clientX, y: event.clientY, time: now };
-	};
-	const cancel = () => { pointer = null; previous = null; };
-	canvas.addEventListener("pointerdown", down);
-	canvas.addEventListener("pointermove", move);
-	canvas.addEventListener("pointerup", up);
-	canvas.addEventListener("pointercancel", cancel);
-	return () => {
-		canvas.removeEventListener("pointerdown", down);
-		canvas.removeEventListener("pointermove", move);
-		canvas.removeEventListener("pointerup", up);
-		canvas.removeEventListener("pointercancel", cancel);
-	};
-}
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef, doorAlertRef, onModelDoubleTap }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef, doorAlertRef }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const doorAlertBoundsRef = (0, import_react.useRef)(null);
 	const doorAlertPointRef = (0, import_react.useRef)(new Vector3());
@@ -55687,8 +55659,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const cameraRef = (0, import_react.useRef)(null);
 	const controlsRef = (0, import_react.useRef)(null);
 	const currentModelGroupRef = (0, import_react.useRef)(null);
-	const onModelDoubleTapRef = (0, import_react.useRef)(onModelDoubleTap);
-	onModelDoubleTapRef.current = onModelDoubleTap;
 	const wheelControllerRef = (0, import_react.useRef)(null);
 	const carLightsControllerRef = (0, import_react.useRef)(null);
 	const carMaintenanceControllerRef = (0, import_react.useRef)(null);
@@ -55790,18 +55760,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		renderer.setSize(width, height);
 		rendererRef.current = renderer;
 		container.appendChild(renderer.domElement);
-		const removeDoubleTap = installModelDoubleTap(renderer.domElement, (x, y) => {
-			const model = currentModelGroupRef.current, bounds = doorAlertBoundsRef.current;
-			const rect = renderer.domElement.getBoundingClientRect();
-			if (!model || !bounds || rect.width <= 0 || rect.height <= 0 || isSuspendedRef.current) return false;
-			camera.updateMatrixWorld();
-			model.updateWorldMatrix(true, false);
-			const origin = new Vector3().setFromMatrixPosition(camera.matrixWorld);
-			const point = new Vector3((x - rect.left) / rect.width * 2 - 1, 1 - (y - rect.top) / rect.height * 2, .5).unproject(camera);
-			const ray = new Ray(origin, point.sub(origin).normalize());
-			ray.applyMatrix4(new Matrix4().copy(model.matrixWorld).invert());
-			return ray.intersectsBox(bounds);
-		}, () => onModelDoubleTapRef.current?.());
 		const dracoLoader = new DRACOLoader();
 		dracoLoader.setDecoderPath("/decoders/draco/");
 		dracoLoader.setWorkerLimit(2);
@@ -55947,6 +55905,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, appModeRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			if (!isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
@@ -56132,7 +56091,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		else renderer.domElement.style.visibility = "hidden";
 		return () => {
 			isDisposed = true;
-			removeDoubleTap();
 			wakeRenderLoopRef.current = null;
 			stopRenderLoop();
 			sceneSnapshotRef.current = captureSceneSnapshot(camera, controls, currentModelGroupRef.current, ambientSavedCamera);
@@ -56204,7 +56162,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let doorAlertsAnimating = false;
 		if (carMaintenanceControllerRef.current) doorAlertsAnimating = carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
 		if (rendererRef.current && sceneRef.current && cameraRef.current && !isSuspendedRef.current) rendererRef.current.render(sceneRef.current, cameraRef.current);
-		if (doorAlertsAnimating || lightsAnimating || didTriggerBrake || !isDayMode && curSpeedKmh > .5 || appMode === "showroom" && autoRotate || appMode === "road" && curSpeedKmh > 0) wakeRenderLoopRef.current?.();
+		if (doorAlertsAnimating || lightsAnimating || didTriggerBrake || !isDayMode && curSpeedKmh > .5 || appMode !== "road" && autoRotate || appMode === "road" && curSpeedKmh > 0) wakeRenderLoopRef.current?.();
 	}, [
 		autoRotate,
 		speed,
@@ -56265,6 +56223,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	}, [isDayMode]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current || !controlsRef.current) return;
+		const container = mountRef.current;
+		if (container) setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, appMode);
 		const aspect = cameraRef.current.aspect || 1;
 		if (appMode === "road") {
 			if (gridHelperRef.current) gridHelperRef.current.visible = false;
@@ -57711,12 +57671,12 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					e.stopPropagation();
 					onToggleAppMode();
 				},
-				title: appMode === "showroom" ? "3D Showroom mode (tap to switch)" : "Road mode (tap to switch)",
-				"aria-label": `${appMode === "showroom" ? "3D showroom" : "Road"} mode. Tap to switch modes.`,
+				title: `${appMode === "showroom" ? "3D Showroom" : appMode === "road" ? "Road" : "Info"} mode (tap to switch)`,
+				"aria-label": `${appMode === "showroom" ? "3D showroom" : appMode === "road" ? "Road" : "Info"} mode. Tap to switch modes.`,
 				className: "hud-dock-button hud-mode-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: [
-					appMode === "showroom" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
+					appMode === "road" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.25]" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box, { className: "w-3.5 h-3.5 text-cyan-400 shrink-0 stroke-[2.25]" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : appMode === "road" ? "ROAD" : "INFO" })
 				]
 				})]
 			}),
@@ -58172,6 +58132,11 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 							onClick: () => onSelectAppMode("road"),
 							className: `flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${appMode === "road" ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/50 shadow-xs" : "text-zinc-400 hover:text-white"}`,
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Route, { className: "w-3 h-3 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Road Line" })]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => onSelectAppMode("info"),
+							className: `flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer ${appMode === "info" ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/50 shadow-xs" : "text-zinc-400 hover:text-white"}`,
+							children: "Info"
 						})]
 					})]
 				}), appMode === "road" && onSelectView && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -58741,354 +58706,63 @@ function useShortcutsReady(loading) {
 	}, [loading]);
 	return !loading && shortcutsReady;
 }
-var QuickViewBar = import_react.memo(({ appMode = "showroom", onToggleAppMode, isDayMode = false, activeView, onSelectView, currentTheme, customColorHex, onSelectTheme, onSelectCustomColor, autoRotate, onToggleAutoRotate, isControlsVisible = false, alignRight = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
+var QuickViewBar = import_react.memo(({ activeView, onSelectView, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
-	const [isPaletteOpen, setIsPaletteOpen] = (0, import_react.useState)(false);
 	const shortcutsReady = useShortcutsReady(loading);
-	const [ios27ModeFilter, setIos27ModeFilter] = (0, import_react.useState)("all");
 	const containerRef = (0, import_react.useRef)(null);
 	const menuRef = (0, import_react.useRef)(null);
-	const paletteRef = (0, import_react.useRef)(null);
-	const colorInputRef = (0, import_react.useRef)(null);
 	(0, import_react.useLayoutEffect)(() => {
 		onMenuStateChange(isBarOpen);
 		return () => onMenuStateChange(false);
 	}, [isBarOpen, onMenuStateChange]);
-	(0, import_react.useLayoutEffect)(() => {
-		if (!isBarOpen || !menuRef.current) return;
-		const adjust = () => {
-			const menu = menuRef.current;
-			if (!menu) return;
-			menu.style.setProperty("--menu-adjust", "0px");
-			const rect = menu.getBoundingClientRect();
-			const shift = rect.left < 8 ? 8 - rect.left : rect.right > window.innerWidth - 8 ? window.innerWidth - 8 - rect.right : 0;
-			menu.style.setProperty("--menu-adjust", `${shift}px`);
-		};
-		adjust();
-		window.addEventListener("resize", adjust);
-		return () => window.removeEventListener("resize", adjust);
-	}, [isBarOpen]);
 	(0, import_react.useEffect)(() => {
-		if (!isBarOpen && !isPaletteOpen) return;
-		const handleOutsidePress = (e) => {
-			const target = e.target;
-			if (!target) return;
-			if (containerRef.current && containerRef.current.contains(target)) return;
-			if (paletteRef.current && paletteRef.current.contains(target)) return;
-			setIsPaletteOpen(false);
+		if (!isBarOpen) return;
+		const close = (e) => {
+			if (e.type === "keydown" && e.key !== "Escape") return;
+			if (e.type !== "keydown" && (containerRef.current?.contains(e.target) || menuRef.current?.contains(e.target))) return;
 			setIsBarOpen(false);
 		};
-		const handleKeyDown = (e) => {
-			if (e.key === "Escape") {
-				setIsPaletteOpen(false);
-				setIsBarOpen(false);
-			}
-		};
-		const timer = setTimeout(() => {
-			document.addEventListener("pointerdown", handleOutsidePress, true);
-			document.addEventListener("touchstart", handleOutsidePress, true);
-			document.addEventListener("click", handleOutsidePress, true);
-			document.addEventListener("keydown", handleKeyDown);
-		}, 30);
+		document.addEventListener("pointerdown", close, true);
+		document.addEventListener("keydown", close);
 		return () => {
-			clearTimeout(timer);
-			document.removeEventListener("pointerdown", handleOutsidePress, true);
-			document.removeEventListener("touchstart", handleOutsidePress, true);
-			document.removeEventListener("click", handleOutsidePress, true);
-			document.removeEventListener("keydown", handleKeyDown);
+			document.removeEventListener("pointerdown", close, true);
+			document.removeEventListener("keydown", close);
 		};
-	}, [isBarOpen, isPaletteOpen]);
-	const activeViewsList = appMode === "road" ? [
-		{
-			id: "back",
-			label: "BACK",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Straight Road Chase (Back View)"
-		},
-		{
-			id: "tilt",
-			label: "TILT",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Compass, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Front 3/4 Dynamic Tilt Road View"
-		},
-		{
-			id: "front",
-			label: "FRONT",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Front Road View"
-		},
-		{
-			id: "side",
-			label: "SIDE",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MoveHorizontal, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Side Rolling Road View"
-		},
-		{
-			id: "top",
-			label: "TOP",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Disc3, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Top Bird's Eye Road View"
-		}
-	] : [
-		{
-			id: "tilt",
-			label: "TILT",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Compass, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "3/4 Tilt Showroom Perspective"
-		},
-		{
-			id: "front",
-			label: "FRONT",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Front Facia View"
-		},
-		{
-			id: "side",
-			label: "SIDE",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MoveHorizontal, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Side Profile View"
-		},
-		{
-			id: "back",
-			label: "BACK",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Rear / Back View"
-		},
-		{
-			id: "top",
-			label: "TOP",
-			icon: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Disc3, { className: "w-2.5 h-2.5 shrink-0" }),
-			desc: "Top Bird's Eye View"
-		}
+	}, [isBarOpen]);
+	const views = [
+		{ id: "front", label: "Front view", icon: Eye },
+		{ id: "back", label: "Back view", icon: Camera },
+		{ id: "tilt", label: "Tilt view", icon: Compass },
+		{ id: "side", label: "Side view", icon: MoveHorizontal }
 	];
 	const activeColorValue = customColorHex || currentTheme?.colorHex || "#0a0a0c";
-	const filteredIos27Themes = IOS27_WALLPAPER_THEMES.filter((t) => {
-		if (ios27ModeFilter === "dark") return !t.isLightWallpaper;
-		if (ios27ModeFilter === "light") return Boolean(t.isLightWallpaper);
-		return true;
-	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		ref: containerRef,
-		className: `hud-quick ${alignRight ? "hud-quick-right" : ""} relative flex items-center select-none font-bold`,
+		className: "hud-quick relative flex items-center select-none font-bold",
 		children: [
-			isBarOpen && isPaletteOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			ref: paletteRef,
-			onClick: (e) => e.stopPropagation(),
-			className: "hud-palette absolute left-0 w-[85vw] max-w-[260px] max-h-[46vh] overflow-y-auto p-2 bg-zinc-950/98 border border-white/15 rounded-xl shadow-xl z-50 space-y-2",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center justify-between pb-1 border-b border-white/10",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center space-x-1",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "w-3 h-3 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-[9px] font-extrabold text-white tracking-wide uppercase font-mono",
-							children: "Wallpapers & Colors"
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						onClick: (e) => {
-							e.stopPropagation();
-							setIsPaletteOpen(false);
-						},
-						className: "p-0.5 rounded-md text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer",
-						title: "Close Color Palette",
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3 h-3" })
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "space-y-1",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center justify-between",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center space-x-1",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-2.5 h-2.5 text-cyan-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-[8px] font-mono uppercase tracking-wider font-extrabold text-cyan-300",
-								children: "iOS 27 (18)"
-							})]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "flex items-center space-x-0.5 p-0.5 rounded bg-zinc-900 border border-white/10 text-[8px] font-mono",
-							children: [
-								"all",
-								"dark",
-								"light"
-							].map((mode) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => setIos27ModeFilter(mode),
-								className: `px-1 py-0.5 rounded uppercase font-extrabold cursor-pointer transition-colors ${ios27ModeFilter === mode ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/40" : "text-zinc-400 hover:text-white"}`,
-								children: mode
-							}, mode))
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "grid grid-cols-3 gap-1 w-full",
-						children: filteredIos27Themes.map((theme) => {
-							const isSelected = !customColorHex && currentTheme?.id === theme.id;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								onClick: (e) => {
-									e.stopPropagation();
-									onSelectTheme(theme);
-									onSelectCustomColor("");
-								},
-								title: theme.name,
-								className: `group flex flex-col items-center justify-between p-0.5 rounded-md border transition-colors cursor-pointer overflow-hidden ${isSelected ? "border-cyan-400 bg-white/15" : "border-white/10 bg-zinc-900/70 hover:border-white/25 hover:bg-zinc-800"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "w-full h-6 rounded border border-white/20 bg-cover bg-center flex items-center justify-center relative overflow-hidden mb-0.5",
-									style: {
-										backgroundColor: theme.colorHex,
-										backgroundImage: theme.wallpaperUrl ? `url(${theme.wallpaperUrl})` : void 0
-									},
-									children: [isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "p-0.5 rounded-full bg-black/65 border border-white/50",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 text-white stroke-[2.5]" })
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: `absolute bottom-0.5 right-0.5 px-0.5 rounded text-[6px] font-mono font-extrabold uppercase ${theme.isLightWallpaper ? "bg-white/85 text-zinc-900" : "bg-black/75 text-zinc-200"}`,
-										children: theme.isLightWallpaper ? "L" : "D"
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[8px] font-extrabold text-zinc-200 truncate max-w-full font-mono",
-									children: theme.name
-								})]
-							}, theme.id);
-						})
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "space-y-1 pt-1 border-t border-white/10",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-[8px] font-mono uppercase tracking-wider font-extrabold text-zinc-400 block",
-						children: "Solid Colors"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-4 gap-1 w-full",
-						children: [SOLID_WALLPAPER_THEMES.map((theme) => {
-							const isSelected = !customColorHex && currentTheme?.id === theme.id;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								onClick: (e) => {
-									e.stopPropagation();
-									onSelectTheme(theme);
-									onSelectCustomColor("");
-								},
-								title: `${theme.name} (${theme.colorHex})`,
-								className: `flex flex-col items-center justify-center p-0.5 rounded-md border transition-colors cursor-pointer ${isSelected ? "border-white bg-white/15" : "border-white/10 bg-zinc-900/70 hover:border-white/25 hover:bg-zinc-800"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "w-4 h-4 rounded-full border border-white/30 flex items-center justify-center shrink-0 mb-0.5",
-									style: { backgroundColor: theme.colorHex },
-									children: isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 text-white stroke-[2.5]" })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[8px] font-extrabold text-zinc-300 truncate max-w-full font-mono",
-									children: theme.name
-								})]
-							}, theme.id);
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: (e) => {
-								e.stopPropagation();
-								colorInputRef.current?.click();
-							},
-							className: `relative flex flex-col items-center justify-center p-0.5 rounded-md border transition-colors cursor-pointer ${customColorHex ? "border-white bg-white/15" : "border-white/10 bg-zinc-900/70 hover:border-white/25 hover:bg-zinc-800"}`,
-							title: "Pick custom RGB color from palette",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "relative w-4 h-4 rounded-full border border-white/30 flex items-center justify-center shrink-0 mb-0.5 overflow-hidden",
-								style: { background: customColorHex ? customColorHex : "conic-gradient(from 180deg at 50% 50%, #D8B77F 0deg, #477DBB 90deg, #4A9D9A 180deg, #C65B58 270deg, #D8B77F 360deg)" },
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-									ref: colorInputRef,
-									type: "color",
-									value: customColorHex || activeColorValue,
-									onChange: (e) => onSelectCustomColor(e.target.value),
-									className: "opacity-0 absolute inset-0 w-full h-full cursor-pointer pointer-events-auto"
-								}), customColorHex && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 text-white stroke-[2.5]" })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-[8px] font-extrabold text-zinc-300 truncate max-w-full font-mono",
-								children: "Custom"
-							})]
-						})]
-					})]
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: (e) => { e.stopPropagation(); setIsBarOpen((open) => !open); },
+				title: "Camera views",
+				"aria-label": "Camera views",
+				"aria-expanded": isBarOpen,
+				className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+			}),
+			isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				ref: menuRef,
+				className: `hud-view-menu hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+				role: "group",
+				"aria-label": "Camera views",
+				children: views.map((view) => {
+					const selected = activeView === view.id || view.id === "side" && activeView === "side-left";
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button", title: view.label, "aria-label": view.label, "aria-pressed": selected,
+						onClick: (e) => { e.stopPropagation(); onSelectView(view.id); },
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(view.icon, { className: "w-5 h-5", "aria-hidden": true })
+					}, view.id);
 				})
-			]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-			type: "button",
-			onClick: (e) => {
-				e.stopPropagation();
-				if (isBarOpen) setIsPaletteOpen(false);
-				setIsBarOpen((open) => !open);
-			},
-			title: "Open Quick Views & Color Bar",
-			"aria-label": "Quick views and colors",
-			"aria-expanded": isBarOpen,
-			className: "hud-dock-button flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95 font-bold",
-			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SlidersHorizontal, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
-		}), isBarOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			ref: menuRef,
-			className: "hud-quick-menu absolute bottom-full mb-1.5 left-0 flex items-center flex-nowrap gap-0.5 p-1 rounded-xl bg-zinc-950/95 border border-white/15 overflow-x-auto no-scrollbar font-bold",
-			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: (e) => {
-						e.stopPropagation();
-						setIsPaletteOpen(false);
-						setIsBarOpen(false);
-					},
-					title: "Collapse Quick Bar",
-					className: "shrink-0 flex items-center justify-center p-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 cursor-pointer font-bold",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, { className: "w-3 h-3 stroke-[2.5]" })
-				}),
-				appMode === "road" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "shrink-0 flex items-center px-1 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[8px] font-mono font-extrabold whitespace-nowrap",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "font-extrabold",
-						children: "DRIVE"
-					})
-				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					onClick: (e) => {
-						e.stopPropagation();
-						onToggleAutoRotate();
-					},
-					title: `Auto-Rotation: ${autoRotate ? "ON" : "OFF"}`,
-					className: `shrink-0 flex items-center space-x-0.5 px-1 py-0.5 rounded-md text-[8px] font-mono font-extrabold transition-colors cursor-pointer border whitespace-nowrap ${autoRotate ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : "bg-zinc-900/60 text-zinc-400 border-transparent hover:text-white hover:bg-white/10"}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCw, { className: `w-2 h-2 shrink-0 stroke-[2.5] ${autoRotate ? "text-emerald-400" : "text-zinc-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "font-extrabold",
-						children: autoRotate ? "Rotate" : "Pause"
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					onClick: (e) => {
-						e.stopPropagation();
-						setIsPaletteOpen((prev) => !prev);
-					},
-					title: "Wallpaper Theme & Ambient Color",
-					className: `shrink-0 flex items-center space-x-0.5 px-1 py-0.5 rounded-md text-[8px] font-mono font-extrabold transition-colors cursor-pointer border whitespace-nowrap ${isPaletteOpen ? "bg-white/20 text-white border-white/30" : "text-zinc-300 hover:text-white hover:bg-white/10 border-transparent"}`,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "w-1.5 h-1.5 rounded-full border border-white/40 shrink-0 bg-cover bg-center",
-						style: {
-							backgroundColor: activeColorValue,
-							backgroundImage: !customColorHex && currentTheme?.wallpaperUrl ? `url(${currentTheme.wallpaperUrl})` : void 0
-						}
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "font-extrabold",
-						children: "Color"
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-[1px] h-2.5 bg-white/15 mx-0.5 shrink-0" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "flex items-center gap-0.5 shrink-0",
-					children: activeViewsList.map((v) => {
-						const isActive = activeView === v.id || v.id === "side" && activeView === "side-left";
-						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							onClick: (e) => {
-								e.stopPropagation();
-								onSelectView(v.id);
-							},
-							title: v.desc,
-							className: `shrink-0 flex items-center space-x-0.5 px-1 py-0.5 rounded-md text-[8px] font-mono font-extrabold transition-colors cursor-pointer whitespace-nowrap ${isActive ? "bg-white/20 text-white border border-white/30" : "text-zinc-400 hover:text-white hover:bg-white/10 border border-transparent"}`,
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								style: { color: isActive ? currentTheme.accentTextColor : "inherit" },
-								children: v.icon
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-extrabold",
-								children: v.label
-							})]
-						}, v.id);
-					})
-				})
-			]
-		}),
+			}),
 		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
@@ -59547,6 +59221,7 @@ var EMPTY_STATE = {
 	},
 	fuelRangeKm: null,
 	fuelRangeLive: false,
+	factoryInfo: {},
 	trip: {
 		distanceKm: null,
 		avgConsumption: null,
@@ -59605,6 +59280,7 @@ function parseNativePayload(payload) {
 		},
 		fuelRangeKm: numOrNull(payload.fuelRangeKm),
 		fuelRangeLive: Boolean(payload.syuBound && payload.fuelRangeLive),
+		factoryInfo: payload.syuBound && payload.factoryInfo && typeof payload.factoryInfo === "object" ? payload.factoryInfo : {},
 		trip: {
 			distanceKm: numOrNull(tripObj.distanceKm),
 			avgConsumption: numOrNull(tripObj.avgConsumption),
@@ -59968,6 +59644,68 @@ function formatDriveTime(minutes) {
 	const m = totalMin % 60;
 	return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
 }
+function formatFactoryTrip(raw, kind) {
+	if (!Number.isInteger(raw) || raw < -2147483648 || raw > 2147483647) return "--";
+	if (kind === "time") {
+		const minutes = raw & 16777215;
+		return minutes === 16777215 ? "--" : formatDriveTime(minutes);
+	}
+	const unit = raw >>> 29;
+	const value = kind === "distance" ? raw & 536870911 : raw & 65535;
+	if (kind === "fuel") {
+		const units = ["L/100 km", "km/L", "mpg UK", "mpg US"];
+		return unit < units.length && value !== 65535 ? `${(value / 10).toFixed(1)} ${units[unit]}` : "--";
+	}
+	if (unit > 1 || value === (kind === "distance" ? 536870911 : 65535)) return "--";
+	return `${value} ${kind === "speed" ? unit ? "mph" : "km/h" : unit ? "mi" : "km"}`;
+}
+function formatFactoryService(raw, days = false) {
+	if (!Number.isInteger(raw) || raw < 0 || raw > 2147483647) return "--";
+	if (days) {
+		const status = raw >>> 24;
+		return status === 1 || status === 2 ? `${raw & 65535} days ${status === 2 ? "overdue" : "remaining"}` : "--";
+	}
+	const reading = decodeCandidateOil(raw);
+	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
+}
+var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = false }) => {
+	const [page, setPage] = (0, import_react.useState)(0);
+	const touchStart = (0, import_react.useRef)(null);
+	const data = snapshot.syuBound ? snapshot.factoryInfo : {};
+	const rows = page === 0 ? [
+		["Average fuel", formatFactoryTrip(data["97"], "fuel")],
+		["Cruising range", formatFactoryTrip(data["98"], "range")],
+		["Running mileage", formatFactoryTrip(data["99"], "distance")],
+		["Elapsed time", formatFactoryTrip(data["100"], "time")],
+		["Average speed", formatFactoryTrip(data["101"], "speed")]
+	] : [
+		["Inspection distance", formatFactoryService(data["168"])],
+		["Inspection time", formatFactoryService(data["167"], true)],
+		["Oil service distance", formatFactoryService(data["170"])],
+		["Oil service time", formatFactoryService(data["169"], true)]
+	];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: `vehicle-info ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+		"aria-label": "Vehicle information",
+		onTouchStart: (event) => { touchStart.current = event.touches[0]?.clientX ?? null; },
+		onTouchEnd: (event) => {
+			const end = event.changedTouches[0]?.clientX;
+			if (touchStart.current !== null && end !== void 0 && Math.abs(end - touchStart.current) > 40) setPage(end < touchStart.current ? 1 : 0);
+			touchStart.current = null;
+		},
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-tabs", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": page === 0, onClick: () => setPage(0), children: "Trip" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": page === 1, onClick: () => setPage(1), children: "Maintenance" })
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "vehicle-info-reading",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value })]
+			}, label)) }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: snapshot.syuBound ? "Since start · last received · verify on vehicle" : "Vehicle data unavailable" })
+		]
+	});
+});
 var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, fallbackFuelRangeKm, isLowFuelAlert = false, fuelAnimationDismissed = false, onToggleFuelAnimation }) => {
 	const { trip, maintenance } = snapshot;
 	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
@@ -60516,11 +60254,12 @@ function App() {
 	const [activeView, setActiveView] = (0, import_react.useState)("tilt");
 	const [viewNonce, setViewNonce] = (0, import_react.useState)(0);
 	const [appMode, setAppMode] = (0, import_react.useState)(() => {
-		return localStorage.getItem("aerodrive_app_mode") === "road" ? "road" : "showroom";
+		const saved = localStorage.getItem("aerodrive_app_mode");
+		return saved === "road" || saved === "info" ? saved : "showroom";
 	});
 	const handleToggleAppMode = (0, import_react.useCallback)(() => {
 		setAppMode((prev) => {
-			const next = prev === "showroom" ? "road" : "showroom";
+			const next = prev === "showroom" ? "road" : prev === "road" ? "info" : "showroom";
 			localStorage.setItem("aerodrive_app_mode", next);
 			if (next === "road") setControlsVisible(false);
 			return next;
@@ -60530,17 +60269,6 @@ function App() {
 		setAppMode(mode);
 		localStorage.setItem("aerodrive_app_mode", mode);
 		if (mode === "road") setControlsVisible(false);
-	}, []);
-	const handleReturnHome = (0, import_react.useCallback)(() => {
-		if (typeof window !== "undefined" && window.AeroDriveNative?.isNativeApk?.()) {
-			window.AeroDriveNative.openHomeScreen();
-			return;
-		}
-		setAppMode("showroom");
-		localStorage.setItem("aerodrive_app_mode", "showroom");
-		setControlsVisible(false);
-		setActiveView("tilt");
-		setViewNonce((prev) => prev + 1);
 	}, []);
 	const handleCarPlayShortcut = (0, import_react.useCallback)(() => {
 		if (window.AeroDriveNative?.isNativeApk?.()) window.AeroDriveNative.openCarPlayShortcut();
@@ -60890,7 +60618,6 @@ function App() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreeCanvas, {
 				sceneSnapshotRef,
 				doorAlertRef,
-				onModelDoubleTap: handleReturnHome,
 				currentTheme,
 				customColorHex,
 				autoRotate,
@@ -60914,6 +60641,11 @@ function App() {
 				onFpsUpdate: setFps,
 				onToggleUI: handleToggleUI,
 				onLoadStatusChange: handleLoadStatusChange
+			}),
+			appMode === "info" && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
+				snapshot: nativeCanbus.snapshot,
+				isDayMode,
+				viewsOpen: quickMenuOpen
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 				ref: emptyUploadInputRef,
@@ -60979,21 +60711,14 @@ function App() {
 				}),
 				quickViews: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickViewBar, {
 					loading,
-					alignRight: nativeCanbus.isNativeApk,
 					onMenuStateChange: setQuickMenuOpen,
 					onReturnHome: handleCarPlayShortcut,
 					onStorageError: () => showToast("Could not save shortcut position", "error"),
-					appMode,
-					onToggleAppMode: handleToggleAppMode,
 					isDayMode,
 					activeView,
 					onSelectView: handleSelectView,
 					currentTheme,
 					customColorHex,
-					onSelectTheme: handleSelectTheme,
-					onSelectCustomColor: handleSelectCustomColor,
-					autoRotate,
-					onToggleAutoRotate: handleToggleAutoRotate,
 					isControlsVisible: controlsVisible || showModelPickerModal
 				})
 			}),

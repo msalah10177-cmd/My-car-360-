@@ -32,6 +32,7 @@ class FytCanbusManager(
         private const val SOUND_COMMAND_VOLUME = 0
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
+        private val INFO_CODES = listOf(97, 98, 99, 100, 101, 167, 168, 169, 170)
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
@@ -150,7 +151,7 @@ class FytCanbusManager(
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (!isStarted) return
-            canbusData.remove(170)
+            INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
             try {
                 val tk = IRemoteToolkit.Stub.asInterface(service)
@@ -207,7 +208,7 @@ class FytCanbusManager(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             isSyuBound = false
-            canbusData.remove(170)
+            INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
             clearSoundModule()
             toolkit = null
@@ -238,7 +239,7 @@ class FytCanbusManager(
 
     fun stop() {
         isStarted = false
-        canbusData.remove(170)
+        INFO_CODES.forEach { canbusData.remove(it) }
         canbusData.remove(108)
         mainHandler.removeCallbacksAndMessages(null)
         dispatchScheduled = false
@@ -315,6 +316,14 @@ class FytCanbusManager(
         val maintenance = JSONObject()
         if (isSyuBound) canbusData[170]?.let { maintenance.put("candidateOilRaw", it) }
         root.put("maintenance", maintenance)
+
+        val info = JSONObject()
+        if (isSyuBound) {
+            INFO_CODES.forEach { code ->
+                canbusData[code]?.let { info.put(code.toString(), it) }
+            }
+        }
+        root.put("factoryInfo", info)
 
         canbusData[107]?.let { raw ->
             val temperatureC = raw * 0.5
