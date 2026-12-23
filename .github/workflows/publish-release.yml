@@ -34,6 +34,7 @@ jobs:
         run: |
           node --check app/src/main/assets/www/assets/index-seat-v160.js
           node tests/ambient-transition.test.cjs
+          node tests/ambient-warning.test.cjs
           node tests/scene-lifecycle.test.cjs
           node tests/render-suspension.test.cjs
           node tests/render-performance.test.cjs
@@ -41,6 +42,9 @@ jobs:
           node tests/hud-controls.test.cjs
           node tests/launcher-gesture.test.cjs
           node tests/vehicle-info.test.cjs
+          mkdir -p "$RUNNER_TEMP/ambient-warning-test"
+          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java tests/AmbientWarningGateTest.java
+          java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientWarningGateTest
 
       - name: Build debug APK
         working-directory: seat-app

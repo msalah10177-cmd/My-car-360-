@@ -1,4 +1,11 @@
-# SEAT v1.0.67
+# SEAT v1.0.68
+
+- Adds an opt-in physical ambient-light warning for doors, live low fuel and oil service: two slow yellow fades, with no wallpaper change.
+- Requires recent GPS samples indicating the car is stationary and attempts to restore the previous app-sent light settings afterward.
+
+Experimental: GPS cannot verify Park and may lag or be inaccurate. Use only while parked and test on the head unit. Controller power and command delivery are not confirmed; restoration after interruption requires reconnecting. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.67
 
 - Places steady door and oil-service warning icons beneath the speedometer instead of above the car.
 - Removes per-frame alert positioning to reduce rendering overhead. Door and service model animations remain unchanged.

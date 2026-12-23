@@ -58969,6 +58969,10 @@ function useManualService() {
 	}, [persist]);
 	return { remainingKm, setManualRemaining, recordGpsSpeed, storageError };
 }
+function ambientWarningMaskFor(snapshot, anyDoorOpen, lowFuel, serviceAlert) {
+	if (!snapshot.syuBound) return 0;
+	return (anyDoorOpen ? 1 : 0) | (snapshot.fuelRangeLive && lowFuel ? 2 : 0) | (serviceAlert ? 4 : 0);
+}
 function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 	const [speed, setSpeed] = (0, import_react.useState)(null);
 	const [unit, setUnit] = (0, import_react.useState)(() => {
@@ -59066,7 +59070,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		setGpsStatus("connected");
 		const { latitude, longitude, speed: gpsSpeedMs, heading: gpsHeading } = position.coords;
 		const now = position.timestamp || Date.now();
-		onServiceGpsSpeed?.(gpsSpeedMs, now);
+		onServiceGpsSpeed?.(gpsSpeedMs, now, position.coords.accuracy);
 		if (!lastFixRef.current || Math.abs(lastFixRef.current.latitude - latitude) > .002 || Math.abs(lastFixRef.current.longitude - longitude) > .002) {
 			const nextCoords = {
 				latitude,
@@ -60297,7 +60301,22 @@ function App() {
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
 	const manualService = useManualService();
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, nativeCanbus.isNativeApk ? undefined : manualService.recordGpsSpeed);
+	const recordGpsSample = (0, import_react.useCallback)((speed, timestamp, accuracy) => {
+		if (!nativeCanbus.isNativeApk) {
+			manualService.recordGpsSpeed(speed, timestamp);
+			return;
+		}
+		try {
+			window.AeroDriveNative?.updateAmbientWarningGps?.(
+				Number.isFinite(speed) ? speed : -1,
+				Number.isFinite(accuracy) ? accuracy : -1,
+				Number.isFinite(timestamp) ? timestamp : 0
+			);
+		} catch (error) {
+			console.error("Ambient warning GPS update failed", error);
+		}
+	}, [nativeCanbus.isNativeApk, manualService.recordGpsSpeed]);
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, recordGpsSample);
 	const serviceReading = getServiceReading(nativeCanbus.isNativeApk, nativeCanbus.snapshot, manualService.remainingKm);
 	const serviceAlert = serviceAlertState(serviceReading);
 	const isServiceAlert = serviceAlert === true;
@@ -60305,6 +60324,15 @@ function App() {
 	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
 	const [fuelAnimationDismissed, dismissFuelAnimation] = useDismissedAnimation("seat_dismissed_fuel_animation", nativeCanbus.isNativeApk ? nativeCanbus.snapshot.fuelRangeLive && knownFuelRange !== null && knownFuelRange > 80 : !manualLowFuelAlert);
 	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_cleared_oil_alarm_v1", false);
+	const ambientWarningMask = ambientWarningMaskFor(nativeCanbus.snapshot, nativeCanbus.anyDoorOpen, isLowFuelAlert, isServiceAlert && !serviceAnimationDismissed);
+	(0, import_react.useEffect)(() => {
+		if (!nativeCanbus.isNativeApk) return;
+		try {
+			window.AeroDriveNative?.updateAmbientWarningAlarms?.(ambientWarningMask);
+		} catch (error) {
+			console.error("Ambient warning update failed", error);
+		}
+	}, [nativeCanbus.isNativeApk, ambientWarningMask]);
 	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
