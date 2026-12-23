@@ -83,7 +83,6 @@ const context = {
   appModeRef: ref("showroom"),
   wheelControllerRef: ref(null),
   currentModelGroupRef: ref(null),
-  doorAlertRef: ref(null),
   isTransitioningRef: ref(false),
   isPointerOrbiting: true,
   controlsActiveUntil: 0,
