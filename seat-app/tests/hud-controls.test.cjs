@@ -197,10 +197,13 @@ for (const vehicleService of [false, true]) {
     assert.strictEqual(entered, 4900, "standalone manual input submits the entered kilometres");
   } else assert.strictEqual(setButton, undefined);
   const alarmButton = nodes.find(node => node.type === "button" && node.props.children === (vehicleService ? "Restore oil alarm" : "Clear oil alarm"));
-  assert(alarmButton);
-  assert.strictEqual(alarmButton.props["aria-pressed"], vehicleService);
-  alarmButton.props.onClick();
-  assert.strictEqual(toggled, 1);
+  if (vehicleService) {
+    assert.strictEqual(alarmButton, undefined, "native oil controls are in vehicle info");
+  } else {
+    assert(alarmButton);
+    alarmButton.props.onClick();
+    assert.strictEqual(toggled, 1);
+  }
 }
 
 assert(source.includes("serviceAlert: isServiceAlert && !serviceAnimationDismissed"), "clearing hides the 3D service animation");

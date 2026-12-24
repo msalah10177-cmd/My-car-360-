@@ -1,4 +1,13 @@
-# SEAT v1.0.72
+# SEAT v1.0.73
+
+- Removes the experimental CarLink music widget and notification listener.
+- Moves oil alarm clearing to the **Oil service distance** row in Car info. Tap again to restore the alarm; clearing does not reset the car's service interval and remains in effect until restored.
+- Shows a compact left-centered Car info panel in split-screen, preserving the full-screen layout.
+- Prevents Back from exiting SEAT in full screen; use the CarPlay shortcut to open AB Launcher. Android, calls, the factory camera and other apps may still interrupt or cover SEAT.
+
+Test on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.72
 
 - Adds an experimental draggable CarLink music card in full-screen SEAT, showing artwork, title, artist and album when CarLink shares them through Android's media session.
 - Tap the card and enable **SEAT music widget** in Android notification access. This grants the app notification access; the widget reads media sessions for CarLink only and keeps the data on the device.

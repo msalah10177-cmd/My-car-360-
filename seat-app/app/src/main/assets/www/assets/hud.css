@@ -95,6 +95,16 @@
   font-size: clamp(11px, 1.4vw, 16px);
 }
 
+.vehicle-info-reading[type="button"] {
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vehicle-info-reading[type="button"][aria-pressed="true"] {
+  outline: 1px solid rgba(34, 211, 238, .65);
+}
+
 @media (orientation: portrait) {
   .vehicle-info {
     top: auto;
@@ -107,6 +117,26 @@
     right: 68px;
     width: calc(96% - 68px);
   }
+}
+
+.vehicle-info.vehicle-info-split {
+  top: 50%;
+  bottom: auto;
+  left: 2%;
+  right: auto;
+  width: min(230px, 70%);
+  max-height: 60%;
+  transform: translateY(-50%);
+  padding: 6px;
+  gap: 4px;
+}
+
+.vehicle-info-split .vehicle-info-grid {
+  gap: 3px;
+}
+
+.vehicle-info-split .vehicle-info-reading {
+  padding: 3px;
 }
 
 .hud-top {
@@ -306,49 +336,6 @@
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-}
-
-.hud-floating-shortcut.hud-music {
-  width: min(250px, calc(50vw - 20px));
-  height: 74px;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 7px;
-  text-align: left;
-}
-
-.hud-music-art {
-  width: 58px;
-  height: 58px;
-  flex: 0 0 58px;
-  border-radius: 11px;
-  object-fit: cover;
-}
-
-.hud-music-placeholder {
-  display: grid;
-  place-items: center;
-  background: rgba(128, 128, 128, .25);
-  font-size: 30px;
-}
-
-.hud-music-text {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.hud-music-text span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hud-music-text .hud-music-title {
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .hud-model-alerts {
