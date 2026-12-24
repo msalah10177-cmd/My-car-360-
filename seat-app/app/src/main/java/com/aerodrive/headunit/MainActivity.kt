@@ -136,8 +136,8 @@ class MainActivity : ComponentActivity() {
     private val ambientWarningTick = object : Runnable {
         override fun run() {
             if (!ambientWarningRunning) return
-            if (!sceneActive || reverseActive || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime()) ||
-                !ambientWarningGate.hasAlarm() || activeGatt == null || !ambientNotificationsReady) {
+            if (!sceneActive || reverseActive || !ambientWarningGate.hasAlarm() ||
+                activeGatt == null || !ambientNotificationsReady) {
                 stopAmbientWarning()
                 return
             }
@@ -418,6 +418,7 @@ class MainActivity : ComponentActivity() {
                 openAmbientControlsWhenReady = false
                 showAmbientLightControls()
             }
+            maybeStartAmbientWarning()
         }
     }
 
@@ -440,16 +441,6 @@ class MainActivity : ComponentActivity() {
                 ambientWarningGate.alarms(mask and 7)
                 if (!ambientWarningGate.hasAlarm()) stopAmbientWarning()
                 else maybeStartAmbientWarning()
-            }
-        }
-
-        @JavascriptInterface
-        fun updateAmbientWarningGps(displayedSpeed: Double, timestamp: Double) {
-            runOnUiThread {
-                val age = System.currentTimeMillis().toDouble() - timestamp
-                val valid = displayedSpeed == 0.0 && age >= 0.0 && age <= 2000.0
-                ambientWarningGate.sample(SystemClock.elapsedRealtime(), valid)
-                if (!valid) stopAmbientWarning() else maybeStartAmbientWarning()
             }
         }
 
@@ -549,7 +540,7 @@ class MainActivity : ComponentActivity() {
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
             { active ->
                 reverseActive = active
-                if (active) stopAmbientWarning()
+                if (active) stopAmbientWarning() else maybeStartAmbientWarning()
                 dispatchSceneActive()
             }
         )
@@ -726,10 +717,7 @@ class MainActivity : ComponentActivity() {
     private fun setSceneActive(active: Boolean) {
         if (sceneActive == active) return
         sceneActive = active
-        if (!active) {
-            ambientWarningGate.sample(SystemClock.elapsedRealtime(), false)
-            stopAmbientWarning()
-        }
+        if (!active) stopAmbientWarning() else maybeStartAmbientWarning()
         dispatchSceneActive()
     }
 
@@ -1027,7 +1015,7 @@ class MainActivity : ComponentActivity() {
         }
         toggles.addView(wallpaperSync, LinearLayout.LayoutParams(-1, -2))
         val warningSwitch = Switch(this).apply {
-            text = "Orange breathing warning (speed 0)"
+            text = "Orange breathing warning"
             textSize = 12f
             setTextColor(Color.WHITE)
             isChecked = preferences.getBoolean(AMBIENT_WARNING_ENABLED, false)
@@ -1399,7 +1387,7 @@ class MainActivity : ComponentActivity() {
             ambientCommandWritePending || ambientCommandQueue.isNotEmpty() ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
-            !ambientWarningGate.hasPending() || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime())) return
+            !ambientWarningGate.hasPending()) return
         ambientStatusPending = true
         ambientNotificationBuffer.clear()
         enqueueAmbientCommand("0A01")
@@ -1410,7 +1398,7 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!sceneActive || reverseActive || !ambientNotificationsReady || activeGatt == null ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
-            !ambientWarningGate.hasPending() || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime())) return
+            !ambientWarningGate.hasPending()) return
         val saved = preferences.edit()
             .putString(AMBIENT_WARNING_STATUS, status.serialize())
             .putBoolean(AMBIENT_WARNING_RESTORE, true)

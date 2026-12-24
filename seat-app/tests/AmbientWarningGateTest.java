@@ -8,13 +8,7 @@ public class AmbientWarningGateTest {
     public static void main(String[] args) {
         AmbientWarningGate gate = new AmbientWarningGate();
         gate.alarms(1);
-        check(gate.hasPending() && !gate.zeroSpeed(0), "no GPS fix must not count as zero speed");
-        gate.sample(0, true);
-        check(gate.zeroSpeed(0) && gate.hasPending(), "a fresh zero reading is eligible immediately");
-        check(gate.zeroSpeed(3000), "zero reading remains fresh at the limit");
-        check(!gate.zeroSpeed(3001), "stale GPS must stop the warning");
-        gate.sample(5000, true);
-        check(gate.zeroSpeed(5000), "zero speed can resume after a gap");
+        check(gate.hasPending(), "a new alarm is eligible without GPS");
         gate.markHandled();
         check(!gate.hasPending(), "an alarm only triggers once until it clears");
         gate.alarms(3);
@@ -23,8 +17,6 @@ public class AmbientWarningGateTest {
         gate.alarms(2);
         gate.alarms(3);
         check(gate.hasPending(), "a cleared and re-triggered warning is new");
-        gate.sample(13002, false);
-        check(!gate.zeroSpeed(13002), "movement or invalid GPS must immediately stop the warning");
         gate.alarms(0);
         check(!gate.hasAlarm() && !gate.hasPending(), "cleared warnings must stop");
         AmbientControllerStatus status = AmbientControllerStatus.parse("1F0300011122334455660506000000");

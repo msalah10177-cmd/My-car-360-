@@ -1,4 +1,12 @@
-# SEAT v1.0.75
+# SEAT v1.0.76
+
+- Allows the optional orange breathing warning to start and continue regardless of vehicle speed or GPS availability.
+- Animates the ambient interior preview with an approximate orange breathing effect during the warning.
+- Retains the nine-second limit, controller-status check and restoration, and stops warnings in reverse or when the app backgrounds.
+
+Test the lights while parked first and disable the effect if it distracts the driver. Physical controller behavior and preview timing require head-unit verification. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.75
 
 - Restores the earlier camera framing, raises the car slightly in split-screen, and zooms in slightly and enlarges the dock in full-screen.
 - Adds selectable door/dashboard and floor/console light zones, independent colors and brightness, and a match-zones switch. The selected zone drives wallpaper matching; automatic brightness controls both zones.

@@ -23,6 +23,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
+    private var warningAnimator: ValueAnimator? = null
     private var fullScreen = false
     private var dayMode = false
     private var contentHeight = 0
@@ -47,7 +48,22 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
 
     fun setWarningChannel(channel: Int?) {
+        warningAnimator?.cancel()
+        warningAnimator = null
         warningChannel = channel?.coerceIn(0, 255)
+        if (channel != null) {
+            val peak = channel.coerceIn(0, 255)
+            warningAnimator = ValueAnimator.ofInt(0, peak).apply {
+                duration = 1400
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                addUpdateListener {
+                    warningChannel = it.animatedValue as Int
+                    invalidate()
+                }
+                start()
+            }
+        }
         invalidate()
     }
 
@@ -124,6 +140,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     override fun onDetachedFromWindow() {
         animator?.cancel()
+        warningAnimator?.cancel()
+        warningAnimator = null
         super.onDetachedFromWindow()
     }
 }
