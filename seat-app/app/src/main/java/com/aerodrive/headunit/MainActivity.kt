@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
     private val ambientWarningTick = object : Runnable {
         override fun run() {
             if (!ambientWarningRunning) return
-            if (!sceneActive || reverseActive || !ambientWarningGate.stationary(SystemClock.elapsedRealtime()) ||
+            if (!sceneActive || reverseActive || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime()) ||
                 !ambientWarningGate.hasAlarm() || activeGatt == null || !ambientNotificationsReady) {
                 stopAmbientWarning()
                 return
@@ -434,11 +434,10 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun updateAmbientWarningGps(speed: Double, accuracy: Double, timestamp: Double) {
+        fun updateAmbientWarningGps(displayedSpeed: Double, timestamp: Double) {
             runOnUiThread {
                 val age = System.currentTimeMillis().toDouble() - timestamp
-                val valid = speed.isFinite() && speed >= 0.0 && speed <= 0.2 &&
-                    accuracy.isFinite() && accuracy in 0.0..20.0 && age >= 0.0 && age <= 2000.0
+                val valid = displayedSpeed == 0.0 && age >= 0.0 && age <= 2000.0
                 ambientWarningGate.sample(SystemClock.elapsedRealtime(), valid)
                 if (!valid) stopAmbientWarning() else maybeStartAmbientWarning()
             }
@@ -921,7 +920,7 @@ class MainActivity : ComponentActivity() {
         }
         toggles.addView(wallpaperSync, LinearLayout.LayoutParams(-1, -2))
         val warningSwitch = Switch(this).apply {
-            text = "Yellow warning (stationary GPS)"
+            text = "Yellow warning (speed 0)"
             textSize = 12f
             setTextColor(Color.WHITE)
             isChecked = preferences.getBoolean(AMBIENT_WARNING_ENABLED, false)
@@ -1201,7 +1200,7 @@ class MainActivity : ComponentActivity() {
             preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
             !preferences.contains(SELECTED_BLE_COLOR) || !preferences.contains(AMBIENT_PREVIEW_POWER) ||
             !preferences.contains(AMBIENT_BRIGHTNESS) ||
-            !ambientWarningGate.hasPending() || !ambientWarningGate.stationary(SystemClock.elapsedRealtime())) return
+            !ambientWarningGate.hasPending() || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime())) return
         val saved = preferences.edit()
             .putInt(AMBIENT_WARNING_COLOR, preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE))
             .putInt(AMBIENT_WARNING_LEVEL, preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness()))

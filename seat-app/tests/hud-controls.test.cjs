@@ -286,6 +286,7 @@ cleanupManual();
 
 const gpsEffects = [];
 const serviceSpeeds = [];
+const warningSpeeds = [];
 let gpsSuccess, gpsError;
 const gpsContext = {
   import_react: {
@@ -310,12 +311,20 @@ const gpsStart = source.indexOf("function getCardinalDirection(");
 const gpsEnd = source.indexOf("// src/hooks/useNativeCanbus.ts", gpsStart);
 assert(gpsStart >= 0 && gpsEnd > gpsStart);
 vm.runInContext(source.slice(gpsStart, gpsEnd), gpsContext);
-gpsContext.useGpsSpeed(true, (speed, timestamp) => serviceSpeeds.push([speed, timestamp]));
+gpsContext.useGpsSpeed(true, (speed, timestamp, accuracy, displayed) => {
+  serviceSpeeds.push([speed, timestamp]);
+  warningSpeeds.push(displayed);
+});
 const stopGps = gpsEffects.at(-1)();
 gpsSuccess({ timestamp: 1000, coords: { latitude: 30, longitude: 31, speed: 10, heading: null } });
 assert.deepStrictEqual(serviceSpeeds.at(-1), [10, 1000], "GPS service distance must update even when CANBus is connected");
+gpsSuccess({ timestamp: 2000, coords: { latitude: 30, longitude: 31, speed: null, heading: null } });
+assert.strictEqual(warningSpeeds.at(-1), 0, "derived zero speed matches the displayed speed");
+gpsSuccess({ timestamp: 3000, coords: { latitude: 30, longitude: 31, speed: 0.28, heading: null } });
+assert.strictEqual(warningSpeeds.at(-1), 1, "nonzero displayed speed stops the warning");
 gpsError({ code: 1, PERMISSION_DENIED: 1 });
 assert.strictEqual(serviceSpeeds.at(-1)[0], null, "GPS errors reset the distance sample");
+assert.strictEqual(warningSpeeds.at(-1), undefined, "GPS errors invalidate the warning speed");
 stopGps();
 
 const weatherStorage = new Map();
