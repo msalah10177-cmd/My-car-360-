@@ -21,6 +21,7 @@ import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -464,6 +465,28 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun openCarPlayShortcut() {
             runOnUiThread { openCarPlayApp() }
+        }
+
+        @JavascriptInterface
+        fun openAbFullScreenPreset() {
+            runOnUiThread {
+                val receiver = ComponentName("com.aibox.launcher", "com.aibox.launcher.external.ExternalApiReceiver")
+                try {
+                    val info = packageManager.getReceiverInfo(receiver, 0)
+                    if (!info.enabled || !info.exported) {
+                        Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
+                        return@runOnUiThread
+                    }
+                    sendBroadcast(Intent("com.aibox.launcher.action.APPLY_PRESET").setComponent(receiver).putExtra("preset_index", 1))
+                    Toast.makeText(this@MainActivity, "Requested AB preset 1; full screen is not confirmed", Toast.LENGTH_SHORT).show()
+                } catch (error: PackageManager.NameNotFoundException) {
+                    Log.w("AeroDrive", "AB Launcher preset receiver unavailable", error)
+                    Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
+                } catch (error: SecurityException) {
+                    Log.w("AeroDrive", "AB Launcher preset request denied", error)
+                    Toast.makeText(this@MainActivity, "AB Launcher denied the preset request", Toast.LENGTH_LONG).show()
+                }
+            }
         }
 
         @JavascriptInterface
