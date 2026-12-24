@@ -38,6 +38,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.Log
 import android.util.DisplayMetrics
 import android.view.Gravity
@@ -919,7 +920,7 @@ class MainActivity : ComponentActivity() {
         }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
         }
         fun column() = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -927,15 +928,32 @@ class MainActivity : ComponentActivity() {
         val colorsColumn = column()
         val slidersColumn = column()
         val actionsColumn = column()
-        controls.addView(colorsColumn, LinearLayout.LayoutParams(-1, -2))
-        controls.addView(slidersColumn, LinearLayout.LayoutParams(-1, -2))
-        controls.addView(actionsColumn, LinearLayout.LayoutParams(-1, -2))
         val title = TextView(this).apply {
             text = "Ambient Lights"
             setTextColor(Color.WHITE)
-            textSize = 16f
+            textSize = 12f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         }
-        colorsColumn.addView(title)
+        controls.addView(title)
+        val zoneChoices = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val zoneChoiceButtons = listOf("Doors", "Floor").map { label ->
+            Button(this).apply {
+                text = label
+                textSize = 10f
+                styleGlassButton(this)
+                minHeight = 0
+                minimumHeight = 0
+            }.also { zoneChoices.addView(it, LinearLayout.LayoutParams(0, dp(36), 1f)) }
+        }
+        controls.addView(zoneChoices)
+        val columns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        controls.addView(columns, LinearLayout.LayoutParams(-1, -2))
+        columns.addView(colorsColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        val settingsColumn = column()
+        columns.addView(settingsColumn, LinearLayout.LayoutParams(0, -2, 1f))
+        settingsColumn.addView(slidersColumn, LinearLayout.LayoutParams(-1, -2))
+        settingsColumn.addView(actionsColumn, LinearLayout.LayoutParams(-1, -2))
         val preview = AmbientInteriorView(this, colors[0], if (previewPowerOn) levels[0] else 0)
         ambientPreview = preview
         preview.setDayMode(ambientDayMode)
@@ -979,22 +997,23 @@ class MainActivity : ComponentActivity() {
         colorPresets.chunked(5).forEach { row ->
             val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.forEach { (name, color) ->
-            val cell = FrameLayout(this)
-            cell.addView(View(this).apply {
+            val cell = FrameLayout(this).apply {
                 contentDescription = name
                 isFocusable = true
-                background = GradientDrawable().apply {
-                    setColor(color)
-                    shape = GradientDrawable.OVAL
-                    setStroke(dp(1), 0x99FFFFFF.toInt())
-                }
                 setOnClickListener {
                     colors[selectedZone] = color
                     if (matchZones) colors[1 - selectedZone] = color
                     updatePreview()
                     sendAmbientColor(color, selectedZone, matchZones)
                 }
-            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            }
+            cell.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(color)
+                    shape = GradientDrawable.OVAL
+                    setStroke(dp(1), 0x99FFFFFF.toInt())
+                }
+            }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             swatches.addView(cell, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
             repeat(5 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
@@ -1137,12 +1156,7 @@ class MainActivity : ComponentActivity() {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         actionsColumn.addView(navigationRow)
 
-        val scroll = object : ScrollView(this) {
-            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) * .8f).toInt()
-                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
-            }
-        }.apply {
+        val scroll = ScrollView(this).apply {
             background = glassBackground(4)
             isFillViewport = false
             addView(controls)
@@ -1167,6 +1181,14 @@ class MainActivity : ComponentActivity() {
         }
         fun updateZoneButtons() {
             val bounds = preview.imageBounds()
+            zoneChoiceButtons.forEachIndexed { index, button ->
+                button.isSelected = index == selectedZone
+                button.background = if (button.isSelected) GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(0xBB187850.toInt())
+                    setStroke(dp(1), Color.WHITE)
+                } else glassBackground(12)
+            }
             zoneButtons.forEachIndexed { index, button ->
                 val (zone, xFraction, yFraction) = zonePositions[index]
                 val x = bounds.left + bounds.width() * xFraction
@@ -1181,16 +1203,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        fun selectZone(zone: Int) {
+            selectedZone = zone
+            preferences.edit().putInt(AMBIENT_SELECTED_ZONE, zone).putInt(SELECTED_BLE_COLOR, colors[zone]).apply()
+            title.text = if (zone == 0) "Doors and dashboard" else "Floor and console"
+            brightness.progress = levels[zone]
+            dispatchAmbientWallpaper()
+            updateZoneButtons()
+        }
         zoneButtons.forEachIndexed { index, button ->
-            button.setOnClickListener {
-                val zone = zonePositions[index].first
-                selectedZone = zone
-                preferences.edit().putInt(AMBIENT_SELECTED_ZONE, zone).putInt(SELECTED_BLE_COLOR, colors[zone]).apply()
-                title.text = if (zone == 0) "Doors and dashboard" else "Floor and console"
-                brightness.progress = levels[zone]
-                dispatchAmbientWallpaper()
-                updateZoneButtons()
-            }
+            button.setOnClickListener { selectZone(zonePositions[index].first) }
+        }
+        zoneChoiceButtons.forEachIndexed { index, button ->
+            button.setOnClickListener { selectZone(index) }
         }
         title.text = if (selectedZone == 0) "Doors and dashboard" else "Floor and console"
         val closeButton = Button(this).apply {
@@ -1207,20 +1232,20 @@ class MainActivity : ComponentActivity() {
         scroll.bringToFront()
         closeButton.bringToFront()
         var previousWidth = -1
-        fun updateAmbientLayout(width: Int) {
-            if (width <= 0) return
-            scroll.layoutParams = (scroll.layoutParams as FrameLayout.LayoutParams).apply {
-                this.width = minOf(dp(260), (width * .30f).toInt().coerceAtLeast(dp(150)), (width - dp(16)).coerceAtLeast(0))
-            }
-        }
-        root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+        var previousHeight = -1
+        root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
             val width = right - left
-            if (width != previousWidth) {
+            val height = bottom - top
+            if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight)) {
                 previousWidth = width
-                updateAmbientLayout(width)
+                previousHeight = height
+                val side = AmbientPreviewLayout.panelSize(width, height, dp(8))
+                scroll.layoutParams = (scroll.layoutParams as FrameLayout.LayoutParams).apply {
+                    this.width = side
+                    this.height = side
+                }
             }
             if (root.width > 0 && root.height > 0) {
-                preview.setFullScreen(isFullScreenWindow() == true)
                 updateZoneButtons()
             }
         }
