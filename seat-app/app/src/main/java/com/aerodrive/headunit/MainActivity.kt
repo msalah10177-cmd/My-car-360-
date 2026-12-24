@@ -881,8 +881,8 @@ class MainActivity : ComponentActivity() {
             minimumHeight = 0
             setPadding(dp(9), dp(9), dp(9), dp(9))
             gravity = Gravity.CENTER
-            setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
-            compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+            foreground = ContextCompat.getDrawable(this@MainActivity, icon)?.mutate()?.apply { setTint(Color.WHITE) }
+            foregroundGravity = Gravity.CENTER
             backgroundTintList = null
             background = StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_checked), GradientDrawable().apply {
@@ -1158,8 +1158,8 @@ class MainActivity : ComponentActivity() {
             contentDescription = "Ambient settings"
             tooltipText = "Ambient settings"
             styleGlassButton(this)
-            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_manage, 0, 0, 0)
-            compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+            foreground = ContextCompat.getDrawable(this@MainActivity, android.R.drawable.ic_menu_manage)?.mutate()?.apply { setTint(Color.WHITE) }
+            foregroundGravity = Gravity.CENTER
         }
         val closeButton = Button(this).apply {
             text = "Close"
