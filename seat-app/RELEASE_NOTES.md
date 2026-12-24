@@ -1,4 +1,12 @@
-# SEAT v1.0.71
+# SEAT v1.0.72
+
+- Adds an experimental draggable CarLink music card in full-screen SEAT, showing artwork, title, artist and album when CarLink shares them through Android's media session.
+- Tap the card and enable **SEAT music widget** in Android notification access. This grants the app notification access; the widget reads media sessions for CarLink only and keeps the data on the device.
+- Factory CarLink compatibility is not confirmed: if it does not expose a compatible media session or song metadata, the card will say so rather than showing another app's music. Test on the head unit.
+
+This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.71
 
 - Shows the SEAT app logo on the split-screen shortcut and removes the preset-request confirmation message.
 - Fits the entire ambient interior above the controls in split-screen with a softened background filling the sides.
