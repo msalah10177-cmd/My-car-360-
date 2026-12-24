@@ -36,6 +36,16 @@
         android:theme="@style/Theme.AeroDrive"
         android:usesCleartextTraffic="true">
 
+        <service
+            android:name=".CarLinkNotificationListener"
+            android:exported="true"
+            android:label="SEAT music widget"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"

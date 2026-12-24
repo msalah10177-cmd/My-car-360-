@@ -308,6 +308,49 @@
   flex-shrink: 0;
 }
 
+.hud-floating-shortcut.hud-music {
+  width: min(250px, calc(50vw - 20px));
+  height: 74px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px;
+  text-align: left;
+}
+
+.hud-music-art {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+.hud-music-placeholder {
+  display: grid;
+  place-items: center;
+  background: rgba(128, 128, 128, .25);
+  font-size: 30px;
+}
+
+.hud-music-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.hud-music-text span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-music-text .hud-music-title {
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .hud-model-alerts {
   margin-top: 4px;
   display: flex;
