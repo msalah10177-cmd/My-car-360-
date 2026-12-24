@@ -82,13 +82,22 @@ assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCo
 const calls = [];
 const camera = {
   setViewOffset: (...args) => calls.push(args),
-  clearViewOffset: () => calls.push("clear")
+  clearViewOffset: () => calls.push("clear"),
+  updateProjectionMatrix: () => {}
 };
 context.setInfoCameraOffset(camera, 1000, 500, true);
-assert.deepStrictEqual(calls[0], [1000, 500, 240, 0, 1000, 500]);
+assert.deepStrictEqual(calls[0], [1000, 500, 200, 0, 1000, 500]);
 context.setInfoCameraOffset(camera, 1000, 500, false);
 context.setInfoCameraOffset(camera, 500, 1000, true);
 assert.deepStrictEqual(calls.slice(1), ["clear", "clear"]);
+const normalZoom = camera.zoom;
+context.setInfoCameraOffset(camera, 500, 1000, true, true);
+assert.deepStrictEqual(calls[3], [500, 1000, -170, 0, 500, 1000]);
+assert(camera.zoom < normalZoom, "split information reserves room for the info panel");
+context.setInfoCameraOffset(camera, 2000, 1200, false);
+const fullZoom = camera.zoom;
+context.setInfoCameraOffset(camera, 600, 1200, false, true);
+assert(camera.zoom < fullZoom, "narrow split screen uses a wider view");
 
 let menuOpen = true;
 let selectedView;

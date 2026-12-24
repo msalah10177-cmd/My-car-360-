@@ -12,7 +12,7 @@ assert.match(interior, /else minOf\(width\.toFloat\(\) \/ base\.width, targetHei
 assert(interior.includes("if (!fullScreen) {") && interior.includes("dayBackdrop else nightBackdrop"), "split background fills the entire view in both themes");
 assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");
 assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "ambient preview follows the actual day/night theme");
-assert(interior.includes("warningChannel?.let") && activity.includes("updateAmbientWarningPreview(channel)"), "warning preview follows fade steps");
+assert(interior.includes("Color.rgb(255, 96, 0)") && activity.includes("updateAmbientWarningPreview(255)"), "warning preview shows orange");
 assert(activity.includes("updateAmbientWarningPreview(null)"), "warning overlay is cleared");
 const start = source.indexOf("\t\tconst previousScene = sceneSnapshotRef.current;");
 const end = source.indexOf('\n\t\twindow.addEventListener("aerodrive:ambient-transition"', start);

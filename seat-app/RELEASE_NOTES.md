@@ -1,4 +1,13 @@
-# SEAT v1.0.73
+# SEAT v1.0.74
+
+- Uses the LOMO controller's single-color breathing mode in orange for stationary ambient warnings. Reads the controller status first and attempts to restore its mode, colors, brightness and power; skips the warning if status is unavailable.
+- Keeps the last valid oil-service reading during the current FYT connection when an invalid update arrives. A new valid reading is still required after reconnecting.
+- Enlarges dashboard widgets and dock icons in wide full-screen windows without changing split-screen, and adds orange and more quick-pick light colors.
+- Centers the vehicle camera and adjusts its zoom for full and split windows, with extra space for the info panel.
+
+Test on the head unit while parked; controller compatibility and oil readings remain unconfirmed. GPS zero does not prove the car is parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.73
 
 - Removes the experimental CarLink music widget and notification listener.
 - Moves oil alarm clearing to the **Oil service distance** row in Car info. Tap again to restore the alarm; clearing does not reset the car's service interval and remains in effect until restored.

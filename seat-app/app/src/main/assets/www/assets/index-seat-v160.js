@@ -55475,7 +55475,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 	if (mode === "road") {
 		const speedFactor = Math.min(1, speedKmh / 140);
 		const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-		const yOffset = isPortrait ? .84 + aspectFactor * .95 : .84;
+		const yOffset = 0;
 		switch (view) {
 			case "tilt": {
 				const lateralX = isPortrait ? 1.25 + aspect * .75 + speedFactor * .15 : 2.35 + speedFactor * .2;
@@ -55537,7 +55537,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 		}
 	}
 	const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-	const yOffset = isPortrait ? .86 + aspectFactor * .95 : .86;
+	const yOffset = 0;
 	switch (view) {
 		case "top": {
 			const topZOffset = -.8 * (isPortrait ? aspectFactor * 1.6 : .6);
@@ -55588,9 +55588,13 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
-function setInfoCameraOffset(camera, width, height, infoOpen) {
-	if (infoOpen && width >= height) camera.setViewOffset(width, height, width * .24, 0, width, height);
+function setInfoCameraOffset(camera, width, height, infoOpen, split = false) {
+	const aspect = width / Math.max(1, height);
+	camera.zoom = Math.max(.22, .76 * Math.min(1, aspect / 1.1) * (infoOpen ? split ? .42 : .64 : 1));
+	if (infoOpen && split) camera.setViewOffset(width, height, -width * .34, 0, width, height);
+	else if (infoOpen && width >= height) camera.setViewOffset(width, height, width * .2, 0, width, height);
 	else camera.clearViewOffset();
+	camera.updateProjectionMatrix();
 }
 function captureSceneSnapshot(camera, controls, model, ambientCamera) {
 	return {
@@ -55871,7 +55875,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
-			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current);
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			if (!isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
@@ -56231,8 +56235,14 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	(0, import_react.useEffect)(() => {
 		const container = mountRef.current;
 		if (!cameraRef.current || !container) return;
-		setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen);
-		wakeRenderLoopRef.current?.();
+		const update = () => {
+			if (!cameraRef.current) return;
+			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false);
+			wakeRenderLoopRef.current?.();
+		};
+		update();
+		window.addEventListener("aerodrive:window-mode", update);
+		return () => window.removeEventListener("aerodrive:window-mode", update);
 	}, [infoOpen]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;
@@ -58628,7 +58638,7 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`
 	} : {
 		[side]: `max(8px, env(safe-area-inset-${side}, 0px))`,
-		bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(68px + env(safe-area-inset-bottom, 0px))"
+		bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))"
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,

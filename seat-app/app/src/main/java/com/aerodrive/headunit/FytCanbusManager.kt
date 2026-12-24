@@ -64,6 +64,7 @@ class FytCanbusManager(
     private val canbusCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
             val value = ints?.firstOrNull() ?: return
+            if (updateCode == 170 && !OilServiceReading.valid(value)) return
             val prev = canbusData.put(updateCode, value)
             if (prev == null || prev != value) {
                 if (updateCode == 108 && value in 1..2500) {
