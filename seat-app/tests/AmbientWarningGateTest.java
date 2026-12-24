@@ -27,12 +27,21 @@ public class AmbientWarningGateTest {
         check(!gate.zeroSpeed(13002), "movement or invalid GPS must immediately stop the warning");
         gate.alarms(0);
         check(!gate.hasAlarm() && !gate.hasPending(), "cleared warnings must stop");
-        for (int cycle = 0; cycle < 2; cycle++) {
-            int start = cycle * 11;
-            check(AmbientWarningGate.fadeChannel(start) == 0, "fade starts dark");
-            check(AmbientWarningGate.fadeChannel(start + 5) == 255, "fade reaches full yellow");
-            check(AmbientWarningGate.fadeChannel(start + 10) == 0, "fade ends dark");
-        }
+        AmbientControllerStatus status = AmbientControllerStatus.parse("1F0300011122334455660506000000");
+        check(status != null && status.generation == 1 && status.mode == 3, "decode modern controller status");
+        check(AmbientControllerStatus.modeCommand(status.generation, 3).equals("0403"), "modern single breathing");
+        check(AmbientControllerStatus.modeCommand(0, 2).equals("0802"), "legacy single breathing");
+        String[] snapshot = status.restoreCommands();
+        check(snapshot[0].equals("0403") && snapshot[1].equals("10112233") &&
+            snapshot[2].equals("09445566") && snapshot[3].equals("010105") &&
+            snapshot[4].equals("010206") && snapshot[5].equals("0701"), "restore controller mode and zones");
+        check(AmbientControllerStatus.parse(status.serialize()).restoreCommands()[2].equals(snapshot[2]),
+            "persist controller state for reconnect");
+        check(AmbientControllerStatus.parse("1F00") == null && AmbientControllerStatus.parse("NOT HEX") == null,
+            "reject incomplete or malformed controller status");
+        check(OilServiceReading.valid(16777266) && OilServiceReading.valid(1 << 24) &&
+            !OilServiceReading.valid(0) && !OilServiceReading.valid((1 << 24) | (2 << 16)),
+            "accept valid service and zero distance, reject uninitialized values");
         String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
         check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
                 "restore power, saved brightness and color in order");

@@ -101,7 +101,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         paint.colorFilter = null
         paint.alpha = 255
         canvas.drawBitmap(image, null, bounds, paint)
-        paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.YELLOW else color or Color.BLACK, PorterDuff.Mode.SRC_IN)
+        paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else color or Color.BLACK, PorterDuff.Mode.SRC_IN)
         paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensity * 255)).toInt().coerceIn(0, 255)
         canvas.drawBitmap(lightingMask, null, bounds, paint)
         paint.colorFilter = null

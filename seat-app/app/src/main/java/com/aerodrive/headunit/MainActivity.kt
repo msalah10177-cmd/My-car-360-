@@ -122,7 +122,16 @@ class MainActivity : ComponentActivity() {
     private val ambientWarningGate = AmbientWarningGate()
     private var ambientWarningRunning = false
     private var ambientWarningRestoring = false
-    private var ambientWarningStep = 0
+    private var ambientStatusPending = false
+    private val ambientNotificationBuffer = StringBuilder()
+    private val ambientStatusTimeout = Runnable {
+        if (ambientStatusPending) {
+            ambientStatusPending = false
+            ambientWarningGate.markHandled()
+            Log.w("AeroDrive", "Controller status unavailable; ambient warning skipped")
+            Toast.makeText(this, "Light status unavailable; warning skipped", Toast.LENGTH_LONG).show()
+        }
+    }
     private var ambientWarningStartedAt = 0L
     private val ambientWarningTick = object : Runnable {
         override fun run() {
@@ -132,17 +141,10 @@ class MainActivity : ComponentActivity() {
                 stopAmbientWarning()
                 return
             }
-            if (ambientWarningStep >= 22 || SystemClock.elapsedRealtime() - ambientWarningStartedAt > 12_000L) {
-                stopAmbientWarning(leaveLightsOn = true)
+            if (SystemClock.elapsedRealtime() - ambientWarningStartedAt >= 9_000L) {
+                stopAmbientWarning()
                 return
             }
-            if (!ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
-                val channel = AmbientWarningGate.fadeChannel(ambientWarningStep)
-                updateAmbientWarningPreview(channel)
-                enqueueAmbientColor(Color.rgb(channel, channel, 0))
-                ambientWarningStep++
-            }
-            if (!ambientWarningRunning) return
             bleMainHandler.postDelayed(this, 400L)
         }
     }
@@ -371,7 +373,7 @@ class MainActivity : ComponentActivity() {
                 if (ambientWarningRestoring && ambientCommandQueue.isEmpty()) {
                     ambientWarningRestoring = false
                     getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-                        .remove(AMBIENT_WARNING_RESTORE).apply()
+                        .remove(AMBIENT_WARNING_RESTORE).remove(AMBIENT_WARNING_STATUS).apply()
                     lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
                     maybeStartAmbientWarning()
                 }
@@ -385,7 +387,7 @@ class MainActivity : ComponentActivity() {
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic
         ) {
-            recordAmbientNotification(characteristic.value ?: byteArrayOf())
+            if (gatt === activeGatt) recordAmbientNotification(gatt, characteristic.value ?: byteArrayOf())
         }
 
         override fun onCharacteristicChanged(
@@ -393,7 +395,7 @@ class MainActivity : ComponentActivity() {
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray
         ) {
-            recordAmbientNotification(value)
+            if (gatt === activeGatt) recordAmbientNotification(gatt, value)
         }
     }
 
@@ -761,7 +763,7 @@ class MainActivity : ComponentActivity() {
         if (!isWebReady) return
         val full = isFullScreenWindow()
         webView.evaluateJavascript(
-            "window.__aeroFullScreen = $full; window.dispatchEvent(new Event('aerodrive:window-mode'));",
+            "window.__aeroFullScreen = $full; document.documentElement.dataset.aeroFullScreen = String($full); window.dispatchEvent(new Event('aerodrive:window-mode'));",
             null
         )
     }
@@ -919,10 +921,15 @@ class MainActivity : ComponentActivity() {
             "Red" to Color.RED,
             "Green" to Color.GREEN,
             "Blue" to Color.BLUE,
+            "Orange" to Color.rgb(255, 96, 0),
             "Yellow" to Color.YELLOW,
             "Cyan" to Color.CYAN,
             "Purple" to Color.MAGENTA,
-            "Warm white" to Color.rgb(255, 244, 214),
+            "Pink" to Color.rgb(255, 70, 145),
+            "Lime" to Color.rgb(160, 255, 0),
+            "Teal" to Color.rgb(0, 170, 140),
+            "Sky blue" to Color.rgb(40, 140, 255),
+            "Violet" to Color.rgb(130, 60, 255),
             "White" to Color.WHITE
         )
         colorPresets.chunked(4).forEach { row ->
@@ -998,7 +1005,7 @@ class MainActivity : ComponentActivity() {
         }
         toggles.addView(wallpaperSync, LinearLayout.LayoutParams(-1, -2))
         val warningSwitch = Switch(this).apply {
-            text = "Yellow warning (speed 0)"
+            text = "Orange breathing warning (speed 0)"
             textSize = 12f
             setTextColor(Color.WHITE)
             isChecked = preferences.getBoolean(AMBIENT_WARNING_ENABLED, false)
@@ -1006,13 +1013,7 @@ class MainActivity : ComponentActivity() {
         toggles.addView(warningSwitch, LinearLayout.LayoutParams(-1, -2))
         warningSwitch.setOnCheckedChangeListener { _, checked ->
             preferences.edit().putBoolean(AMBIENT_WARNING_ENABLED, checked).apply()
-            if (!checked) stopAmbientWarning() else {
-                if (!preferences.contains(SELECTED_BLE_COLOR) || !preferences.contains(AMBIENT_PREVIEW_POWER) ||
-                    !preferences.contains(AMBIENT_BRIGHTNESS)) {
-                    Toast.makeText(this, "Set light color, power and brightness before using the warning", Toast.LENGTH_LONG).show()
-                }
-                maybeStartAmbientWarning()
-            }
+            if (!checked) stopAmbientWarning() else maybeStartAmbientWarning()
         }
         actionsColumn.addView(toggles)
         brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1205,20 +1206,42 @@ class MainActivity : ComponentActivity() {
         runOnUiThread { ambientDiagnosticView?.text = message }
     }
 
-    private fun recordAmbientNotification(value: ByteArray) {
+    private fun recordAmbientNotification(gatt: BluetoothGatt, value: ByteArray) {
         val bytes = value.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
         Log.i("AeroDrive", "Ambient-light notification: $bytes")
         updateAmbientDiagnostic("Controller response: ${bytes.ifEmpty { "(empty)" }}")
+        val text = value.toString(Charsets.US_ASCII)
+        runOnUiThread {
+            if (gatt !== activeGatt) return@runOnUiThread
+            ambientNotificationBuffer.append(text)
+            if (ambientNotificationBuffer.length > 4096) ambientNotificationBuffer.clear()
+            while (true) {
+                val start = ambientNotificationBuffer.indexOf("<")
+                if (start < 0) { ambientNotificationBuffer.clear(); break }
+                val end = ambientNotificationBuffer.indexOf(">", start + 1)
+                if (end < 0) {
+                    if (start > 0) ambientNotificationBuffer.delete(0, start)
+                    break
+                }
+                val status = AmbientControllerStatus.parse(ambientNotificationBuffer.substring(start + 1, end))
+                ambientNotificationBuffer.delete(0, end + 1)
+                if (status != null && ambientStatusPending) {
+                    ambientStatusPending = false
+                    bleMainHandler.removeCallbacks(ambientStatusTimeout)
+                    startAmbientWarning(status)
+                }
+            }
+        }
     }
 
     private fun sendAmbientPower(isOn: Boolean) {
-        stopAmbientWarning(leaveLightsOn = false)
+        stopAmbientWarning()
         updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
     }
 
     private fun sendAmbientColor(color: Int) {
-        stopAmbientWarning(leaveLightsOn = false)
+        stopAmbientWarning()
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
             .putInt(SELECTED_BLE_COLOR, color)
             .apply()
@@ -1234,7 +1257,7 @@ class MainActivity : ComponentActivity() {
     private fun applyAutomaticAmbientBrightness() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true) ||
-            ambientWarningRunning || ambientWarningRestoring ||
+            ambientStatusPending || ambientWarningRunning || ambientWarningRestoring ||
             preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
             activeGatt == null || !ambientNotificationsReady) return
         val isDay = defaultAmbientBrightness() == 10
@@ -1244,7 +1267,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendAmbientBrightness(level: Int) {
-        stopAmbientWarning(leaveLightsOn = false)
+        stopAmbientWarning()
         val safeLevel = level.coerceIn(0, 10)
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
             .putInt(AMBIENT_BRIGHTNESS, safeLevel).apply()
@@ -1277,19 +1300,25 @@ class MainActivity : ComponentActivity() {
 
     private fun maybeStartAmbientWarning() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        if (ambientWarningRunning || ambientWarningRestoring || !sceneActive || reverseActive ||
+        if (ambientStatusPending || ambientWarningRunning || ambientWarningRestoring || !sceneActive || reverseActive ||
             activeGatt == null || ambientWriteCharacteristic == null || !ambientNotificationsReady ||
             ambientCommandWritePending || ambientCommandQueue.isNotEmpty() ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
-            !preferences.contains(SELECTED_BLE_COLOR) || !preferences.contains(AMBIENT_PREVIEW_POWER) ||
-            !preferences.contains(AMBIENT_BRIGHTNESS) ||
+            !ambientWarningGate.hasPending() || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime())) return
+        ambientStatusPending = true
+        ambientNotificationBuffer.clear()
+        enqueueAmbientCommand("0A01")
+        bleMainHandler.postDelayed(ambientStatusTimeout, 4000L)
+    }
+
+    private fun startAmbientWarning(status: AmbientControllerStatus) {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        if (!sceneActive || reverseActive || !ambientNotificationsReady || activeGatt == null ||
+            !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             !ambientWarningGate.hasPending() || !ambientWarningGate.zeroSpeed(SystemClock.elapsedRealtime())) return
         val saved = preferences.edit()
-            .putInt(AMBIENT_WARNING_COLOR, preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE))
-            .putInt(AMBIENT_WARNING_LEVEL, preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness()))
-            .putBoolean(AMBIENT_WARNING_POWER, true)
-            .putBoolean(AMBIENT_PREVIEW_POWER, true)
+            .putString(AMBIENT_WARNING_STATUS, status.serialize())
             .putBoolean(AMBIENT_WARNING_RESTORE, true)
             .commit()
         if (!saved) {
@@ -1298,30 +1327,23 @@ class MainActivity : ComponentActivity() {
         }
         ambientWarningGate.markHandled()
         ambientWarningRunning = true
-        ambientWarningStep = 0
         ambientWarningStartedAt = SystemClock.elapsedRealtime()
-        updateAmbientWarningPreview(0)
-        enqueueAmbientColor(Color.BLACK)
+        updateAmbientWarningPreview(255)
+        enqueueAmbientColor(Color.rgb(255, 96, 0))
         enqueueAmbientCommand("020005")
         enqueueAmbientCommand("0701")
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
         bleMainHandler.post(ambientWarningTick)
     }
 
-    private fun stopAmbientWarning(leaveLightsOn: Boolean = true) {
+    private fun stopAmbientWarning() {
+        ambientStatusPending = false
+        bleMainHandler.removeCallbacks(ambientStatusTimeout)
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
+        ambientNotificationBuffer.clear()
         updateAmbientWarningPreview(null)
         bleMainHandler.removeCallbacks(ambientWarningTick)
-        if (leaveLightsOn) {
-            val saved = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-                .putBoolean(AMBIENT_WARNING_POWER, true)
-                .putBoolean(AMBIENT_PREVIEW_POWER, true)
-                .commit()
-            if (!saved) {
-                Log.e("AeroDrive", "Could not save ambient warning restore state")
-                Toast.makeText(this, "Could not save light restoration state", Toast.LENGTH_LONG).show()
-            }
-        }
         if (activeGatt != null && ambientNotificationsReady) restoreAmbientAfterWarning()
     }
 
@@ -1334,7 +1356,8 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) || ambientWarningRestoring) return
         ambientWarningRestoring = true
-        val commands = AmbientWarningGate.restoreCommands(
+        val status = preferences.getString(AMBIENT_WARNING_STATUS, null)?.let { AmbientControllerStatus.parse(it) }
+        val commands = status?.restoreCommands() ?: AmbientWarningGate.restoreCommands(
             preferences.getInt(AMBIENT_WARNING_COLOR, Color.WHITE),
             preferences.getInt(AMBIENT_WARNING_LEVEL, defaultAmbientBrightness()),
             preferences.getBoolean(AMBIENT_WARNING_POWER, true)
@@ -1390,6 +1413,9 @@ class MainActivity : ComponentActivity() {
                 showBleConnectionError("The light controller could not accept the command")
                 if (ambientWarningRunning || ambientWarningRestoring) {
                     ambientWarningRunning = false
+                    ambientStatusPending = false
+                    bleMainHandler.removeCallbacks(ambientStatusTimeout)
+                    ambientNotificationBuffer.clear()
                     updateAmbientWarningPreview(null)
                     ambientWarningRestoring = false
                     bleMainHandler.removeCallbacks(ambientWarningTick)
@@ -1426,6 +1452,9 @@ class MainActivity : ComponentActivity() {
         activeBleDeviceName = null
         runOnUiThread {
             ambientWarningRunning = false
+            ambientStatusPending = false
+            bleMainHandler.removeCallbacks(ambientStatusTimeout)
+            ambientNotificationBuffer.clear()
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
             bleMainHandler.removeCallbacks(ambientWarningTick)
@@ -1641,6 +1670,9 @@ class MainActivity : ComponentActivity() {
         activeBleDeviceName = null
         runOnUiThread {
             ambientWarningRunning = false
+            ambientStatusPending = false
+            bleMainHandler.removeCallbacks(ambientStatusTimeout)
+            ambientNotificationBuffer.clear()
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
             bleMainHandler.removeCallbacks(ambientWarningTick)
@@ -1892,6 +1924,7 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_WARNING_COLOR = "ambient_warning_color"
         const val AMBIENT_WARNING_LEVEL = "ambient_warning_level"
         const val AMBIENT_WARNING_POWER = "ambient_warning_power"
+        const val AMBIENT_WARNING_STATUS = "ambient_warning_status"
         const val BLE_SCAN_DURATION_MS = 12_000L
         const val BLE_RETRY_INTERVAL_MS = 10_000L
         const val BLE_CONNECT_TIMEOUT_MS = 20_000L

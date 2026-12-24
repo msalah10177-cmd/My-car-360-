@@ -34,12 +34,6 @@ final class AmbientWarningGate {
         handled |= alarms;
     }
 
-    static int fadeChannel(int step) {
-        int phase = step % 11;
-        int level = phase <= 5 ? phase : 10 - phase;
-        return level * 255 / 5;
-    }
-
     static String[] restoreCommands(int color, int brightness, boolean power) {
         return new String[] {
                 power ? "0701" : "0700",
