@@ -1,4 +1,12 @@
-# SEAT v1.0.79
+# SEAT v1.0.80
+
+- Uses a square bottom-left ambient control panel with two compact columns in both screen modes, scaled to the window.
+- Fills the split window with the existing interior artwork without blurred bands. The centered crop preserves image proportions but can crop the doors in narrow windows.
+- Adds Doors and Floor selectors in the panel so both zones remain accessible even when a circle is covered or cropped.
+
+Test the layout and lighting while parked. The debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.79
 
 - Uses the former Large size for full-screen widgets and dock, removing the size selector, and enlarges the remaining fuel range.
 - Keeps ambient controls in a rectangular bottom-left panel, groups white with other color swatches, and adds matching floor-zone selectors on both sides.

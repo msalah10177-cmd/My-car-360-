@@ -1,6 +1,10 @@
 package com.aerodrive.headunit;
 
 final class AmbientPreviewLayout {
+    static int panelSize(int width, int height, int margin) {
+        return Math.max(0, Math.min((width - 2 * margin) / 2, (int) (height * .8f) - 2 * margin));
+    }
+
     static float[] bounds(int width, int height, int imageWidth, int imageHeight, boolean cover) {
         float sx = (float) width / imageWidth;
         float sy = (float) height / imageHeight;

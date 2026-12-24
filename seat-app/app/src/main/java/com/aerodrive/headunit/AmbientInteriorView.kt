@@ -16,24 +16,14 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
     private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
-    private val nightBackdrop by lazy { Bitmap.createScaledBitmap(nightBase, (nightBase.width / 32).coerceAtLeast(1), (nightBase.height / 32).coerceAtLeast(1), true) }
-    private val dayBackdrop by lazy { Bitmap.createScaledBitmap(dayBase, nightBackdrop.width, nightBackdrop.height, true) }
-    private val backdropMask by lazy { Bitmap.createScaledBitmap(mask, nightBackdrop.width, nightBackdrop.height, true) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
     private var warningAnimator: ValueAnimator? = null
     private var dayMode = false
-    private var fullScreen = false
     private var warningChannel: Int? = null
 
-    fun setFullScreen(value: Boolean) {
-        if (fullScreen != value) {
-            fullScreen = value
-            invalidate()
-        }
-    }
     fun setDayMode(day: Boolean) {
         if (dayMode == day) return
         dayMode = day
@@ -86,7 +76,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
 
     fun imageBounds(): RectF {
-        val bounds = AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, fullScreen)
+        val bounds = AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
     }
 
@@ -95,11 +85,6 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         if (width <= 0 || height <= 0) return
         val base = if (dayMode) dayBase else nightBase
         val bounds = imageBounds()
-        if (!fullScreen) {
-            val background = AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)
-            drawInterior(canvas, if (dayMode) dayBackdrop else nightBackdrop, backdropMask,
-                RectF(background[0], background[1], background[2], background[3]))
-        }
         drawInterior(canvas, base, mask, bounds)
     }
 
