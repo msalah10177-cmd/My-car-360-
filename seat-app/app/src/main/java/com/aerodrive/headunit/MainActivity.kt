@@ -489,7 +489,6 @@ class MainActivity : ComponentActivity() {
                     return
                 }
                 sendBroadcast(Intent("com.aibox.launcher.action.APPLY_PRESET").setComponent(receiver).putExtra("preset_index", 1))
-                Toast.makeText(this@MainActivity, "Requested AB preset 1; full screen is not confirmed", Toast.LENGTH_SHORT).show()
             } catch (error: PackageManager.NameNotFoundException) {
                 Log.w("AeroDrive", "AB Launcher preset receiver unavailable", error)
                 Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
@@ -1073,8 +1072,13 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), 0, dp(8), dp(8))
         })
         fun updatePreviewBounds() {
-            if (root.width <= 0) return
-            preview.setFullScreen(windowWidthFraction(root.width) >= 0.9f)
+            if (root.width <= 0 || root.height <= 0) return
+            val fullScreen = isFullScreenWindow() == true
+            preview.setFullScreen(fullScreen)
+            val previewHeight = AmbientPreviewLayout.height(fullScreen, root.height, if (scroll.height > 0) scroll.top else 0)
+            if (preview.layoutParams.height != previewHeight) {
+                preview.layoutParams = preview.layoutParams.apply { height = previewHeight }
+            }
         }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {

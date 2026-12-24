@@ -1,4 +1,11 @@
-# SEAT v1.0.70
+# SEAT v1.0.71
+
+- Shows the SEAT app logo on the split-screen shortcut and removes the preset-request confirmation message.
+- Fits the entire ambient interior above the controls in split-screen, using the same window-mode detection as the shortcut.
+
+Test the split-screen layout on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.70
 
 - After a yellow ambient warning, attempts to restore the saved color and brightness with the lights on, including after reconnecting.
 - In split view, tap the SEAT widget to request AB preset 1. In full screen, the widget changes to CarPlay and opens AB Launcher. The GLB double-tap action is removed.

@@ -4,6 +4,11 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
+const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
+assert(activity.includes("val fullScreen = isFullScreenWindow() == true"), "preview follows primary display window mode");
+assert(activity.includes("AmbientPreviewLayout.height(fullScreen, root.height"), "split preview is above controls");
+assert.match(interior, /else minOf\(width\.toFloat\(\) \/ base\.width, height\.toFloat\(\) \/ base\.height\)/, "split image fits without cropping");
 const start = source.indexOf("\t\tconst previousScene = sceneSnapshotRef.current;");
 const end = source.indexOf('\n\t\twindow.addEventListener("aerodrive:ambient-transition"', start);
 assert(start >= 0 && end > start);
