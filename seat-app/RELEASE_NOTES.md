@@ -1,7 +1,8 @@
 # SEAT v1.0.71
 
 - Shows the SEAT app logo on the split-screen shortcut and removes the preset-request confirmation message.
-- Fits the entire ambient interior above the controls in split-screen, using the same window-mode detection as the shortcut.
+- Fits the entire ambient interior above the controls in split-screen with a softened background filling the sides.
+- Adds day and night interior artwork following the selected theme, and reflects yellow warning fades in the ambient preview.
 
 Test the split-screen layout on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
