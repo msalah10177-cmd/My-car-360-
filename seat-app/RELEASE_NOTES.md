@@ -1,6 +1,7 @@
 # SEAT v1.0.69
 
 - Double-tap the 3D car to request AB Launcher's saved preset 1. Configure preset 1 in AB as **Single (full screen)** for SEAT.
+- The optional physical ambient warning starts on a fresh zero-speed reading without the five-second stationary wait. GPS can be inaccurate: zero speed does not prove Park; use only while parked.
 
 Experimental: AB Launcher 1.5.8 requires an active license or trial for preset control. Whether it moves an already embedded SEAT instance full-screen is unverified; test while parked. This does not simulate the sidebar button or integrate CarPlay. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 

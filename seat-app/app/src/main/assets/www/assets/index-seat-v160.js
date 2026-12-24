@@ -59022,6 +59022,10 @@ function ambientWarningMaskFor(snapshot, anyDoorOpen, lowFuel, serviceAlert) {
 	if (!snapshot.syuBound) return 0;
 	return (anyDoorOpen ? 1 : 0) | (snapshot.fuelRangeLive && lowFuel ? 2 : 0) | (serviceAlert ? 4 : 0);
 }
+function displayedGpsSpeed(speedMs, unit) {
+	if (!Number.isFinite(speedMs) || speedMs < 0) return null;
+	return speedMs < .28 ? 0 : Math.round(speedMs * (unit === "kmh" ? 3.6 : 2.23694));
+}
 function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 	const [speed, setSpeed] = (0, import_react.useState)(null);
 	const [unit, setUnit] = (0, import_react.useState)(() => {
@@ -59054,11 +59058,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		if (isDemo) return;
 		const rawMs = rawSpeedMsRef.current;
 		if (rawMs === null) setSpeed(null);
-		else if (rawMs < .28) setSpeed(0);
-		else {
-			const converted = unit === "kmh" ? rawMs * 3.6 : rawMs * 2.23694;
-			setSpeed(Math.round(converted));
-		}
+		else setSpeed(displayedGpsSpeed(rawMs, unit));
 	}, [unit, isDemo]);
 	const [tripMeters, setTripMeters] = (0, import_react.useState)(() => {
 		const saved = safeStorageGet("aerodrive_trip_meters");
@@ -59119,7 +59119,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		setGpsStatus("connected");
 		const { latitude, longitude, speed: gpsSpeedMs, heading: gpsHeading } = position.coords;
 		const now = position.timestamp || Date.now();
-		onServiceGpsSpeed?.(gpsSpeedMs, now, position.coords.accuracy);
 		if (!lastFixRef.current || Math.abs(lastFixRef.current.latitude - latitude) > .002 || Math.abs(lastFixRef.current.longitude - longitude) > .002) {
 			const nextCoords = {
 				latitude,
@@ -59146,6 +59145,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 			longitude,
 			timestamp: now
 		};
+		onServiceGpsSpeed?.(gpsSpeedMs, now, position.coords.accuracy, displayedGpsSpeed(effectiveSpeedMs, unit));
 		if (effectiveSpeedMs === null) {
 			rawSpeedMsRef.current = null;
 			setSpeed(null);
@@ -59154,8 +59154,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 			setSpeed(0);
 		} else {
 			rawSpeedMsRef.current = effectiveSpeedMs;
-			const converted = unit === "kmh" ? effectiveSpeedMs * 3.6 : effectiveSpeedMs * 2.23694;
-			setSpeed(Math.round(converted));
+			setSpeed(displayedGpsSpeed(effectiveSpeedMs, unit));
 		}
 		if (rawSpeedMsRef.current !== null) accumulateTripFromSpeed(rawSpeedMsRef.current);
 	}, [unit, accumulateTripFromSpeed, onServiceGpsSpeed]);
@@ -60350,15 +60349,14 @@ function App() {
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
 	const manualService = useManualService();
-	const recordGpsSample = (0, import_react.useCallback)((speed, timestamp, accuracy) => {
+	const recordGpsSample = (0, import_react.useCallback)((speed, timestamp, accuracy, displayedSpeed) => {
 		if (!nativeCanbus.isNativeApk) {
 			manualService.recordGpsSpeed(speed, timestamp);
 			return;
 		}
 		try {
 			window.AeroDriveNative?.updateAmbientWarningGps?.(
-				Number.isFinite(speed) ? speed : -1,
-				Number.isFinite(accuracy) ? accuracy : -1,
+				Number.isFinite(displayedSpeed) ? displayedSpeed : -1,
 				Number.isFinite(timestamp) ? timestamp : 0
 			);
 		} catch (error) {

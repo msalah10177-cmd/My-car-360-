@@ -17,4 +17,9 @@ assert.strictEqual(mask({ syuBound: true, fuelRangeLive: false }, false, true, f
 assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, false, true, false), 2);
 assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, true, false, false), 1);
 assert.strictEqual(mask({ syuBound: true, fuelRangeLive: true }, false, false, true), 4);
+assert.strictEqual(context.displayedGpsSpeed(null, "kmh"), null);
+assert.strictEqual(context.displayedGpsSpeed(0.27, "kmh"), 0);
+assert.strictEqual(context.displayedGpsSpeed(0.28, "kmh"), 1);
+assert.strictEqual(context.displayedGpsSpeed(0.28, "mph"), 1);
+assert.strictEqual(context.displayedGpsSpeed(-1, "kmh"), null);
 console.log("Ambient warning source checks passed");
