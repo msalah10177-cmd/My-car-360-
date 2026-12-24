@@ -1,4 +1,13 @@
-# SEAT v1.0.74
+# SEAT v1.0.75
+
+- Restores the earlier camera framing, raises the car slightly in split-screen, and zooms in slightly and enlarges the dock in full-screen.
+- Adds selectable door/dashboard and floor/console light zones, independent colors and brightness, and a match-zones switch. The selected zone drives wallpaper matching; automatic brightness controls both zones.
+- Keeps the swatches uniformly sized and sets orange and breathing mode while the lights are off to reduce warning color flashes before restoring the controller state.
+- Shows a clearly labeled last-saved oil distance when no new reading is available. Saved values are not used for alerts; a fresh reading still depends on the head unit sending signal 170.
+
+Test while parked: the physical zone wiring, breathing color and restore sequence, screen layouts and oil data require head-unit verification. A stored oil value may be outdated; check the factory display. GPS zero does not prove Park. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.74
 
 - Uses the LOMO controller's single-color breathing mode in orange for stationary ambient warnings. Reads the controller status first and attempts to restore its mode, colors, brightness and power; skips the warning if status is unavailable.
 - Keeps the last valid oil-service reading during the current FYT connection when an invalid update arrives. A new valid reading is still required after reconnecting.

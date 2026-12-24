@@ -53,7 +53,7 @@ function projectedGroundCenter(mode, aspect) {
   return 0.5 - up / depth / Math.tan(Math.PI / 8) / 2;
 }
 for (const aspect of [16 / 9, 0.65]) {
-  assert(projectedGroundCenter("showroom", aspect) > 0.5 && projectedGroundCenter("showroom", aspect) < 0.68, "3D model should be centered");
-  assert(projectedGroundCenter("road", aspect) > 0.5 && projectedGroundCenter("road", aspect) < 0.68, "Road model should be centered");
+  assert(projectedGroundCenter("showroom", aspect) > 0.66, "restore old 3D framing");
+  assert(projectedGroundCenter("road", aspect) > 0.72, "restore old Road framing");
 }
 console.log("Scene snapshot checks passed");

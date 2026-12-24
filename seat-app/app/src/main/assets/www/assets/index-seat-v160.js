@@ -55475,7 +55475,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 	if (mode === "road") {
 		const speedFactor = Math.min(1, speedKmh / 140);
 		const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-		const yOffset = 0;
+		const yOffset = isPortrait ? .84 + aspectFactor * .95 : .84;
 		switch (view) {
 			case "tilt": {
 				const lateralX = isPortrait ? 1.25 + aspect * .75 + speedFactor * .15 : 2.35 + speedFactor * .2;
@@ -55537,7 +55537,7 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 		}
 	}
 	const zoomFactor = isPortrait ? 1 + aspectFactor * .55 : 1;
-	const yOffset = 0;
+	const yOffset = isPortrait ? .86 + aspectFactor * .95 : .86;
 	switch (view) {
 		case "top": {
 			const topZOffset = -.8 * (isPortrait ? aspectFactor * 1.6 : .6);
@@ -55589,10 +55589,10 @@ function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
 function setInfoCameraOffset(camera, width, height, infoOpen, split = false) {
-	const aspect = width / Math.max(1, height);
-	camera.zoom = Math.max(.22, .76 * Math.min(1, aspect / 1.1) * (infoOpen ? split ? .42 : .64 : 1));
-	if (infoOpen && split) camera.setViewOffset(width, height, -width * .34, 0, width, height);
-	else if (infoOpen && width >= height) camera.setViewOffset(width, height, width * .2, 0, width, height);
+	camera.zoom = split ? 1 : 1.08;
+	const x = infoOpen && width >= height ? width * .24 : 0;
+	const y = split ? height * .06 : 0;
+	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
 	camera.updateProjectionMatrix();
 }
@@ -59346,13 +59346,38 @@ function useNativeCanbus() {
 		return typeof window !== "undefined" && Boolean(window.AeroDriveNative?.isNativeApk?.());
 	});
 	const [snapshot, setSnapshot] = (0, import_react.useState)(EMPTY_STATE);
+	const [lastOilRaw, setLastOilRaw] = (0, import_react.useState)(() => {
+		try {
+			const stored = window.localStorage.getItem("seat_last_vehicle_oil_raw");
+			const raw = stored !== null && /^-?\d+$/.test(stored) ? Number(stored) : null;
+			return decodeCandidateOil(raw) ? raw : null;
+		} catch (error) {
+			console.warn("Unable to read last vehicle oil-service value", error);
+			return null;
+		}
+	});
+	const lastOilRawRef = (0, import_react.useRef)(lastOilRaw);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined") return;
+		const updateSnapshot = (payload) => {
+			const next = parseNativePayload(payload);
+			setSnapshot(next);
+			const raw = next.maintenance.candidateOilRaw;
+			if (next.syuBound && decodeCandidateOil(raw) && raw !== lastOilRawRef.current) {
+				lastOilRawRef.current = raw;
+				setLastOilRaw(raw);
+				try {
+					window.localStorage.setItem("seat_last_vehicle_oil_raw", String(raw));
+				} catch (error) {
+					console.warn("Unable to save last vehicle oil-service value", error);
+				}
+			}
+		};
 		if (window.AeroDriveNative?.isNativeApk?.()) {
 			setIsNativeApk(true);
 			try {
 				const raw = window.AeroDriveNative.getCanbusJson?.();
-				if (raw) setSnapshot(parseNativePayload(JSON.parse(raw)));
+				if (raw) updateSnapshot(JSON.parse(raw));
 			} catch (error) {
 				console.warn("Unable to read initial CANBus snapshot", error);
 			}
@@ -59361,7 +59386,7 @@ function useNativeCanbus() {
 			const detail = e.detail;
 			if (!detail || typeof detail !== "object") return;
 			setIsNativeApk(true);
-			setSnapshot(parseNativePayload(detail));
+			updateSnapshot(detail);
 		};
 		window.addEventListener("aerodrive:native-canbus", handleNativeEvent);
 		return () => {
@@ -59371,6 +59396,7 @@ function useNativeCanbus() {
 	return {
 		isNativeApk,
 		snapshot,
+		lastOilRaw,
 		anyDoorOpen: snapshot.doors.fl || snapshot.doors.fr || snapshot.doors.rl || snapshot.doors.rr || snapshot.doors.trunk || snapshot.doors.hood
 	};
 }
@@ -59707,7 +59733,7 @@ function formatFactoryService(raw) {
 	const reading = decodeCandidateOil(raw);
 	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
 }
-var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm }) => {
+var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
 	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
 	(0, import_react.useEffect)(() => {
@@ -59724,7 +59750,7 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = fal
 		["Running mileage", formatFactoryTrip(data[firstCode + 2], "distance")],
 		["Elapsed time", formatFactoryTrip(data[firstCode + 3], "time")],
 		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
-		["Oil service distance", formatFactoryService(data["170"])]
+		["Oil service distance", decodeCandidateOil(data["170"]) ? formatFactoryService(data["170"]) : decodeCandidateOil(lastOilRaw) ? `${formatFactoryService(lastOilRaw)} (last saved; may be outdated)` : "--"]
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
@@ -60721,6 +60747,7 @@ function App() {
 			}),
 			infoOpen && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
+				lastOilRaw: nativeCanbus.lastOilRaw,
 				isDayMode,
 				viewsOpen: quickMenuOpen,
 				serviceAlarmCleared: serviceAnimationDismissed,

@@ -60,11 +60,18 @@ class FytCanbusManager(
 
     @Volatile
     private var dispatchScheduled: Boolean = false
+    @Volatile private var lastInvalidOilRaw: Int? = null
 
     private val canbusCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
             val value = ints?.firstOrNull() ?: return
-            if (updateCode == 170 && !OilServiceReading.valid(value)) return
+            if (updateCode == 170 && !OilServiceReading.valid(value)) {
+                if (lastInvalidOilRaw != value) {
+                    lastInvalidOilRaw = value
+                    Log.w("AeroDrive", "Ignoring invalid FYT oil service signal 170: $value")
+                }
+                return
+            }
             val prev = canbusData.put(updateCode, value)
             if (prev == null || prev != value) {
                 if (updateCode == 108 && value in 1..2500) {
@@ -195,7 +202,9 @@ class FytCanbusManager(
                     for (code in 0..255) {
                         try {
                             cb.register(canbusCallback, code, 1)
-                        } catch (_: Throwable) {}
+                        } catch (error: Exception) {
+                            if (code == 170) Log.w("AeroDrive", "Unable to subscribe to FYT oil service signal 170", error)
+                        }
                     }
                 }
                 scheduleDispatch()

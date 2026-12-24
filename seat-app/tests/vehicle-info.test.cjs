@@ -75,6 +75,10 @@ assert.strictEqual(period, "start");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, isDayMode: false });
 assert.strictEqual(panel.props.children[2].props.children[0].props.children[1].props.children, "--");
 assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "--");
+panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, lastOilRaw: (1 << 24) | 50, isDayMode: false });
+assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
+panel = context.VehicleInfoPanel({ snapshot, lastOilRaw: (1 << 24) | 60, isDayMode: false });
+assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining");
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
@@ -86,18 +90,17 @@ const camera = {
   updateProjectionMatrix: () => {}
 };
 context.setInfoCameraOffset(camera, 1000, 500, true);
-assert.deepStrictEqual(calls[0], [1000, 500, 200, 0, 1000, 500]);
+assert.deepStrictEqual(calls[0], [1000, 500, 240, 0, 1000, 500]);
 context.setInfoCameraOffset(camera, 1000, 500, false);
 context.setInfoCameraOffset(camera, 500, 1000, true);
 assert.deepStrictEqual(calls.slice(1), ["clear", "clear"]);
-const normalZoom = camera.zoom;
 context.setInfoCameraOffset(camera, 500, 1000, true, true);
-assert.deepStrictEqual(calls[3], [500, 1000, -170, 0, 500, 1000]);
-assert(camera.zoom < normalZoom, "split information reserves room for the info panel");
+assert.deepStrictEqual(calls[3], [500, 1000, 0, 60, 500, 1000]);
+assert.strictEqual(camera.zoom, 1, "split uses the original zoom");
 context.setInfoCameraOffset(camera, 2000, 1200, false);
 const fullZoom = camera.zoom;
 context.setInfoCameraOffset(camera, 600, 1200, false, true);
-assert(camera.zoom < fullZoom, "narrow split screen uses a wider view");
+assert.strictEqual(fullZoom, 1.08, "full-screen is slightly closer than the original");
 
 let menuOpen = true;
 let selectedView;
