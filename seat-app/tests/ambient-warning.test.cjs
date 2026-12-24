@@ -27,4 +27,8 @@ assert(activity.includes('enqueueAmbientCommand("0A01")'), "query status before 
 assert(activity.includes('enqueueAmbientColor(Color.rgb(255, 96, 0))'), "warning uses orange");
 assert(activity.includes("AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3)"), "controller performs breathing");
 assert(activity.includes("status?.restoreCommands()"), "restore controller state");
+const warningStart = activity.slice(activity.indexOf("private fun startAmbientWarning("), activity.indexOf("private fun stopAmbientWarning("));
+assert(warningStart.indexOf('enqueueAmbientCommand("0700")') < warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))"));
+assert(warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
+assert(warningStart.indexOf("if (status.generation == 0) 2 else 3") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
 console.log("Ambient warning source checks passed");

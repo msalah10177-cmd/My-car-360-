@@ -488,7 +488,7 @@
 
 @media (min-width: 900px) and (min-height: 500px) {
   html[data-aero-full-screen="true"] {
-    --hud-shortcut-bottom: calc(91px + env(safe-area-inset-bottom, 0px));
+    --hud-shortcut-bottom: calc(106px + env(safe-area-inset-bottom, 0px));
   }
   html[data-aero-full-screen="true"] .hud-widget {
     min-height: 78px;
@@ -503,10 +503,10 @@
   html[data-aero-full-screen="true"] .hud-weather-value { font-size: 20px; }
   html[data-aero-full-screen="true"] .hud-widget-label { font-size: 14px; }
   html[data-aero-full-screen="true"] .hud-speed > div:first-child > span:first-child { font-size: 42px; }
-  html[data-aero-full-screen="true"] .hud-dock-button { min-width: 62px; height: 62px; }
-  html[data-aero-full-screen="true"] .hud-dock-button svg { width: 28px; height: 28px; }
+  html[data-aero-full-screen="true"] .hud-dock-button { min-width: 76px; height: 76px; }
+  html[data-aero-full-screen="true"] .hud-dock-button svg { width: 34px; height: 34px; }
   html[data-aero-full-screen="true"] .hud-volume-level { font-size: 15px; }
-  html[data-aero-full-screen="true"] .hud-range { bottom: calc(91px + env(safe-area-inset-bottom, 0px)); }
+  html[data-aero-full-screen="true"] .hud-range { bottom: calc(106px + env(safe-area-inset-bottom, 0px)); }
   html[data-aero-full-screen="true"] .hud-floating-shortcut { height: 52px; width: min(250px, calc(50vw - 58px)); font-size: 17px; }
   html[data-aero-full-screen="true"] .hud-floating-shortcut svg,
   html[data-aero-full-screen="true"] .hud-floating-shortcut img { width: 28px; height: 28px; }

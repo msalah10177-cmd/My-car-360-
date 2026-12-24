@@ -20,8 +20,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val dayBackdrop by lazy { Bitmap.createScaledBitmap(dayBase, nightBackdrop.width, nightBackdrop.height, true) }
     private val backdropMask by lazy { Bitmap.createScaledBitmap(mask, nightBackdrop.width, nightBackdrop.height, true) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private var color = initialColor
-    private var intensity = initialLevel.coerceIn(0, 10) / 10f
+    private var colors = intArrayOf(initialColor, initialColor)
+    private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
     private var fullScreen = false
     private var dayMode = false
@@ -51,22 +51,24 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         invalidate()
     }
 
-    fun setLighting(targetColor: Int, targetLevel: Int, isOn: Boolean) {
+    fun setLighting(targetColors: IntArray, targetLevels: IntArray, isOn: Boolean) {
         animator?.cancel()
-        val startColor = color
-        val startIntensity = intensity
-        val endIntensity = if (isOn) targetLevel.coerceIn(0, 10) / 10f else 0f
+        val startColors = colors.clone()
+        val startIntensities = intensities.clone()
+        val endIntensities = FloatArray(2) { if (isOn) targetLevels[it].coerceIn(0, 10) / 10f else 0f }
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 450
             addUpdateListener {
                 val progress = it.animatedValue as Float
-                if (startColor != targetColor && startIntensity > 0f && endIntensity > 0f) {
-                    color = if (progress < .5f) startColor else targetColor
-                    intensity = if (progress < .5f) startIntensity * (1f - 2f * progress)
-                        else endIntensity * (2f * progress - 1f)
-                } else {
-                    color = targetColor
-                    intensity = startIntensity + (endIntensity - startIntensity) * progress
+                for (zone in 0..1) {
+                    if (startColors[zone] != targetColors[zone] && startIntensities[zone] > 0f && endIntensities[zone] > 0f) {
+                        colors[zone] = if (progress < .5f) startColors[zone] else targetColors[zone]
+                        intensities[zone] = if (progress < .5f) startIntensities[zone] * (1f - 2f * progress)
+                            else endIntensities[zone] * (2f * progress - 1f)
+                    } else {
+                        colors[zone] = targetColors[zone]
+                        intensities[zone] = startIntensities[zone] + (endIntensities[zone] - startIntensities[zone]) * progress
+                    }
                 }
                 invalidate()
             }
@@ -74,16 +76,21 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         }
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-        val base = if (dayMode) dayBase else nightBase
+    fun imageBounds(): RectF {
+        val base = nightBase
         val targetHeight = if (fullScreen || contentHeight <= 0) height else contentHeight.coerceAtMost(height)
         val scale = if (fullScreen) maxOf(width.toFloat() / base.width, height.toFloat() / base.height)
             else minOf(width.toFloat() / base.width, targetHeight.toFloat() / base.height)
         val w = base.width * scale
         val h = base.height * scale
-        val bounds = RectF((width - w) / 2f, (targetHeight - h) / 2f, (width + w) / 2f, (targetHeight + h) / 2f)
+        return RectF((width - w) / 2f, (targetHeight - h) / 2f, (width + w) / 2f, (targetHeight + h) / 2f)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        val base = if (dayMode) dayBase else nightBase
+        val bounds = imageBounds()
         if (!fullScreen) {
             val backgroundScale = maxOf(width.toFloat() / base.width, height.toFloat() / base.height)
             val backgroundWidth = base.width * backgroundScale
@@ -101,9 +108,16 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         paint.colorFilter = null
         paint.alpha = 255
         canvas.drawBitmap(image, null, bounds, paint)
-        paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else color or Color.BLACK, PorterDuff.Mode.SRC_IN)
-        paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensity * 255)).toInt().coerceIn(0, 255)
-        canvas.drawBitmap(lightingMask, null, bounds, paint)
+        val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
+            bounds.left + bounds.width() * .77f, bounds.bottom)
+        for (zone in 0..1) {
+            canvas.save()
+            if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
+            paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
+            paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensities[zone] * 255)).toInt().coerceIn(0, 255)
+            canvas.drawBitmap(lightingMask, null, bounds, paint)
+            canvas.restore()
+        }
         paint.colorFilter = null
         paint.alpha = 255
     }

@@ -30,11 +30,12 @@ final class AmbientControllerStatus {
 
     String[] restoreCommands() {
         return new String[] {
-            modeCommand(generation, mode),
+            "0700",
             String.format(Locale.ROOT, "10%06X", color1),
             String.format(Locale.ROOT, "09%06X", color2),
             String.format(Locale.ROOT, "0101%02X", brightness1),
             String.format(Locale.ROOT, "0102%02X", brightness2),
+            modeCommand(generation, mode),
             String.format(Locale.ROOT, "07%02X", power)
         };
     }

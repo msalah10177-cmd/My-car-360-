@@ -32,9 +32,10 @@ public class AmbientWarningGateTest {
         check(AmbientControllerStatus.modeCommand(status.generation, 3).equals("0403"), "modern single breathing");
         check(AmbientControllerStatus.modeCommand(0, 2).equals("0802"), "legacy single breathing");
         String[] snapshot = status.restoreCommands();
-        check(snapshot[0].equals("0403") && snapshot[1].equals("10112233") &&
+        check(snapshot[0].equals("0700") && snapshot[1].equals("10112233") &&
             snapshot[2].equals("09445566") && snapshot[3].equals("010105") &&
-            snapshot[4].equals("010206") && snapshot[5].equals("0701"), "restore controller mode and zones");
+            snapshot[4].equals("010206") && snapshot[5].equals("0403") && snapshot[6].equals("0701"),
+            "restore controller mode and zones while lights are off");
         check(AmbientControllerStatus.parse(status.serialize()).restoreCommands()[2].equals(snapshot[2]),
             "persist controller state for reconnect");
         check(AmbientControllerStatus.parse("1F00") == null && AmbientControllerStatus.parse("NOT HEX") == null,

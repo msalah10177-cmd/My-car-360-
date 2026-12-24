@@ -846,9 +846,17 @@ class MainActivity : ComponentActivity() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        var selectedColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
         var previewPowerOn = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
-        var previewLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+        val colors = intArrayOf(
+            preferences.getInt(AMBIENT_ZONE1_COLOR, preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)),
+            preferences.getInt(AMBIENT_ZONE2_COLOR, preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE))
+        )
+        val levels = intArrayOf(
+            preferences.getInt(AMBIENT_ZONE1_LEVEL, preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())),
+            preferences.getInt(AMBIENT_ZONE2_LEVEL, preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness()))
+        )
+        var selectedZone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
+        var matchZones = preferences.getBoolean(AMBIENT_MATCH_ZONES, true)
         val wideLayout = resources.configuration.screenWidthDp >= 700
         val root = FrameLayout(this).apply {
             isClickable = true
@@ -893,11 +901,12 @@ class MainActivity : ComponentActivity() {
             textSize = 16f
         }
         colorsColumn.addView(title)
-        val preview = AmbientInteriorView(this, selectedColor, if (previewPowerOn) previewLevel else 0)
+        val preview = AmbientInteriorView(this, colors[0], if (previewPowerOn) levels[0] else 0)
         ambientPreview = preview
         preview.setDayMode(ambientDayMode)
         preview.setWarningChannel(ambientWarningChannel)
-        fun updatePreview() = preview.setLighting(selectedColor, previewLevel, previewPowerOn)
+        fun updatePreview() = preview.setLighting(colors.clone(), levels.clone(), previewPowerOn)
+        updatePreview()
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val colorSlider = SeekBar(this).apply {
             max = 63
@@ -935,7 +944,8 @@ class MainActivity : ComponentActivity() {
         colorPresets.chunked(4).forEach { row ->
             val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.forEach { (name, color) ->
-            swatches.addView(View(this).apply {
+            val cell = FrameLayout(this)
+            cell.addView(View(this).apply {
                 contentDescription = name
                 isFocusable = true
                 background = GradientDrawable().apply {
@@ -944,25 +954,26 @@ class MainActivity : ComponentActivity() {
                     setStroke(dp(1), 0x99FFFFFF.toInt())
                 }
                 setOnClickListener {
-                    selectedColor = color
+                    colors[selectedZone] = color
+                    if (matchZones) colors[1 - selectedZone] = color
                     updatePreview()
-                    sendAmbientColor(color)
+                    sendAmbientColor(color, selectedZone, matchZones)
                 }
-            }, LinearLayout.LayoutParams(0, dp(32), 1f).apply {
-                marginEnd = dp(6)
-                topMargin = dp(6)
-            })
+            }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            swatches.addView(cell, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
+            repeat(4 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
             colorsColumn.addView(swatches)
         }
         colorSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                 if (!fromUser) return
-                selectedColor = Color.HSVToColor(floatArrayOf(value * 360f / 64f, 1f, 1f))
+                colors[selectedZone] = Color.HSVToColor(floatArrayOf(value * 360f / 64f, 1f, 1f))
+                if (matchZones) colors[1 - selectedZone] = colors[selectedZone]
                 updatePreview()
             }
             override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) { sendAmbientColor(selectedColor) }
+            override fun onStopTrackingTouch(bar: SeekBar) { sendAmbientColor(colors[selectedZone], selectedZone, matchZones) }
         })
         val brightnessLabel = TextView(this).apply {
             setTextColor(Color.LTGRAY)
@@ -972,13 +983,17 @@ class MainActivity : ComponentActivity() {
         val brightness = SeekBar(this).apply {
             max = 10
             contentDescription = "Ambient light brightness"
-            progress = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            progress = levels[selectedZone]
             progressTintList = ColorStateList.valueOf(Color.WHITE)
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
         }
         val brightnessPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == AMBIENT_BRIGHTNESS) {
-                brightness.progress = prefs.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            if (key == AMBIENT_ZONE1_LEVEL || key == AMBIENT_ZONE2_LEVEL) {
+                val oldLevel = prefs.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+                levels[0] = prefs.getInt(AMBIENT_ZONE1_LEVEL, oldLevel)
+                levels[1] = prefs.getInt(AMBIENT_ZONE2_LEVEL, oldLevel)
+                brightness.progress = levels[selectedZone]
+                updatePreview()
             }
             if (key == AMBIENT_PREVIEW_POWER) {
                 previewPowerOn = prefs.getBoolean(AMBIENT_PREVIEW_POWER, true)
@@ -997,6 +1012,13 @@ class MainActivity : ComponentActivity() {
             isChecked = preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)
         }
         toggles.addView(autoBrightness, LinearLayout.LayoutParams(-1, -2))
+        val matchSwitch = Switch(this).apply {
+            text = "Match both zones"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            isChecked = matchZones
+        }
+        toggles.addView(matchSwitch, LinearLayout.LayoutParams(-1, -2))
         val wallpaperSync = Switch(this).apply {
             text = "Match wallpaper"
             textSize = 12f
@@ -1019,13 +1041,16 @@ class MainActivity : ComponentActivity() {
         brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                 updateBrightnessLabel()
-                previewLevel = value
+                if (fromUser) {
+                    levels[selectedZone] = value
+                    if (matchZones) levels[1 - selectedZone] = value
+                }
                 updatePreview()
                 if (fromUser) autoBrightness.isChecked = false
             }
             override fun onStartTrackingTouch(bar: SeekBar) {}
             override fun onStopTrackingTouch(bar: SeekBar) {
-                if (!autoBrightness.isChecked) sendAmbientBrightness(bar.progress)
+                if (!autoBrightness.isChecked) sendAmbientZoneBrightness(bar.progress, selectedZone, matchZones)
             }
         })
         autoBrightness.setOnCheckedChangeListener { _, checked ->
@@ -1034,6 +1059,17 @@ class MainActivity : ComponentActivity() {
                 lastAutoBrightnessPeriod = null
                 applyAutomaticAmbientBrightness()
                 brightness.progress = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            }
+        }
+        matchSwitch.setOnCheckedChangeListener { _, checked ->
+            matchZones = checked
+            preferences.edit().putBoolean(AMBIENT_MATCH_ZONES, checked).apply()
+            if (checked) {
+                colors[1 - selectedZone] = colors[selectedZone]
+                levels[1 - selectedZone] = levels[selectedZone]
+                sendAmbientColor(colors[selectedZone], selectedZone, true)
+                sendAmbientZoneBrightness(levels[selectedZone], selectedZone, true)
+                updatePreview()
             }
         }
         wallpaperSync.setOnCheckedChangeListener { _, checked ->
@@ -1099,12 +1135,56 @@ class MainActivity : ComponentActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
             setMargins(dp(8), 0, dp(8), dp(8))
         })
+        val zoneButtons = (0..1).map { zone ->
+            Button(this).apply {
+                text = "${zone + 1}"
+                textSize = 12f
+                isAllCaps = false
+                minWidth = 0
+                minHeight = 0
+                minimumWidth = 0
+                minimumHeight = 0
+                setPadding(0, 0, 0, 0)
+                setTextColor(Color.WHITE)
+                contentDescription = if (zone == 0) "Select doors and dashboard lights" else "Select floor and console lights"
+            }.also { root.addView(it, FrameLayout.LayoutParams(dp(40), dp(40))) }
+        }
+        fun updateZoneButtons() {
+            val bounds = preview.imageBounds()
+            val limit = if (scroll.top > 0) scroll.top else root.height
+            zoneButtons.forEachIndexed { zone, button ->
+                val x = bounds.left + bounds.width() * if (zone == 0) .65f else .5f
+                val y = bounds.top + bounds.height() * if (zone == 0) .31f else .62f
+                button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
+                button.y = (y - dp(20)).coerceIn(0f, (limit - dp(40)).coerceAtLeast(0).toFloat())
+                button.backgroundTintList = null
+                button.background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xAA16202C.toInt())
+                    setStroke(dp(if (zone == selectedZone) 3 else 1), Color.WHITE)
+                }
+            }
+        }
+        zoneButtons.forEach { button ->
+            val listener = button
+            button.setOnClickListener {
+                val zone = zoneButtons.indexOf(listener)
+                selectedZone = zone
+                preferences.edit().putInt(AMBIENT_SELECTED_ZONE, zone).putInt(SELECTED_BLE_COLOR, colors[zone]).apply()
+                title.text = if (zone == 0) "Doors and dashboard" else "Floor and console"
+                brightness.progress = levels[zone]
+                dispatchAmbientWallpaper()
+                updateZoneButtons()
+            }
+        }
+        title.text = if (selectedZone == 0) "Doors and dashboard" else "Floor and console"
         fun updatePreviewBounds() {
             if (root.width <= 0 || root.height <= 0) return
             val fullScreen = isFullScreenWindow() == true
             preview.setFullScreen(fullScreen)
             val previewHeight = AmbientPreviewLayout.height(fullScreen, root.height, if (scroll.height > 0) scroll.top else 0)
             preview.setContentHeight(previewHeight)
+            updateZoneButtons()
         }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {
@@ -1240,12 +1320,13 @@ class MainActivity : ComponentActivity() {
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
     }
 
-    private fun sendAmbientColor(color: Int) {
+    private fun sendAmbientColor(color: Int, zone: Int, match: Boolean) {
         stopAmbientWarning()
-        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-            .putInt(SELECTED_BLE_COLOR, color)
-            .apply()
-        enqueueAmbientColor(color)
+        val edit = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putInt(SELECTED_BLE_COLOR, color)
+        if (match || zone == 0) edit.putInt(AMBIENT_ZONE1_COLOR, color)
+        if (match || zone == 1) edit.putInt(AMBIENT_ZONE2_COLOR, color)
+        edit.apply()
+        enqueueAmbientColor(color, if (match) "06" else if (zone == 0) "10" else "09")
         dispatchAmbientWallpaper()
     }
 
@@ -1270,8 +1351,21 @@ class MainActivity : ComponentActivity() {
         stopAmbientWarning()
         val safeLevel = level.coerceIn(0, 10)
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-            .putInt(AMBIENT_BRIGHTNESS, safeLevel).apply()
+            .putInt(AMBIENT_BRIGHTNESS, safeLevel)
+            .putInt(AMBIENT_ZONE1_LEVEL, safeLevel)
+            .putInt(AMBIENT_ZONE2_LEVEL, safeLevel).apply()
         enqueueAmbientCommand("0200%02X".format(Locale.ROOT, safeLevel))
+    }
+
+    private fun sendAmbientZoneBrightness(level: Int, zone: Int, match: Boolean) {
+        stopAmbientWarning()
+        val safeLevel = level.coerceIn(0, 10)
+        val edit = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+        if (match || zone == 0) edit.putInt(AMBIENT_ZONE1_LEVEL, safeLevel)
+        if (match || zone == 1) edit.putInt(AMBIENT_ZONE2_LEVEL, safeLevel)
+        edit.apply()
+        val prefix = if (match) "0200" else if (zone == 0) "0101" else "0102"
+        enqueueAmbientCommand("$prefix%02X".format(Locale.ROOT, safeLevel))
     }
 
     private fun dispatchAmbientWallpaper() {
@@ -1286,8 +1380,8 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun enqueueAmbientColor(color: Int) {
-        val command = "06" + listOf(
+    private fun enqueueAmbientColor(color: Int, prefix: String = "06") {
+        val command = prefix + listOf(
             Color.red(color),
             Color.green(color),
             Color.blue(color)
@@ -1329,10 +1423,12 @@ class MainActivity : ComponentActivity() {
         ambientWarningRunning = true
         ambientWarningStartedAt = SystemClock.elapsedRealtime()
         updateAmbientWarningPreview(255)
+        enqueueAmbientCommand("0700")
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, 0))
         enqueueAmbientColor(Color.rgb(255, 96, 0))
         enqueueAmbientCommand("020005")
-        enqueueAmbientCommand("0701")
         enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
+        enqueueAmbientCommand("0701")
         bleMainHandler.post(ambientWarningTick)
     }
 
@@ -1917,6 +2013,12 @@ class MainActivity : ComponentActivity() {
         const val SELECTED_BLE_COLOR = "selected_ble_color"
         const val AMBIENT_PREVIEW_POWER = "ambient_preview_power"
         const val AMBIENT_BRIGHTNESS = "ambient_brightness"
+        const val AMBIENT_ZONE1_COLOR = "ambient_zone1_color"
+        const val AMBIENT_ZONE2_COLOR = "ambient_zone2_color"
+        const val AMBIENT_ZONE1_LEVEL = "ambient_zone1_level"
+        const val AMBIENT_ZONE2_LEVEL = "ambient_zone2_level"
+        const val AMBIENT_SELECTED_ZONE = "ambient_selected_zone"
+        const val AMBIENT_MATCH_ZONES = "ambient_match_zones"
         const val AMBIENT_AUTO_BRIGHTNESS = "ambient_auto_brightness"
         const val AMBIENT_WALLPAPER_SYNC = "ambient_wallpaper_sync"
         const val AMBIENT_WARNING_ENABLED = "ambient_warning_enabled"
