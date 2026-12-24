@@ -58815,7 +58815,9 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
 						storageKey: "seat_return_widget_position", label: fullScreen === null ? "Screen size unavailable" : fullScreen ? "Open AB Launcher" : "Open SEAT full screen", name: fullScreen === null ? "SEAT" : fullScreen ? "CarPlay" : "SEAT", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: onReturnHome,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+						children: fullScreen === false ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: "/assets/seat-logo.svg", alt: "", width: 24, height: 24, "aria-hidden": true
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
