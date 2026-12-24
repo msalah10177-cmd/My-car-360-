@@ -58053,7 +58053,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, widgetSize = "medium", onSelectWidgetSize, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58542,11 +58542,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-2",
 								children: [
-									onSelectWidgetSize && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button", "aria-label": `Full-screen widget size: ${widgetSize}`, onClick: () => onSelectWidgetSize(widgetSize === "small" ? "medium" : widgetSize === "medium" ? "large" : "small"),
-										className: "flex items-center justify-between p-2 rounded-xl bg-zinc-900/80 border border-white/10 text-xs text-white cursor-pointer",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Widget size" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "font-mono font-bold uppercase text-cyan-400", children: widgetSize })]
-									}),
 									onSelectGraphicsQuality && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
 										onClick: () => onSelectGraphicsQuality(graphicsQuality === "quality" ? "balanced" : "quality"),
@@ -60302,14 +60297,6 @@ function App() {
 		return saved !== null ? saved === "true" : true;
 	});
 	const [showGrid, setShowGrid] = (0, import_react.useState)(false);
-	const [widgetSize, setWidgetSize] = (0, import_react.useState)(() => {
-		const saved = localStorage.getItem("seat_fullscreen_widget_size");
-		return ["small", "medium", "large"].includes(saved) ? saved : "medium";
-	});
-	(0, import_react.useEffect)(() => {
-		document.documentElement.dataset.aeroWidgetSize = widgetSize;
-		localStorage.setItem("seat_fullscreen_widget_size", widgetSize);
-	}, [widgetSize]);
 	const [graphicsQuality, setGraphicsQuality] = (0, import_react.useState)(() => {
 		const saved = localStorage.getItem("aerodrive_graphics_quality");
 		return saved === "balanced" || saved === "quality" ? saved : "quality";
@@ -60893,8 +60880,6 @@ function App() {
 				onToggleDayMode: handleToggleDayMode,
 				graphicsQuality,
 				onSelectGraphicsQuality: handleSelectGraphicsQuality,
-				widgetSize,
-				onSelectWidgetSize: setWidgetSize,
 				showFps,
 				onToggleShowFps: handleToggleShowFps,
 				appMode,

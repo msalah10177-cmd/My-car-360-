@@ -11,6 +11,9 @@ public class AmbientWarningGateTest {
         check(gate.hasPending(), "a new alarm is eligible without GPS");
         gate.markHandled();
         check(!gate.hasPending(), "an alarm only triggers once until it clears");
+        gate.rearm();
+        check(gate.hasPending(), "an interrupted warning can resume while the alarm persists");
+        gate.markHandled();
         gate.alarms(3);
         check(gate.hasPending(), "a new warning can trigger separately");
         gate.markHandled();
@@ -18,6 +21,7 @@ public class AmbientWarningGateTest {
         gate.alarms(3);
         check(gate.hasPending(), "a cleared and re-triggered warning is new");
         gate.alarms(0);
+        gate.rearm();
         check(!gate.hasAlarm() && !gate.hasPending(), "cleared warnings must stop");
         AmbientControllerStatus status = AmbientControllerStatus.parse("1F0300011122334455660506000000");
         check(status != null && status.generation == 1 && status.mode == 3, "decode modern controller status");

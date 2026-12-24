@@ -24,6 +24,10 @@ final class AmbientWarningGate {
         handled |= alarms;
     }
 
+    void rearm() {
+        handled = 0;
+    }
+
     static String[] restoreCommands(int color, int brightness, boolean power) {
         return new String[] {
                 power ? "0701" : "0700",
