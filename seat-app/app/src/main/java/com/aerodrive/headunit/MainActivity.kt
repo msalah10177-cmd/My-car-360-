@@ -30,6 +30,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -40,6 +41,7 @@ import android.provider.Settings
 import android.util.Log
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.Display
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             if (ambientWarningStep >= 22 || SystemClock.elapsedRealtime() - ambientWarningStartedAt > 12_000L) {
-                stopAmbientWarning()
+                stopAmbientWarning(leaveLightsOn = true)
                 return
             }
             if (!ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
@@ -365,6 +367,7 @@ class MainActivity : ComponentActivity() {
                     ambientWarningRestoring = false
                     getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
                         .remove(AMBIENT_WARNING_RESTORE).apply()
+                    lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
                     maybeStartAmbientWarning()
                 }
                 writeNextAmbientCommand()
@@ -462,28 +465,12 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun openCarPlayShortcut() {
-            runOnUiThread { openCarPlayApp() }
-        }
-
-        @JavascriptInterface
-        fun openAbFullScreenPreset() {
+        fun activateWindowShortcut() {
             runOnUiThread {
-                val receiver = ComponentName("com.aibox.launcher", "com.aibox.launcher.external.ExternalApiReceiver")
-                try {
-                    val info = packageManager.getReceiverInfo(receiver, 0)
-                    if (!info.enabled || !info.exported) {
-                        Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
-                        return@runOnUiThread
-                    }
-                    sendBroadcast(Intent("com.aibox.launcher.action.APPLY_PRESET").setComponent(receiver).putExtra("preset_index", 1))
-                    Toast.makeText(this@MainActivity, "Requested AB preset 1; full screen is not confirmed", Toast.LENGTH_SHORT).show()
-                } catch (error: PackageManager.NameNotFoundException) {
-                    Log.w("AeroDrive", "AB Launcher preset receiver unavailable", error)
-                    Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
-                } catch (error: SecurityException) {
-                    Log.w("AeroDrive", "AB Launcher preset request denied", error)
-                    Toast.makeText(this@MainActivity, "AB Launcher denied the preset request", Toast.LENGTH_LONG).show()
+                when (isFullScreenWindow()) {
+                    true -> openAbLauncher()
+                    false -> requestAbFullScreenPreset()
+                    null -> Toast.makeText(this@MainActivity, "Screen size unavailable; try again", Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -491,6 +478,42 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun openAppPicker() {
             runOnUiThread { openSavedAppOrPicker() }
+        }
+
+        private fun requestAbFullScreenPreset() {
+            val receiver = ComponentName("com.aibox.launcher", "com.aibox.launcher.external.ExternalApiReceiver")
+            try {
+                val info = packageManager.getReceiverInfo(receiver, 0)
+                if (!info.enabled || !info.exported) {
+                    Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
+                    return
+                }
+                sendBroadcast(Intent("com.aibox.launcher.action.APPLY_PRESET").setComponent(receiver).putExtra("preset_index", 1))
+                Toast.makeText(this@MainActivity, "Requested AB preset 1; full screen is not confirmed", Toast.LENGTH_SHORT).show()
+            } catch (error: PackageManager.NameNotFoundException) {
+                Log.w("AeroDrive", "AB Launcher preset receiver unavailable", error)
+                Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
+            } catch (error: SecurityException) {
+                Log.w("AeroDrive", "AB Launcher preset request denied", error)
+                Toast.makeText(this@MainActivity, "AB Launcher denied the preset request", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        private fun openAbLauncher() {
+            val intent = packageManager.getLaunchIntentForPackage("com.aibox.launcher")
+            if (intent == null) {
+                Toast.makeText(this@MainActivity, "AB Launcher is unavailable", Toast.LENGTH_LONG).show()
+                return
+            }
+            try {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (error: ActivityNotFoundException) {
+                Log.w("AeroDrive", "AB Launcher activity unavailable", error)
+                Toast.makeText(this@MainActivity, "Could not open AB Launcher", Toast.LENGTH_LONG).show()
+            } catch (error: SecurityException) {
+                Log.w("AeroDrive", "AB Launcher launch denied", error)
+                Toast.makeText(this@MainActivity, "Could not open AB Launcher", Toast.LENGTH_LONG).show()
+            }
         }
 
         @JavascriptInterface
@@ -577,6 +600,7 @@ class MainActivity : ComponentActivity() {
                     super.onPageFinished(view, url)
                     isWebReady = true
                     dispatchSceneActive()
+                    dispatchWindowMode()
                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
                     dispatchAmbientWallpaper()
                 }
@@ -627,6 +651,7 @@ class MainActivity : ComponentActivity() {
 
         appLayout = FrameLayout(this).apply {
             addView(webView, FrameLayout.LayoutParams(-1, -1))
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> dispatchWindowMode() }
         }
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
@@ -637,7 +662,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) applyImmersiveFullscreen()
+        if (hasFocus) {
+            applyImmersiveFullscreen()
+            dispatchWindowMode()
+        }
     }
 
     override fun onStart() {
@@ -693,6 +721,26 @@ class MainActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
         return if (metrics.widthPixels > 0) width.toFloat() / metrics.widthPixels else 1f
+    }
+
+    private fun isFullScreenWindow(): Boolean? {
+        if (!::appLayout.isInitialized) return null
+        val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        display.getRealMetrics(metrics)
+        if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0 || appLayout.width <= 0 || appLayout.height <= 0) return null
+        return !isInMultiWindowMode && appLayout.width >= metrics.widthPixels * 0.9f &&
+            appLayout.height >= metrics.heightPixels * 0.9f
+    }
+
+    private fun dispatchWindowMode() {
+        if (!isWebReady) return
+        val full = isFullScreenWindow()
+        webView.evaluateJavascript(
+            "window.__aeroFullScreen = $full; window.dispatchEvent(new Event('aerodrive:window-mode'));",
+            null
+        )
     }
 
     override fun onDestroy() {
@@ -898,6 +946,10 @@ class MainActivity : ComponentActivity() {
         val brightnessPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == AMBIENT_BRIGHTNESS) {
                 brightness.progress = prefs.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            }
+            if (key == AMBIENT_PREVIEW_POWER) {
+                previewPowerOn = prefs.getBoolean(AMBIENT_PREVIEW_POWER, true)
+                updatePreview()
             }
         }
         preferences.registerOnSharedPreferenceChangeListener(brightnessPreferenceListener)
@@ -1130,13 +1182,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendAmbientPower(isOn: Boolean) {
-        stopAmbientWarning()
+        stopAmbientWarning(leaveLightsOn = false)
         updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
     }
 
     private fun sendAmbientColor(color: Int) {
-        stopAmbientWarning()
+        stopAmbientWarning(leaveLightsOn = false)
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
             .putInt(SELECTED_BLE_COLOR, color)
             .apply()
@@ -1152,6 +1204,8 @@ class MainActivity : ComponentActivity() {
     private fun applyAutomaticAmbientBrightness() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true) ||
+            ambientWarningRunning || ambientWarningRestoring ||
+            preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
             activeGatt == null || !ambientNotificationsReady) return
         val isDay = defaultAmbientBrightness() == 10
         if (lastAutoBrightnessPeriod == isDay) return
@@ -1160,7 +1214,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendAmbientBrightness(level: Int) {
-        stopAmbientWarning()
+        stopAmbientWarning(leaveLightsOn = false)
         val safeLevel = level.coerceIn(0, 10)
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
             .putInt(AMBIENT_BRIGHTNESS, safeLevel).apply()
@@ -1221,10 +1275,20 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(ambientWarningTick)
     }
 
-    private fun stopAmbientWarning() {
+    private fun stopAmbientWarning(leaveLightsOn: Boolean = true) {
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
         bleMainHandler.removeCallbacks(ambientWarningTick)
+        if (leaveLightsOn) {
+            val saved = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                .putBoolean(AMBIENT_WARNING_POWER, true)
+                .putBoolean(AMBIENT_PREVIEW_POWER, true)
+                .commit()
+            if (!saved) {
+                Log.e("AeroDrive", "Could not save ambient warning restore state")
+                Toast.makeText(this, "Could not save light restoration state", Toast.LENGTH_LONG).show()
+            }
+        }
         if (activeGatt != null && ambientNotificationsReady) restoreAmbientAfterWarning()
     }
 
@@ -1232,9 +1296,12 @@ class MainActivity : ComponentActivity() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) || ambientWarningRestoring) return
         ambientWarningRestoring = true
-        enqueueAmbientColor(preferences.getInt(AMBIENT_WARNING_COLOR, Color.WHITE))
-        enqueueAmbientCommand("0200%02X".format(Locale.ROOT, preferences.getInt(AMBIENT_WARNING_LEVEL, defaultAmbientBrightness()).coerceIn(0, 10)))
-        enqueueAmbientCommand(if (preferences.getBoolean(AMBIENT_WARNING_POWER, true)) "0701" else "0700")
+        val commands = AmbientWarningGate.restoreCommands(
+            preferences.getInt(AMBIENT_WARNING_COLOR, Color.WHITE),
+            preferences.getInt(AMBIENT_WARNING_LEVEL, defaultAmbientBrightness()),
+            preferences.getBoolean(AMBIENT_WARNING_POWER, true)
+        )
+        commands.forEach { enqueueAmbientCommand(it) }
     }
 
     private fun enqueueAmbientCommand(hexCommand: String) {
@@ -1598,65 +1665,6 @@ class MainActivity : ComponentActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
-    }
-
-    private fun openCarPlayApp() {
-        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        val saved = preferences.getString("carplay_shortcut_package", null)
-        val target = saved ?: "com.aibox.launcher"
-        val intent = packageManager.getLaunchIntentForPackage(target)
-        if (intent == null) {
-            if (saved != null) {
-                preferences.edit().remove("carplay_shortcut_package").apply()
-                Toast.makeText(this, "Saved app is unavailable. Choose another app.", Toast.LENGTH_LONG).show()
-            }
-            showCarPlayAppPicker()
-            return
-        }
-        launchCarPlayApp(target, intent)
-    }
-
-    private fun showCarPlayAppPicker() {
-        val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(query, 0)
-            .mapNotNull { result ->
-                val info = result.activityInfo ?: return@mapNotNull null
-                if (info.packageName == packageName) return@mapNotNull null
-                LaunchableApp(info.packageName, result.loadLabel(packageManager).toString().ifBlank { info.packageName })
-            }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
-        if (apps.isEmpty()) {
-            Toast.makeText(this, "No launchable apps were found", Toast.LENGTH_LONG).show()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Choose CarPlay shortcut app")
-            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
-                val app = apps[index]
-                val intent = packageManager.getLaunchIntentForPackage(app.packageName)
-                if (intent == null) {
-                    Toast.makeText(this, "${app.label} is unavailable", Toast.LENGTH_LONG).show()
-                } else {
-                    launchCarPlayApp(app.packageName, intent)
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun launchCarPlayApp(packageName: String, intent: Intent) {
-        try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-                .putString("carplay_shortcut_package", packageName).apply()
-        } catch (error: ActivityNotFoundException) {
-            Log.w("AeroDrive", "Could not open $packageName", error)
-            Toast.makeText(this, "Could not open the selected app", Toast.LENGTH_LONG).show()
-        } catch (error: SecurityException) {
-            Log.e("AeroDrive", "Not allowed to open $packageName", error)
-            Toast.makeText(this, "Not allowed to open the selected app", Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun openSavedAppOrPicker() {

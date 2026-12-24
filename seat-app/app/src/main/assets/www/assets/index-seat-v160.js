@@ -55612,38 +55612,6 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-function installModelDoubleTap(element, hitModel, action) {
-	let pointer = null;
-	let previousTap = null;
-	const cancel = () => { pointer = null; previousTap = null; };
-	const down = (event) => {
-		if (!event.isPrimary || event.button !== 0 || pointer) return cancel();
-		pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
-	};
-	const move = (event) => {
-		if (pointer && pointer.id === event.pointerId && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 12) cancel();
-	};
-	const up = (event) => {
-		if (!pointer || pointer.id !== event.pointerId) return cancel();
-		const start = pointer;
-		pointer = null;
-		if (event.timeStamp - start.time > 300 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 12 || !hitModel(event.clientX, event.clientY)) return cancel();
-		if (previousTap && event.timeStamp - previousTap.time <= 400 && event.timeStamp >= previousTap.time && Math.hypot(event.clientX - previousTap.x, event.clientY - previousTap.y) <= 35) {
-			previousTap = null;
-			action();
-		} else previousTap = { x: event.clientX, y: event.clientY, time: event.timeStamp };
-	};
-	element.addEventListener("pointerdown", down);
-	element.addEventListener("pointermove", move);
-	element.addEventListener("pointerup", up);
-	element.addEventListener("pointercancel", cancel);
-	return () => {
-		element.removeEventListener("pointerdown", down);
-		element.removeEventListener("pointermove", move);
-		element.removeEventListener("pointerup", up);
-		element.removeEventListener("pointercancel", cancel);
-	};
-}
 var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
@@ -55854,22 +55822,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			startRenderLoop();
 		});
 		controlsRef.current = controls;
-		const removeModelDoubleTap = installModelDoubleTap(renderer.domElement, (x, y) => {
-			const model = currentModelGroupRef.current;
-			if (!model || isSuspendedRef.current || window.__aeroAmbientActive) return false;
-			const rect = renderer.domElement.getBoundingClientRect();
-			if (!rect.width || !rect.height) return false;
-			const bounds = new Box3().setFromObject(model);
-			if (bounds.isEmpty()) return false;
-			const direction = new Vector3((x - rect.left) / rect.width * 2 - 1, -(y - rect.top) / rect.height * 2 + 1, .5).unproject(camera).sub(camera.position).normalize();
-			return new Ray(camera.position, direction).intersectBox(bounds, new Vector3()) !== null;
-		}, () => {
-			try {
-				window.AeroDriveNative?.openAbFullScreenPreset?.();
-			} catch (error) {
-				console.error("AB Launcher preset request failed", error);
-			}
-		});
 		const previousScene = sceneSnapshotRef.current;
 		let ambientSavedCamera = previousScene?.ambientCamera && window.__aeroAmbientActive !== false ? {
 			position: new Vector3().fromArray(previousScene.ambientCamera.position),
@@ -56108,7 +56060,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			suspensionController.dispose();
 			window.removeEventListener("resize", handleResize);
 			window.removeEventListener("aerodrive:ambient-transition", handleAmbientTransition);
-			removeModelDoubleTap();
 			controls.dispose();
 			wheelControllerRef.current = null;
 			if (carLightsControllerRef.current) {
@@ -58770,6 +58721,13 @@ function CarViewIcon({ view }) {
 }
 var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
+	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
+	(0, import_react.useEffect)(() => {
+		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
+		window.addEventListener("aerodrive:window-mode", update);
+		update();
+		return () => window.removeEventListener("aerodrive:window-mode", update);
+	}, []);
 	const shortcutsReady = useShortcutsReady(loading);
 	const containerRef = (0, import_react.useRef)(null);
 	const menuRef = (0, import_react.useRef)(null);
@@ -58855,7 +58813,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_return_widget_position", label: "Open CarPlay or AB Launcher", name: "CarPlay", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+						storageKey: "seat_return_widget_position", label: fullScreen === null ? "Screen size unavailable" : fullScreen ? "Open AB Launcher" : "Open SEAT full screen", name: fullScreen === null ? "SEAT" : fullScreen ? "CarPlay" : "SEAT", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: onReturnHome,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
@@ -60344,7 +60302,7 @@ function App() {
 		});
 	}, []);
 	const handleCarPlayShortcut = (0, import_react.useCallback)(() => {
-		if (window.AeroDriveNative?.isNativeApk?.()) window.AeroDriveNative.openCarPlayShortcut();
+		if (window.AeroDriveNative?.isNativeApk?.()) window.AeroDriveNative.activateWindowShortcut();
 	}, []);
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();

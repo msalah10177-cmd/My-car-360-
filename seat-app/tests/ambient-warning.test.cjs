@@ -4,6 +4,7 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
+const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const start = source.indexOf("function ambientWarningMaskFor(");
 const end = source.indexOf("\nfunction useGpsSpeed(", start);
 assert(start >= 0 && end > start);
@@ -22,4 +23,7 @@ assert.strictEqual(context.displayedGpsSpeed(0.27, "kmh"), 0);
 assert.strictEqual(context.displayedGpsSpeed(0.28, "kmh"), 1);
 assert.strictEqual(context.displayedGpsSpeed(0.28, "mph"), 1);
 assert.strictEqual(context.displayedGpsSpeed(-1, "kmh"), null);
+assert(activity.includes("stopAmbientWarning(leaveLightsOn = true)"), "completed fades restore with power on");
+assert(activity.includes(".putBoolean(AMBIENT_PREVIEW_POWER, true)"), "restored power updates the preview state");
+assert(activity.includes("AmbientWarningGate.restoreCommands("), "saved color and brightness use the restore sequence");
 console.log("Ambient warning source checks passed");
