@@ -60356,18 +60356,10 @@ function App() {
 	const emptyUploadInputRef = (0, import_react.useRef)(null);
 	const nativeCanbus = useNativeCanbus();
 	const manualService = useManualService();
-	const recordGpsSample = (0, import_react.useCallback)((speed, timestamp, accuracy, displayedSpeed) => {
+	const recordGpsSample = (0, import_react.useCallback)((speed, timestamp) => {
 		if (!nativeCanbus.isNativeApk) {
 			manualService.recordGpsSpeed(speed, timestamp);
 			return;
-		}
-		try {
-			window.AeroDriveNative?.updateAmbientWarningGps?.(
-				Number.isFinite(displayedSpeed) ? displayedSpeed : -1,
-				Number.isFinite(timestamp) ? timestamp : 0
-			);
-		} catch (error) {
-			console.error("Ambient warning GPS update failed", error);
 		}
 	}, [nativeCanbus.isNativeApk, manualService.recordGpsSpeed]);
 	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, recordGpsSample);

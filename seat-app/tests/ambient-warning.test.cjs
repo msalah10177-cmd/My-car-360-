@@ -27,6 +27,12 @@ assert(activity.includes('enqueueAmbientCommand("0A01")'), "query status before 
 assert(activity.includes('enqueueAmbientColor(Color.rgb(255, 96, 0))'), "warning uses orange");
 assert(activity.includes("AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3)"), "controller performs breathing");
 assert(activity.includes("status?.restoreCommands()"), "restore controller state");
+assert(!activity.includes("zeroSpeed(") && !activity.includes("updateAmbientWarningGps"), "warning is independent of GPS and speed");
+assert(!source.includes("updateAmbientWarningGps"), "GPS samples do not stop the warning");
+const tick = activity.slice(activity.indexOf("private val ambientWarningTick"), activity.indexOf("private var openAmbientControlsWhenReady"));
+assert(tick.includes("!sceneActive") && tick.includes("reverseActive") && tick.includes("!ambientWarningGate.hasAlarm()") && tick.includes("9_000L"), "retain reverse, background, clear and duration guards");
+const eligibility = activity.slice(activity.indexOf("private fun maybeStartAmbientWarning()"), activity.indexOf("private fun startAmbientWarning("));
+assert(eligibility.includes("!ambientWarningGate.hasPending()") && eligibility.includes("!sceneActive") && eligibility.includes("reverseActive"), "pending alarms can start without GPS while preserving lifecycle guards");
 const warningStart = activity.slice(activity.indexOf("private fun startAmbientWarning("), activity.indexOf("private fun stopAmbientWarning("));
 assert(warningStart.indexOf('enqueueAmbientCommand("0700")') < warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))"));
 assert(warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))") < warningStart.indexOf('enqueueAmbientCommand("0701")'));

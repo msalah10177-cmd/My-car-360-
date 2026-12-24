@@ -14,6 +14,8 @@ assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwor
 assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "ambient preview follows the actual day/night theme");
 assert(interior.includes("Color.rgb(255, 96, 0)") && activity.includes("updateAmbientWarningPreview(255)"), "warning preview shows orange");
 assert(activity.includes("updateAmbientWarningPreview(null)"), "warning overlay is cleared");
+assert(interior.includes("ValueAnimator.ofInt(0, peak)") && interior.includes("repeatMode = ValueAnimator.REVERSE") &&
+  interior.includes("warningAnimator?.cancel()"), "warning preview breathes and stops cleanly");
 const start = source.indexOf("\t\tconst previousScene = sceneSnapshotRef.current;");
 const end = source.indexOf('\n\t\twindow.addEventListener("aerodrive:ambient-transition"', start);
 assert(start >= 0 && end > start);
