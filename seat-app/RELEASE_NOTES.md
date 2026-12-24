@@ -1,4 +1,12 @@
-# SEAT v1.0.77
+# SEAT v1.0.78
+
+- Adds Small, Medium and Large full-screen widget and dock sizes under Headunit settings; all are smaller than the previous full-screen size.
+- Keeps ambient controls at bottom left, restores both doors to the split-screen preview, and replaces Close with a car icon on the windshield.
+- Requests controller status periodically while the ambient panel is open to reflect reported physical color, brightness and power changes. Reporting and Bluetooth sharing depend on the controller.
+
+Test layout and physical light synchronization on the head unit while parked. Status may be delayed or unavailable, and the preview is an approximation. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.77
 
 - Moves ambient controls into a translucent left-side panel opened by a settings button. Power, auto brightness, zone matching, wallpaper matching and orange warnings are icon toggles.
 - Fills split-screen and full-screen with the ambient interior; narrow windows crop the image edges rather than leaving unused space.
