@@ -487,26 +487,6 @@
 }
 
   html[data-aero-full-screen="true"] {
-    --hud-widget-width: 39%;
-    --hud-widget-height: 61px; --hud-pad-y: 7px; --hud-pad-x: 9px;
-    --hud-row-main: 29px; --hud-row-sub: 16px; --hud-clock-size: 20px;
-    --hud-date-size: 16px; --hud-label-size: 11px; --hud-speed-size: 33px;
-    --hud-dock-size: 59px; --hud-icon-size: 27px; --hud-volume-size: 12px;
-    --hud-float-height: 41px; --hud-float-width: 195px; --hud-float-font: 13px;
-    --hud-float-icon: 22px; --hud-view-size: 41px;
-    --hud-shortcut-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  }
-  html[data-aero-full-screen="true"][data-aero-widget-size="small"] {
-    --hud-widget-width: 35%;
-    --hud-widget-height: 55px; --hud-pad-y: 6px; --hud-pad-x: 8px;
-    --hud-row-main: 26px; --hud-row-sub: 14px; --hud-clock-size: 18px;
-    --hud-date-size: 14px; --hud-label-size: 10px; --hud-speed-size: 29px;
-    --hud-dock-size: 53px; --hud-icon-size: 24px; --hud-volume-size: 11px;
-    --hud-float-height: 36px; --hud-float-width: 175px; --hud-float-font: 12px;
-    --hud-float-icon: 20px; --hud-view-size: 36px;
-    --hud-shortcut-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
-  }
-  html[data-aero-full-screen="true"][data-aero-widget-size="large"] {
     --hud-widget-width: 42.5%;
     --hud-widget-height: 66px; --hud-pad-y: 8px; --hud-pad-x: 10px;
     --hud-row-main: 31px; --hud-row-sub: 17px; --hud-clock-size: 21px;
@@ -536,7 +516,10 @@
   html[data-aero-full-screen="true"] .hud-dock-button { min-width: min(var(--hud-dock-size), 10vw); height: min(var(--hud-dock-size), 10vw); }
   html[data-aero-full-screen="true"] .hud-dock-button svg { width: var(--hud-icon-size); height: var(--hud-icon-size); }
   html[data-aero-full-screen="true"] .hud-volume-level { font-size: var(--hud-volume-size); }
-  html[data-aero-full-screen="true"] .hud-range { bottom: var(--hud-shortcut-bottom); }
+  html[data-aero-full-screen="true"] .hud-range { bottom: var(--hud-shortcut-bottom); padding: 3px 8px; }
+  html[data-aero-full-screen="true"] .hud-range > button > svg { width: 18px; height: 18px; }
+  html[data-aero-full-screen="true"] .hud-range > button > span { font-size: 16px; }
+  html[data-aero-full-screen="true"] .hud-range > button > span > span { font-size: 11px; }
   html[data-aero-full-screen="true"] .hud-floating-shortcut { height: var(--hud-float-height); width: min(var(--hud-float-width), calc(50vw - 58px)); font-size: var(--hud-float-font); }
   html[data-aero-full-screen="true"] .hud-floating-shortcut svg,
   html[data-aero-full-screen="true"] .hud-floating-shortcut img { width: var(--hud-float-icon); height: var(--hud-float-icon); }

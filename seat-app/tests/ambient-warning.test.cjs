@@ -30,11 +30,14 @@ assert(activity.includes("status?.restoreCommands()"), "restore controller state
 assert(!activity.includes("zeroSpeed(") && !activity.includes("updateAmbientWarningGps"), "warning is independent of GPS and speed");
 assert(!source.includes("updateAmbientWarningGps"), "GPS samples do not stop the warning");
 const tick = activity.slice(activity.indexOf("private val ambientWarningTick"), activity.indexOf("private var openAmbientControlsWhenReady"));
-assert(tick.includes("!sceneActive") && tick.includes("reverseActive") && tick.includes("!ambientWarningGate.hasAlarm()") && tick.includes("9_000L"), "retain reverse, background, clear and duration guards");
+assert(tick.includes("!sceneActive") && tick.includes("reverseActive") && tick.includes("!ambientWarningGate.hasAlarm()"), "retain reverse, background and alarm-clear guards");
+assert(!tick.includes("9_000L") && !activity.includes("ambientWarningStartedAt"), "do not stop an active warning after a fixed duration");
 const eligibility = activity.slice(activity.indexOf("private fun maybeStartAmbientWarning()"), activity.indexOf("private fun startAmbientWarning("));
 assert(eligibility.includes("!ambientWarningGate.hasPending()") && eligibility.includes("!sceneActive") && eligibility.includes("reverseActive"), "pending alarms can start without GPS while preserving lifecycle guards");
 const warningStart = activity.slice(activity.indexOf("private fun startAmbientWarning("), activity.indexOf("private fun stopAmbientWarning("));
 assert(warningStart.indexOf('enqueueAmbientCommand("0700")') < warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))"));
 assert(warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
 assert(warningStart.indexOf("if (status.generation == 0) 2 else 3") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
+const warningStop = activity.slice(activity.indexOf("private fun stopAmbientWarning()"), activity.indexOf("private fun updateAmbientWarningPreview("));
+assert(warningStop.includes("ambientWarningGate.rearm()"), "interrupted active warnings can resume after restoration");
 console.log("Ambient warning source checks passed");

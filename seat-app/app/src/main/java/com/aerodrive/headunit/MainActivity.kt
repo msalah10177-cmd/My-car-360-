@@ -37,7 +37,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.util.DisplayMetrics
@@ -159,16 +158,11 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Light status unavailable; warning skipped", Toast.LENGTH_LONG).show()
         }
     }
-    private var ambientWarningStartedAt = 0L
     private val ambientWarningTick = object : Runnable {
         override fun run() {
             if (!ambientWarningRunning) return
             if (!sceneActive || reverseActive || !ambientWarningGate.hasAlarm() ||
                 activeGatt == null || !ambientNotificationsReady) {
-                stopAmbientWarning()
-                return
-            }
-            if (SystemClock.elapsedRealtime() - ambientWarningStartedAt >= 9_000L) {
                 stopAmbientWarning()
                 return
             }
@@ -388,6 +382,7 @@ class MainActivity : ComponentActivity() {
                     Log.e("AeroDrive", "Ambient-light BLE write failed (status $status)")
                     updateAmbientDiagnostic("Write rejected (status $status)")
                     ambientCommandQueue.clear()
+                    if (ambientWarningRunning) ambientWarningGate.rearm()
                     ambientWarningRunning = false
                     updateAmbientWarningPreview(null)
                     ambientWarningRestoring = false
@@ -975,13 +970,13 @@ class MainActivity : ComponentActivity() {
             "Cyan" to Color.CYAN,
             "Purple" to Color.MAGENTA,
             "Pink" to Color.rgb(255, 70, 145),
+            "White" to Color.WHITE,
             "Lime" to Color.rgb(160, 255, 0),
             "Teal" to Color.rgb(0, 170, 140),
             "Sky blue" to Color.rgb(40, 140, 255),
-            "Violet" to Color.rgb(130, 60, 255),
-            "White" to Color.WHITE
+            "Violet" to Color.rgb(130, 60, 255)
         )
-        colorPresets.chunked(4).forEach { row ->
+        colorPresets.chunked(5).forEach { row ->
             val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.forEach { (name, color) ->
             val cell = FrameLayout(this)
@@ -999,10 +994,10 @@ class MainActivity : ComponentActivity() {
                     updatePreview()
                     sendAmbientColor(color, selectedZone, matchZones)
                 }
-            }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             swatches.addView(cell, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
-            repeat(4 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
+            repeat(5 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
             colorsColumn.addView(swatches)
         }
         colorSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1148,14 +1143,15 @@ class MainActivity : ComponentActivity() {
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
             }
         }.apply {
-            background = glassBackground(20)
+            background = glassBackground(4)
             isFillViewport = false
             addView(controls)
         }
         root.addView(scroll, FrameLayout.LayoutParams(dp(260), -2, Gravity.BOTTOM or Gravity.START).apply {
             setMargins(dp(8), dp(8), dp(8), dp(8))
         })
-        val zoneButtons = (0..1).map { zone ->
+        val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
+        val zoneButtons = zonePositions.map { (zone, _, _) ->
             Button(this).apply {
                 text = "${zone + 1}"
                 textSize = 12f
@@ -1171,9 +1167,10 @@ class MainActivity : ComponentActivity() {
         }
         fun updateZoneButtons() {
             val bounds = preview.imageBounds()
-            zoneButtons.forEachIndexed { zone, button ->
-                val x = bounds.left + bounds.width() * if (zone == 0) .65f else .5f
-                val y = bounds.top + bounds.height() * if (zone == 0) .31f else .62f
+            zoneButtons.forEachIndexed { index, button ->
+                val (zone, xFraction, yFraction) = zonePositions[index]
+                val x = bounds.left + bounds.width() * xFraction
+                val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
                 button.y = (y - dp(20)).coerceIn(0f, (root.height - dp(40)).coerceAtLeast(0).toFloat())
                 button.backgroundTintList = null
@@ -1184,10 +1181,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        zoneButtons.forEach { button ->
-            val listener = button
+        zoneButtons.forEachIndexed { index, button ->
             button.setOnClickListener {
-                val zone = zoneButtons.indexOf(listener)
+                val zone = zonePositions[index].first
                 selectedZone = zone
                 preferences.edit().putInt(AMBIENT_SELECTED_ZONE, zone).putInt(SELECTED_BLE_COLOR, colors[zone]).apply()
                 title.text = if (zone == 0) "Doors and dashboard" else "Floor and console"
@@ -1214,7 +1210,7 @@ class MainActivity : ComponentActivity() {
         fun updateAmbientLayout(width: Int) {
             if (width <= 0) return
             scroll.layoutParams = (scroll.layoutParams as FrameLayout.LayoutParams).apply {
-                this.width = minOf(dp(260), (width * .48f).toInt().coerceAtLeast(dp(160)), (width - dp(16)).coerceAtLeast(0))
+                this.width = minOf(dp(260), (width * .30f).toInt().coerceAtLeast(dp(150)), (width - dp(16)).coerceAtLeast(0))
             }
         }
         root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
@@ -1455,7 +1451,6 @@ class MainActivity : ComponentActivity() {
         }
         ambientWarningGate.markHandled()
         ambientWarningRunning = true
-        ambientWarningStartedAt = SystemClock.elapsedRealtime()
         updateAmbientWarningPreview(255)
         enqueueAmbientCommand("0700")
         enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, 0))
@@ -1471,6 +1466,7 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.removeCallbacks(ambientStatusTimeout)
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
+        ambientWarningGate.rearm()
         ambientNotificationBuffer.clear()
         updateAmbientWarningPreview(null)
         bleMainHandler.removeCallbacks(ambientWarningTick)
@@ -1542,6 +1538,7 @@ class MainActivity : ComponentActivity() {
                 updateAmbientDiagnostic("Android rejected the BLE write request.")
                 showBleConnectionError("The light controller could not accept the command")
                 if (ambientWarningRunning || ambientWarningRestoring) {
+                    if (ambientWarningRunning) ambientWarningGate.rearm()
                     ambientWarningRunning = false
                     ambientStatusPending = false
                     bleMainHandler.removeCallbacks(ambientStatusTimeout)
@@ -1566,6 +1563,7 @@ class MainActivity : ComponentActivity() {
         } catch (error: SecurityException) {
             Log.e("AeroDrive", "Ambient-light BLE write permission was denied", error)
             ambientCommandQueue.clear()
+            if (ambientWarningRunning) ambientWarningGate.rearm()
             ambientWarningRunning = false
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
@@ -1581,6 +1579,7 @@ class MainActivity : ComponentActivity() {
         ambientNotificationsReady = false
         activeBleDeviceName = null
         runOnUiThread {
+            if (ambientWarningRunning) ambientWarningGate.rearm()
             ambientWarningRunning = false
             ambientStatusPending = false
             bleMainHandler.removeCallbacks(ambientStatusTimeout)
@@ -1799,6 +1798,7 @@ class MainActivity : ComponentActivity() {
         ambientNotificationsReady = false
         activeBleDeviceName = null
         runOnUiThread {
+            if (ambientWarningRunning) ambientWarningGate.rearm()
             ambientWarningRunning = false
             ambientStatusPending = false
             bleMainHandler.removeCallbacks(ambientStatusTimeout)

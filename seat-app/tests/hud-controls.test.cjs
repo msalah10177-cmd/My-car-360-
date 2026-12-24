@@ -158,16 +158,12 @@ assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && sour
 const shortcutIcon = source.slice(source.indexOf('storageKey: "seat_return_widget_position"'), source.indexOf('// src/utils/storage.ts'));
 assert(shortcutIcon.includes('fullScreen === false ?') && shortcutIcon.includes('src: "/assets/seat-logo.svg"'), "split shortcut retains the SEAT logo");
 assert(shortcutIcon.includes('children: fullScreen === true ?') && shortcutIcon.includes('fill: "#34d399", stroke: "none"'), "full-screen shortcut uses the green play icon");
-assert(source.includes('seat_fullscreen_widget_size') && source.includes('onSelectWidgetSize(widgetSize === "small" ? "medium" : widgetSize === "medium" ? "large" : "small")'), "full-screen widget size is saved and selectable");
-const mediumSizes = hudCss.match(/html\[data-aero-full-screen="true"\] \{([^}]*)\}/s)[1];
-const smallSizes = hudCss.match(/data-aero-widget-size="small"\] \{([^}]*)\}/s)[1];
-const largeSizes = hudCss.match(/data-aero-widget-size="large"\] \{([^}]*)\}/s)[1];
+assert(!source.includes('seat_fullscreen_widget_size') && !source.includes('onSelectWidgetSize'), "previous widget size preference no longer changes the layout");
+const fixedSizes = hudCss.match(/html\[data-aero-full-screen="true"\] \{([^}]*)\}/s)[1];
 const sizeOf = (block, name) => Number(block.match(new RegExp(`--${name}: (\\d+)px`))[1]);
-for (const name of ["hud-widget-height", "hud-dock-size", "hud-icon-size", "hud-float-height"]) {
-  const [small, medium, large] = [smallSizes, mediumSizes, largeSizes].map(block => sizeOf(block, name));
-  assert(small < medium && medium < large, `${name} sizes must be ordered`);
-}
-assert(sizeOf(largeSizes, "hud-dock-size") < 76 && sizeOf(largeSizes, "hud-widget-height") < 78, "large is smaller than the previous full-screen size");
+assert(sizeOf(fixedSizes, "hud-dock-size") === 65 && sizeOf(fixedSizes, "hud-widget-height") === 66, "full-screen uses the former large size");
+assert(!hudCss.includes("data-aero-widget-size"), "there are no selectable size overrides");
+assert.match(hudCss, /html\[data-aero-full-screen="true"\] \.hud-range > button > span \{ font-size: 16px; \}/, "remaining fuel range is larger only in full-screen");
 
 const overlayStart = source.indexOf("var ControlOverlay =");
 const overlayEnd = source.indexOf("\n// src/components/QuickViewBar.tsx", overlayStart);

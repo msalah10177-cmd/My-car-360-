@@ -1,4 +1,12 @@
-# SEAT v1.0.78
+# SEAT v1.0.79
+
+- Uses the former Large size for full-screen widgets and dock, removing the size selector, and enlarges the remaining fuel range.
+- Keeps ambient controls in a rectangular bottom-left panel, groups white with other color swatches, and adds matching floor-zone selectors on both sides.
+- Fits the split-screen interior over a softened backdrop and keeps the orange breathing mode active until the alarm clears, subject to the existing safety and connection safeguards.
+
+Test layout and physical lights while parked. Controller behavior, zone mapping and continuous breathing require hardware verification; warnings pause in reverse or background and can be skipped if status is unavailable. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.78
 
 - Adds Small, Medium and Large full-screen widget and dock sizes under Headunit settings; all are smaller than the previous full-screen size.
 - Keeps ambient controls at bottom left, restores both doors to the split-screen preview, and replaces Close with a car icon on the windshield.

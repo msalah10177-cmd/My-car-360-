@@ -8,6 +8,9 @@ const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
 assert(interior.includes("AmbientPreviewLayout.bounds(width, height") && interior.includes("dayBackdrop else nightBackdrop"), "split preview fits over a filled background");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
+assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(5)"), "rectangular panel groups swatches into rows");
+assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
+  activity.includes("val zone = zonePositions[index].first"), "both floor selectors control zone 2");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
