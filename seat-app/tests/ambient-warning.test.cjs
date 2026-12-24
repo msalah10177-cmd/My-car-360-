@@ -25,5 +25,6 @@ assert.strictEqual(context.displayedGpsSpeed(0.28, "mph"), 1);
 assert.strictEqual(context.displayedGpsSpeed(-1, "kmh"), null);
 assert(activity.includes("stopAmbientWarning(leaveLightsOn = true)"), "completed fades restore with power on");
 assert(activity.includes(".putBoolean(AMBIENT_PREVIEW_POWER, true)"), "restored power updates the preview state");
+assert(activity.includes(".putBoolean(AMBIENT_WARNING_POWER, true)"), "restore after reconnect keeps the lights on");
 assert(activity.includes("AmbientWarningGate.restoreCommands("), "saved color and brightness use the restore sequence");
 console.log("Ambient warning source checks passed");
