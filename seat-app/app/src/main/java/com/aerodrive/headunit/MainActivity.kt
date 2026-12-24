@@ -87,7 +87,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var appLayout: FrameLayout
     private lateinit var canbusManager: FytCanbusManager
-    private lateinit var carLinkMusicManager: CarLinkMusicManager
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isWebReady: Boolean = false
     private var sceneActive = false
@@ -425,18 +424,6 @@ class MainActivity : ComponentActivity() {
         fun isNativeApk(): Boolean = true
 
         @JavascriptInterface
-        fun openMusicAccessSettings() {
-            runOnUiThread {
-                try {
-                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                } catch (error: ActivityNotFoundException) {
-                    Log.w("AeroDrive", "Notification access settings unavailable", error)
-                    Toast.makeText(this@MainActivity, "Notification access settings unavailable", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-
-        @JavascriptInterface
         fun isFytBound(): Boolean = canbusManager.isSyuBound
 
         @JavascriptInterface
@@ -552,7 +539,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        carLinkMusicManager = CarLinkMusicManager(this) { dispatchMusicSnapshot(it) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestLocationPermissionsIfNeeded()
 
@@ -628,7 +614,6 @@ class MainActivity : ComponentActivity() {
                     dispatchSceneActive()
                     dispatchWindowMode()
                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
-                    dispatchMusicSnapshot(carLinkMusicManager.snapshot)
                     dispatchAmbientWallpaper()
                 }
             }
@@ -680,6 +665,17 @@ class MainActivity : ComponentActivity() {
             addView(webView, FrameLayout.LayoutParams(-1, -1))
             addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> dispatchWindowMode() }
         }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isFullScreenWindow() == true) return
+                isEnabled = false
+                try {
+                    onBackPressedDispatcher.onBackPressed()
+                } finally {
+                    isEnabled = true
+                }
+            }
+        })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
         applyImmersiveFullscreen()
@@ -702,7 +698,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        carLinkMusicManager.start()
         setSceneActive(true)
         bleMainHandler.removeCallbacks(ambientSchedule)
         bleMainHandler.post(ambientSchedule)
@@ -722,7 +717,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        carLinkMusicManager.stop()
         setSceneActive(false)
         super.onStop()
     }
@@ -1676,15 +1670,6 @@ class MainActivity : ComponentActivity() {
               } catch (e) {}
             })();
             """.trimIndent(),
-            null
-        )
-    }
-
-    private fun dispatchMusicSnapshot(jsonPayload: String) {
-        if (!isWebReady) return
-        val quoted = JSONObject.quote(jsonPayload)
-        webView.evaluateJavascript(
-            "window.__aeroCarLinkMusic = JSON.parse($quoted); window.dispatchEvent(new CustomEvent('aerodrive:carlink-music', {detail: window.__aeroCarLinkMusic}));",
             null
         )
     }

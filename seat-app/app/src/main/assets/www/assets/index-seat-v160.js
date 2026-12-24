@@ -58471,7 +58471,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											})]
 										})]
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									!vehicleService && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: `p-2 rounded-lg border space-y-1.5 transition-colors ${isServiceAlert ? "bg-amber-950/40 border-amber-400/70" : "bg-zinc-950 border-white/5"}`,
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "flex items-center justify-between",
@@ -58607,7 +58607,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, children, defaultTop, extraClass = "" }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58628,11 +58628,11 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`
 	} : {
 		[side]: `max(8px, env(safe-area-inset-${side}, 0px))`,
-		...(defaultTop ? { top: defaultTop } : { bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(68px + env(safe-area-inset-bottom, 0px))" })
+		bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "calc(68px + env(safe-area-inset-bottom, 0px))"
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,
-		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut ${extraClass}`,
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
 		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
 			if (event.button !== 0) return;
@@ -58680,33 +58680,6 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 			onActivate();
 		},
 		children: [children, name && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: name })]
-	});
-}
-function CarLinkMusicWidget({ isDayMode, glassColor, onStorageError }) {
-	const [music, setMusic] = (0, import_react.useState)(() => window.__aeroCarLinkMusic || { status: "permission" });
-	(0, import_react.useEffect)(() => {
-		const update = (event) => setMusic(event.detail);
-		window.addEventListener("aerodrive:carlink-music", update);
-		if (window.__aeroCarLinkMusic) setMusic(window.__aeroCarLinkMusic);
-		return () => window.removeEventListener("aerodrive:carlink-music", update);
-	}, []);
-	const message = music.status === "permission" ? "Tap to enable notification access" :
-		music.status === "no_session" ? "Waiting for a CarLink media session" :
-		music.status === "no_metadata" ? "CarLink did not share song details" : "";
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-		storageKey: "seat_music_widget_position", label: music.status === "permission" ? "Enable music access" : "CarLink music",
-		side: "left", isDayMode, glassColor, onStorageError, extraClass: "hud-music",
-		defaultTop: "calc(max(8px, env(safe-area-inset-top, 0px)) + 68px)",
-		onActivate: () => { if (music.status === "permission") window.AeroDriveNative.openMusicAccessSettings(); },
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-			music.art ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { className: "hud-music-art", src: music.art, alt: "" }) :
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-music-art hud-music-placeholder", "aria-hidden": true, children: "\u266b" }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-music-text", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-music-title", children: message || music.title || "Unknown song" }),
-				!message && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: music.artist || "Unknown artist" }),
-				!message && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: music.album || "Unknown album" })
-			] })
-		] })
 	});
 }
 function useShortcutsReady(loading) {
@@ -58854,11 +58827,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				})
 			]
-		}), document.body),
-		shortcutsReady && fullScreen === true && typeof window !== "undefined" && window.AeroDriveNative &&
-			(0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CarLinkMusicWidget, {
-				isDayMode, glassColor: activeColorValue, onStorageError
-			}), document.body)
+		}), document.body)
 		]
 	});
 });
@@ -59728,8 +59697,15 @@ function formatFactoryService(raw) {
 	const reading = decodeCandidateOil(raw);
 	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
 }
-var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = false }) => {
+var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
+	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
+	(0, import_react.useEffect)(() => {
+		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
+		window.addEventListener("aerodrive:window-mode", update);
+		update();
+		return () => window.removeEventListener("aerodrive:window-mode", update);
+	}, []);
 	const data = snapshot.syuBound ? snapshot.factoryInfo : {};
 	const firstCode = period === "refuel" ? 107 : 97;
 	const rows = [
@@ -59741,7 +59717,7 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = fal
 		["Oil service distance", formatFactoryService(data["170"])]
 	];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-		className: `vehicle-info ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 		"aria-label": "Car info",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
@@ -59749,8 +59725,9 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, isDayMode, viewsOpen = fal
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "start", onClick: () => setPeriod("start"), children: "Since start" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "refuel", onClick: () => setPeriod("refuel"), children: "Since refuel" })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(label === "Oil service distance" ? "button" : "div", {
 				className: "vehicle-info-reading",
+				...(label === "Oil service distance" ? { type: "button", onClick: onToggleServiceAlarm, "aria-pressed": serviceAlarmCleared, title: serviceAlarmCleared ? "Restore oil alarm" : "Clear oil alarm (does not reset vehicle service)" } : {}),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value })]
 			}, label)) }),
 			!snapshot.syuBound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Vehicle data unavailable" })
@@ -60735,7 +60712,9 @@ function App() {
 			infoOpen && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
 				isDayMode,
-				viewsOpen: quickMenuOpen
+				viewsOpen: quickMenuOpen,
+				serviceAlarmCleared: serviceAnimationDismissed,
+				onToggleServiceAlarm: handleDismissServiceAnimation
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 				ref: emptyUploadInputRef,

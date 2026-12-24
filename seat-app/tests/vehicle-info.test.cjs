@@ -4,16 +4,20 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
+const css = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
+assert.match(css, /\.vehicle-info\.vehicle-info-split\s*\{[^}]*top:\s*50%;[^}]*left:\s*2%;[^}]*width:\s*min\(230px,\s*70%\);[^}]*transform:\s*translateY\(-50%\)/s);
 let period = "start";
 const context = {
   import_react: {
     memo: component => component,
-    useState: () => [period, next => { period = next; }]
+    useState: initial => typeof initial === "function" ? [initial(), () => {}] : [period, next => { period = next; }],
+    useEffect: () => {}
   },
   import_jsx_runtime: {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props })
-  }
+  },
+  window: { __aeroFullScreen: true }
 };
 vm.createContext(context);
 const serviceStart = source.indexOf("function decodeCandidateOil(");
@@ -38,13 +42,26 @@ assert.strictEqual(context.formatFactoryService((2 << 24) | 10), "1,000 km overd
 assert.strictEqual(context.formatFactoryService(0), "--");
 
 const snapshot = { syuBound: true, factoryInfo: { 97: (1 << 29) | 177, 100: 43, 107: (1 << 29) | 123, 108: 300, 109: 99, 110: 61, 111: 55, 170: (1 << 24) | 50 } };
-let panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+let alarmToggles = 0;
+let panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, onToggleServiceAlarm: () => alarmToggles++ });
 let rows = panel.props.children[2].props.children;
 assert.strictEqual(panel.props.children[0].props.children, "Car info");
 assert.strictEqual(rows[0].props.children[1].props.children, "17.7 km/L");
 assert.strictEqual(rows.length, 6);
 assert.strictEqual(rows[5].props.children[0].props.children, "Oil service distance");
 assert.strictEqual(rows[5].props.children[1].props.children, "5,000 km remaining");
+assert.strictEqual(rows[5].type, "button");
+assert.strictEqual(rows[5].props["aria-pressed"], false);
+rows[5].props.onClick();
+assert.strictEqual(alarmToggles, 1);
+context.window.__aeroFullScreen = false;
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, viewsOpen: true, serviceAlarmCleared: true });
+assert(panel.props.className.includes("vehicle-info-split"));
+assert.strictEqual(panel.props.children[2].props.children[5].props["aria-pressed"], true);
+context.window.__aeroFullScreen = true;
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+assert(!panel.props.className.includes("vehicle-info-split"));
+assert.strictEqual(panel.props.children[2].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
 assert.strictEqual(panel.props.onTouchStart, undefined);
 assert.strictEqual(panel.props.onTouchEnd, undefined);
 assert.strictEqual(panel.props.children[1].props.children[0].props["aria-pressed"], true);
