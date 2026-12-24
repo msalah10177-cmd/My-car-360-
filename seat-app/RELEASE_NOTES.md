@@ -1,4 +1,13 @@
-# SEAT v1.0.76
+# SEAT v1.0.77
+
+- Moves ambient controls into a translucent left-side panel opened by a settings button. Power, auto brightness, zone matching, wallpaper matching and orange warnings are icon toggles.
+- Fills split-screen and full-screen with the ambient interior; narrow windows crop the image edges rather than leaving unused space.
+- Uses a green play icon for the full-screen CarPlay shortcut, retaining its existing launcher action.
+- Includes speed-independent orange warnings and a breathing ambient preview from v1.0.76.
+
+Test the layout and lights while parked first; disable the effect if it distracts the driver. Physical controller behavior requires head-unit verification. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.76
 
 - Allows the optional orange breathing warning to start and continue regardless of vehicle speed or GPS availability.
 - Animates the ambient interior preview with an approximate orange breathing effect during the warning.

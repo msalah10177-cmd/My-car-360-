@@ -155,6 +155,9 @@ assert.strictEqual(context.serviceAlertState(vehicleZero), true);
 assert(source.includes('useDismissedAnimation("seat_cleared_oil_alarm_v1", false)'), "cleared oil alarm persists until explicitly restored");
 assert.match(source, /if \(!nativeCanbus\.isNativeApk\) \{\s*manualService\.recordGpsSpeed\(speed, timestamp\);\s*return;/, "native oil distance must not use GPS");
 assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the vehicle reading or unavailable");
+const shortcutIcon = source.slice(source.indexOf('storageKey: "seat_return_widget_position"'), source.indexOf('// src/utils/storage.ts'));
+assert(shortcutIcon.includes('fullScreen === false ?') && shortcutIcon.includes('src: "/assets/seat-logo.svg"'), "split shortcut retains the SEAT logo");
+assert(shortcutIcon.includes('children: fullScreen === true ?') && shortcutIcon.includes('fill: "#34d399", stroke: "none"'), "full-screen shortcut uses the green play icon");
 
 const overlayStart = source.indexOf("var ControlOverlay =");
 const overlayEnd = source.indexOf("\n// src/components/QuickViewBar.tsx", overlayStart);

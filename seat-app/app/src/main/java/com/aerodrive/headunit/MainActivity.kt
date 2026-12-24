@@ -30,6 +30,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
@@ -60,9 +61,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.ToggleButton
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -845,14 +846,13 @@ class MainActivity : ComponentActivity() {
         )
         var selectedZone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
         var matchZones = preferences.getBoolean(AMBIENT_MATCH_ZONES, true)
-        val wideLayout = resources.configuration.screenWidthDp >= 700
         val root = FrameLayout(this).apply {
             isClickable = true
             setBackgroundColor(Color.BLACK)
         }
         fun glassBackground(cornerRadiusDp: Int) = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0x99576578.toInt(), 0x80121D2B.toInt())
+            intArrayOf(0x66576578, 0x66121D2B)
         ).apply {
             cornerRadius = dp(cornerRadiusDp).toFloat()
             setStroke(dp(1), 0x66FFFFFF)
@@ -868,8 +868,33 @@ class MainActivity : ComponentActivity() {
             button.minimumHeight = dp(40)
             button.setPadding(dp(6), 0, dp(6), 0)
         }
+        fun iconToggle(icon: Int, description: String, checked: Boolean) = ToggleButton(this).apply {
+            textOn = ""
+            textOff = ""
+            text = ""
+            isChecked = checked
+            contentDescription = description
+            tooltipText = description
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(9), dp(9), dp(9), dp(9))
+            gravity = Gravity.CENTER
+            setCompoundDrawablesWithIntrinsicBounds(0, icon, 0, 0)
+            compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
+            backgroundTintList = null
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_checked), GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(0xBB187850.toInt())
+                    setStroke(dp(1), Color.WHITE)
+                })
+                addState(intArrayOf(), glassBackground(12))
+            }
+        }
         val controls = LinearLayout(this).apply {
-            orientation = if (wideLayout) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(6), dp(10), dp(6))
         }
         fun column() = LinearLayout(this).apply {
@@ -878,11 +903,9 @@ class MainActivity : ComponentActivity() {
         val colorsColumn = column()
         val slidersColumn = column()
         val actionsColumn = column()
-        val colorAndSliders = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        colorAndSliders.addView(colorsColumn, LinearLayout.LayoutParams(0, -2, 1f))
-        colorAndSliders.addView(slidersColumn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) })
-        controls.addView(colorAndSliders, if (wideLayout) LinearLayout.LayoutParams(0, -2, 2f) else LinearLayout.LayoutParams(-1, -2))
-        controls.addView(actionsColumn, if (wideLayout) LinearLayout.LayoutParams(0, -2, 1.4f).apply { marginStart = dp(12) } else LinearLayout.LayoutParams(-1, -2))
+        controls.addView(colorsColumn, LinearLayout.LayoutParams(-1, -2))
+        controls.addView(slidersColumn, LinearLayout.LayoutParams(-1, -2))
+        controls.addView(actionsColumn, LinearLayout.LayoutParams(-1, -2))
         val title = TextView(this).apply {
             text = "Ambient Lights"
             setTextColor(Color.WHITE)
@@ -992,35 +1015,23 @@ class MainActivity : ComponentActivity() {
         fun updateBrightnessLabel() { brightnessLabel.text = "Brightness: ${brightness.progress * 10}%" }
         updateBrightnessLabel()
         slidersColumn.addView(brightness)
+        val powerToggle = iconToggle(R.drawable.ambient_power, "Ambient lights power", previewPowerOn)
+        val autoBrightness = iconToggle(R.drawable.ambient_auto, "Auto brightness", preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true))
+        val matchSwitch = iconToggle(R.drawable.ambient_match, "Match both zones", matchZones)
+        val wallpaperSync = iconToggle(R.drawable.ambient_wallpaper, "Match wallpaper", preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false))
+        val warningSwitch = iconToggle(R.drawable.ambient_warning, "Orange breathing warning", preferences.getBoolean(AMBIENT_WARNING_ENABLED, false))
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val autoBrightness = Switch(this).apply {
-            text = "Auto brightness"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            isChecked = preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)
+        listOf(listOf(powerToggle, autoBrightness, matchSwitch), listOf(wallpaperSync, warningSwitch)).forEach { row ->
+            val icons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.forEach { icons.addView(it, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(6); topMargin = dp(6) }) }
+            toggles.addView(icons)
         }
-        toggles.addView(autoBrightness, LinearLayout.LayoutParams(-1, -2))
-        val matchSwitch = Switch(this).apply {
-            text = "Match both zones"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            isChecked = matchZones
+        powerToggle.setOnCheckedChangeListener { _, checked ->
+            previewPowerOn = checked
+            preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, checked).apply()
+            updatePreview()
+            sendAmbientPower(checked)
         }
-        toggles.addView(matchSwitch, LinearLayout.LayoutParams(-1, -2))
-        val wallpaperSync = Switch(this).apply {
-            text = "Match wallpaper"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            isChecked = preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false)
-        }
-        toggles.addView(wallpaperSync, LinearLayout.LayoutParams(-1, -2))
-        val warningSwitch = Switch(this).apply {
-            text = "Orange breathing warning"
-            textSize = 12f
-            setTextColor(Color.WHITE)
-            isChecked = preferences.getBoolean(AMBIENT_WARNING_ENABLED, false)
-        }
-        toggles.addView(warningSwitch, LinearLayout.LayoutParams(-1, -2))
         warningSwitch.setOnCheckedChangeListener { _, checked ->
             preferences.edit().putBoolean(AMBIENT_WARNING_ENABLED, checked).apply()
             if (!checked) stopAmbientWarning() else maybeStartAmbientWarning()
@@ -1064,30 +1075,6 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putBoolean(AMBIENT_WALLPAPER_SYNC, checked).apply()
             dispatchAmbientWallpaper()
         }
-        val powerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        powerRow.addView(Button(this).apply {
-            text = "On"
-            textSize = 12f
-            styleGlassButton(this)
-            setOnClickListener {
-                previewPowerOn = true
-                preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, true).apply()
-                updatePreview()
-                sendAmbientPower(true)
-            }
-        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
-        powerRow.addView(Button(this).apply {
-            text = "Off"
-            textSize = 12f
-            styleGlassButton(this)
-            setOnClickListener {
-                previewPowerOn = false
-                preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, false).apply()
-                updatePreview()
-                sendAmbientPower(false)
-            }
-        }, LinearLayout.LayoutParams(0, -2, 1f))
-        actionsColumn.addView(powerRow)
         val navigationRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         navigationRow.addView(Button(this).apply {
             text = "Change controller"
@@ -1112,16 +1099,17 @@ class MainActivity : ComponentActivity() {
 
         val scroll = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) * .55f).toInt()
+                val maxHeight = (MeasureSpec.getSize(heightMeasureSpec) - dp(64)).coerceAtLeast(0)
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST))
             }
         }.apply {
             background = glassBackground(20)
             isFillViewport = false
+            visibility = View.GONE
             addView(controls)
         }
-        root.addView(scroll, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            setMargins(dp(8), 0, dp(8), dp(8))
+        root.addView(scroll, FrameLayout.LayoutParams(dp(320), -2, Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(8), dp(56), dp(8), dp(8))
         })
         val zoneButtons = (0..1).map { zone ->
             Button(this).apply {
@@ -1139,12 +1127,11 @@ class MainActivity : ComponentActivity() {
         }
         fun updateZoneButtons() {
             val bounds = preview.imageBounds()
-            val limit = if (scroll.top > 0) scroll.top else root.height
             zoneButtons.forEachIndexed { zone, button ->
                 val x = bounds.left + bounds.width() * if (zone == 0) .65f else .5f
                 val y = bounds.top + bounds.height() * if (zone == 0) .31f else .62f
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
-                button.y = (y - dp(20)).coerceIn(0f, (limit - dp(40)).coerceAtLeast(0).toFloat())
+                button.y = (y - dp(20)).coerceIn(0f, (root.height - dp(40)).coerceAtLeast(0).toFloat())
                 button.backgroundTintList = null
                 button.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
@@ -1166,35 +1153,43 @@ class MainActivity : ComponentActivity() {
             }
         }
         title.text = if (selectedZone == 0) "Doors and dashboard" else "Floor and console"
-        fun updatePreviewBounds() {
-            if (root.width <= 0 || root.height <= 0) return
-            val fullScreen = isFullScreenWindow() == true
-            preview.setFullScreen(fullScreen)
-            val previewHeight = AmbientPreviewLayout.height(fullScreen, root.height, if (scroll.height > 0) scroll.top else 0)
-            preview.setContentHeight(previewHeight)
-            updateZoneButtons()
+        val settingsButton = Button(this).apply {
+            text = ""
+            contentDescription = "Ambient settings"
+            tooltipText = "Ambient settings"
+            styleGlassButton(this)
+            setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_manage, 0, 0, 0)
+            compoundDrawableTintList = ColorStateList.valueOf(Color.WHITE)
         }
-        scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
-        root.addView(Button(this).apply {
+        val closeButton = Button(this).apply {
             text = "Close"
             textSize = 12f
             styleGlassButton(this)
             setOnClickListener { closeAmbientControls() }
-        }, FrameLayout.LayoutParams(dp(72), dp(40), Gravity.TOP or Gravity.END).apply {
+        }
+        root.addView(settingsButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.START).apply {
+            setMargins(dp(8), dp(8), 0, 0)
+        })
+        root.addView(closeButton, FrameLayout.LayoutParams(dp(72), dp(40), Gravity.TOP or Gravity.END).apply {
             setMargins(0, dp(8), dp(8), 0)
         })
+        settingsButton.setOnClickListener {
+            val open = scroll.visibility != View.VISIBLE
+            scroll.visibility = if (open) View.VISIBLE else View.GONE
+            settingsButton.isSelected = open
+            settingsButton.contentDescription = if (open) "Close ambient settings" else "Open ambient settings"
+            if (open) {
+                scroll.bringToFront()
+                settingsButton.bringToFront()
+                closeButton.bringToFront()
+            }
+        }
         var previousWidth = -1
         fun updateAmbientLayout(width: Int) {
             if (width <= 0) return
-            val widthDp = (width / density).toInt()
-            val isWide = widthDp >= 700
-            controls.orientation = if (isWide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            colorAndSliders.layoutParams = if (isWide) LinearLayout.LayoutParams(0, -2, 2f) else LinearLayout.LayoutParams(-1, -2)
-            actionsColumn.layoutParams = if (isWide) LinearLayout.LayoutParams(0, -2, 1.4f).apply { marginStart = dp(12) } else LinearLayout.LayoutParams(-1, -2)
-            val sideBySide = widthDp >= 280
-            colorAndSliders.orientation = if (sideBySide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            colorsColumn.layoutParams = if (sideBySide) LinearLayout.LayoutParams(0, -2, 1f) else LinearLayout.LayoutParams(-1, -2)
-            slidersColumn.layoutParams = if (sideBySide) LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8) } else LinearLayout.LayoutParams(-1, -2)
+            scroll.layoutParams = (scroll.layoutParams as FrameLayout.LayoutParams).apply {
+                this.width = minOf(dp(320), (width - dp(16)).coerceAtLeast(0))
+            }
         }
         root.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
             val width = right - left
@@ -1202,7 +1197,7 @@ class MainActivity : ComponentActivity() {
                 previousWidth = width
                 updateAmbientLayout(width)
             }
-            updatePreviewBounds()
+            if (root.width > 0 && root.height > 0) updateZoneButtons()
         }
         ambientPanel = root
         ambientPanelCleanup = {

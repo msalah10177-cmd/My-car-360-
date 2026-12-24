@@ -58829,7 +58829,9 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 							src: "/assets/seat-logo.svg", alt: "", width: 24, height: 24, "aria-hidden": true
 						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
-							children: [
+							children: fullScreen === true ? [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M8 5v14l11-7z", fill: "#34d399", stroke: "none" })
+							] : [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M5 8h10a3 3 0 0 1 3 3v2H5v-2a3 3 0 0 1 3-3M7 13v2m9-2v2M8 11h.01M15 11h.01" }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M7 5c2-2 5-2 7 0" })
