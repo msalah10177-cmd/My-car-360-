@@ -33,6 +33,12 @@ public class AmbientWarningGateTest {
             check(AmbientWarningGate.fadeChannel(start + 5) == 255, "fade reaches full yellow");
             check(AmbientWarningGate.fadeChannel(start + 10) == 0, "fade ends dark");
         }
+        String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
+        check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
+                "restore power, saved brightness and color in order");
+        String[] off = AmbientWarningGate.restoreCommands(0xFF00AA00, 99, false);
+        check(off[0].equals("0700") && off[1].equals("02000A") && off[2].equals("0600AA00"),
+                "interrupted manual-off restoration preserves power and clamps brightness");
         System.out.println("Ambient warning gate checks passed");
     }
 }
