@@ -60225,6 +60225,9 @@ function App() {
 		if (savedDayMode && !savedThemeId) return DAY_THEME;
 		return WALLPAPER_THEMES.find((t) => t.id === savedThemeId) || (savedDayMode ? DAY_THEME : DEFAULT_WALLPAPER);
 	});
+	(0, import_react.useEffect)(() => {
+		window.AeroDriveNative?.updateAmbientDayMode?.(isDayMode);
+	}, [isDayMode]);
 	const [customColorHex, setCustomColorHex] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_custom_color") || "";
 	});

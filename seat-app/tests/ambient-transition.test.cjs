@@ -8,7 +8,12 @@ const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
 assert(activity.includes("val fullScreen = isFullScreenWindow() == true"), "preview follows primary display window mode");
 assert(activity.includes("AmbientPreviewLayout.height(fullScreen, root.height"), "split preview is above controls");
-assert.match(interior, /else minOf\(width\.toFloat\(\) \/ base\.width, height\.toFloat\(\) \/ base\.height\)/, "split image fits without cropping");
+assert.match(interior, /else minOf\(width\.toFloat\(\) \/ base\.width, targetHeight\.toFloat\(\) \/ base\.height\)/, "split image fits without cropping");
+assert(interior.includes("if (!fullScreen) {") && interior.includes("dayBackdrop else nightBackdrop"), "split background fills the entire view in both themes");
+assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");
+assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "ambient preview follows the actual day/night theme");
+assert(interior.includes("warningChannel?.let") && activity.includes("updateAmbientWarningPreview(channel)"), "warning preview follows fade steps");
+assert(activity.includes("updateAmbientWarningPreview(null)"), "warning overlay is cleared");
 const start = source.indexOf("\t\tconst previousScene = sceneSnapshotRef.current;");
 const end = source.indexOf('\n\t\twindow.addEventListener("aerodrive:ambient-transition"', start);
 assert(start >= 0 && end > start);

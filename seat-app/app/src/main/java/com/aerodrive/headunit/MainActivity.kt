@@ -104,6 +104,9 @@ class MainActivity : ComponentActivity() {
     private var ambientNotificationsReady = false
     private var activeBleDeviceName: String? = null
     private var ambientPanel: View? = null
+    private var ambientPreview: AmbientInteriorView? = null
+    private var ambientDayMode = false
+    private var ambientWarningChannel: Int? = null
     private var ambientPanelCleanup: (() -> Unit)? = null
     private var ambientTransitionAnimator: ValueAnimator? = null
     private var ambientClosing = false
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
             }
             if (!ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
                 val channel = AmbientWarningGate.fadeChannel(ambientWarningStep)
+                updateAmbientWarningPreview(channel)
                 enqueueAmbientColor(Color.rgb(channel, channel, 0))
                 ambientWarningStep++
             }
@@ -356,6 +360,7 @@ class MainActivity : ComponentActivity() {
                     updateAmbientDiagnostic("Write rejected (status $status)")
                     ambientCommandQueue.clear()
                     ambientWarningRunning = false
+                    updateAmbientWarningPreview(null)
                     ambientWarningRestoring = false
                     bleMainHandler.removeCallbacks(ambientWarningTick)
                     showBleConnectionError("The light controller rejected a command (status $status).")
@@ -472,6 +477,14 @@ class MainActivity : ComponentActivity() {
                     false -> requestAbFullScreenPreset()
                     null -> Toast.makeText(this@MainActivity, "Screen size unavailable; try again", Toast.LENGTH_LONG).show()
                 }
+            }
+        }
+
+        @JavascriptInterface
+        fun updateAmbientDayMode(day: Boolean) {
+            runOnUiThread {
+                ambientDayMode = day
+                ambientPreview?.setDayMode(day)
             }
         }
 
@@ -868,6 +881,9 @@ class MainActivity : ComponentActivity() {
         }
         colorsColumn.addView(title)
         val preview = AmbientInteriorView(this, selectedColor, if (previewPowerOn) previewLevel else 0)
+        ambientPreview = preview
+        preview.setDayMode(ambientDayMode)
+        preview.setWarningChannel(ambientWarningChannel)
         fun updatePreview() = preview.setLighting(selectedColor, previewLevel, previewPowerOn)
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val colorSlider = SeekBar(this).apply {
@@ -1076,9 +1092,7 @@ class MainActivity : ComponentActivity() {
             val fullScreen = isFullScreenWindow() == true
             preview.setFullScreen(fullScreen)
             val previewHeight = AmbientPreviewLayout.height(fullScreen, root.height, if (scroll.height > 0) scroll.top else 0)
-            if (preview.layoutParams.height != previewHeight) {
-                preview.layoutParams = preview.layoutParams.apply { height = previewHeight }
-            }
+            preview.setContentHeight(previewHeight)
         }
         scroll.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updatePreviewBounds() }
         root.addView(Button(this).apply {
@@ -1114,6 +1128,7 @@ class MainActivity : ComponentActivity() {
         ambientPanelCleanup = {
             preferences.unregisterOnSharedPreferenceChangeListener(brightnessPreferenceListener)
             ambientDiagnosticView = null
+            ambientPreview = null
         }
         root.alpha = 0f
         appLayout.addView(root, FrameLayout.LayoutParams(-1, -1))
@@ -1274,6 +1289,7 @@ class MainActivity : ComponentActivity() {
         ambientWarningRunning = true
         ambientWarningStep = 0
         ambientWarningStartedAt = SystemClock.elapsedRealtime()
+        updateAmbientWarningPreview(0)
         enqueueAmbientColor(Color.BLACK)
         enqueueAmbientCommand("020005")
         enqueueAmbientCommand("0701")
@@ -1283,6 +1299,7 @@ class MainActivity : ComponentActivity() {
     private fun stopAmbientWarning(leaveLightsOn: Boolean = true) {
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
+        updateAmbientWarningPreview(null)
         bleMainHandler.removeCallbacks(ambientWarningTick)
         if (leaveLightsOn) {
             val saved = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
@@ -1295,6 +1312,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (activeGatt != null && ambientNotificationsReady) restoreAmbientAfterWarning()
+    }
+
+    private fun updateAmbientWarningPreview(channel: Int?) {
+        ambientWarningChannel = channel
+        ambientPreview?.setWarningChannel(channel)
     }
 
     private fun restoreAmbientAfterWarning() {
@@ -1357,6 +1379,7 @@ class MainActivity : ComponentActivity() {
                 showBleConnectionError("The light controller could not accept the command")
                 if (ambientWarningRunning || ambientWarningRestoring) {
                     ambientWarningRunning = false
+                    updateAmbientWarningPreview(null)
                     ambientWarningRestoring = false
                     bleMainHandler.removeCallbacks(ambientWarningTick)
                     disconnectBleDevice()
@@ -1377,6 +1400,7 @@ class MainActivity : ComponentActivity() {
             Log.e("AeroDrive", "Ambient-light BLE write permission was denied", error)
             ambientCommandQueue.clear()
             ambientWarningRunning = false
+            updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
             bleMainHandler.removeCallbacks(ambientWarningTick)
             showBleConnectionError("Bluetooth connection permission was denied")
@@ -1391,6 +1415,7 @@ class MainActivity : ComponentActivity() {
         activeBleDeviceName = null
         runOnUiThread {
             ambientWarningRunning = false
+            updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
             bleMainHandler.removeCallbacks(ambientWarningTick)
             ambientCommandQueue.clear()
@@ -1605,6 +1630,7 @@ class MainActivity : ComponentActivity() {
         activeBleDeviceName = null
         runOnUiThread {
             ambientWarningRunning = false
+            updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
             bleMainHandler.removeCallbacks(ambientWarningTick)
             ambientCommandQueue.clear()
