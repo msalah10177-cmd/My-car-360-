@@ -1258,7 +1258,8 @@ class MainActivity : ComponentActivity() {
         val saved = preferences.edit()
             .putInt(AMBIENT_WARNING_COLOR, preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE))
             .putInt(AMBIENT_WARNING_LEVEL, preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness()))
-            .putBoolean(AMBIENT_WARNING_POWER, preferences.getBoolean(AMBIENT_PREVIEW_POWER, true))
+            .putBoolean(AMBIENT_WARNING_POWER, true)
+            .putBoolean(AMBIENT_PREVIEW_POWER, true)
             .putBoolean(AMBIENT_WARNING_RESTORE, true)
             .commit()
         if (!saved) {

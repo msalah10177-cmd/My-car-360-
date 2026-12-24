@@ -38,7 +38,7 @@ public class AmbientWarningGateTest {
                 "restore power, saved brightness and color in order");
         String[] off = AmbientWarningGate.restoreCommands(0xFF00AA00, 99, false);
         check(off[0].equals("0700") && off[1].equals("02000A") && off[2].equals("0600AA00"),
-                "interrupted manual-off restoration preserves power and clamps brightness");
+                "recovery of an older off snapshot preserves power and clamps brightness");
         System.out.println("Ambient warning gate checks passed");
     }
 }
