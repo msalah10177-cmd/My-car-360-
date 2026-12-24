@@ -1,4 +1,11 @@
-# SEAT v1.0.69
+# SEAT v1.0.70
+
+- After a yellow ambient warning, attempts to restore the saved color and brightness with the lights on, including after reconnecting.
+- In split view, tap the SEAT widget to request AB preset 1. In full screen, the widget changes to CarPlay and opens AB Launcher. The GLB double-tap action is removed.
+
+Experimental: Configure AB preset 1 as **Single (full screen)** for SEAT. Window detection and physical-light restoration need head-unit testing; controller state is not confirmed. GPS zero does not prove Park; use the warning only while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.69
 
 - Double-tap the 3D car to request AB Launcher's saved preset 1. Configure preset 1 in AB as **Single (full screen)** for SEAT.
 - The optional physical ambient warning starts on a fresh zero-speed reading without the five-second stationary wait. GPS can be inaccurate: zero speed does not prove Park; use only while parked.
