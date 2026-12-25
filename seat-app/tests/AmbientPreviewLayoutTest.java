@@ -6,9 +6,11 @@ public class AmbientPreviewLayoutTest {
         checkCover(700, 1200);
         checkCover(1200, 600);
         checkCover(830, 1200);
-        checkPanel(2000, 1200, 8, 944);
+        checkPanel(2000, 1200, 8, 992);
         checkPanel(700, 1200, 8, 342);
-        checkPanel(1200, 600, 8, 464);
+        checkPanel(1200, 600, 8, 584);
+        checkPanel(1600, 500, 8, 484);
+        checkPanel(1000, 600, 8, 492);
         checkPanel(10, 10, 8, 0);
         checkFit(700, 1200);
         checkFit(1200, 600);
@@ -17,7 +19,7 @@ public class AmbientPreviewLayoutTest {
 
     private static void checkPanel(int width, int height, int margin, int expected) {
         int side = AmbientPreviewLayout.panelSize(width, height, margin);
-        if (side != expected || side + 2 * margin > Math.max(width, 2 * margin) ||
+        if (side != expected || side + margin > Math.max(width / 2, margin) ||
                 side + 2 * margin > Math.max(height, 2 * margin))
             throw new AssertionError("Square panel must fit and end no farther than the window center");
     }

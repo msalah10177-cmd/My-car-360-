@@ -953,7 +953,7 @@ class MainActivity : ComponentActivity() {
         val settingsColumn = column()
         columns.addView(settingsColumn, LinearLayout.LayoutParams(0, -2, 1f))
         settingsColumn.addView(slidersColumn, LinearLayout.LayoutParams(-1, -2))
-        settingsColumn.addView(actionsColumn, LinearLayout.LayoutParams(-1, -2))
+        controls.addView(actionsColumn, LinearLayout.LayoutParams(-1, -2))
         val preview = AmbientInteriorView(this, colors[0], if (previewPowerOn) levels[0] else 0)
         ambientPreview = preview
         preview.setDayMode(ambientDayMode)
@@ -994,7 +994,7 @@ class MainActivity : ComponentActivity() {
             "Sky blue" to Color.rgb(40, 140, 255),
             "Violet" to Color.rgb(130, 60, 255)
         )
-        colorPresets.chunked(5).forEach { row ->
+        colorPresets.chunked(4).forEach { row ->
             val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             row.forEach { (name, color) ->
             val cell = FrameLayout(this).apply {
@@ -1016,7 +1016,7 @@ class MainActivity : ComponentActivity() {
             }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             swatches.addView(cell, LinearLayout.LayoutParams(0, dp(38), 1f))
             }
-            repeat(5 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
+            repeat(4 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(38), 1f)) }
             colorsColumn.addView(swatches)
         }
         colorSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1077,12 +1077,9 @@ class MainActivity : ComponentActivity() {
         val matchSwitch = iconToggle(R.drawable.ambient_match, "Match both zones", matchZones)
         val wallpaperSync = iconToggle(R.drawable.ambient_wallpaper, "Match wallpaper", preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false))
         val warningSwitch = iconToggle(R.drawable.ambient_warning, "Orange breathing warning", preferences.getBoolean(AMBIENT_WARNING_ENABLED, false))
-        val toggles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        listOf(listOf(powerToggle, autoBrightness, matchSwitch), listOf(wallpaperSync, warningSwitch)).forEach { row ->
-            val icons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.forEach { icons.addView(it, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6); topMargin = dp(6) }) }
-            repeat(3 - row.size) { icons.addView(View(this), LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(6) }) }
-            toggles.addView(icons)
+        val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch).forEach {
+            toggles.addView(it, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(3); topMargin = dp(6) })
         }
         powerToggle.setOnCheckedChangeListener { _, checked ->
             if (applyingReportedPower) return@setOnCheckedChangeListener

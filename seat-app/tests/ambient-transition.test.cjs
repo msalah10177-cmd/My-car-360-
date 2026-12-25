@@ -9,7 +9,9 @@ const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 assert(interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
   !interior.includes("Backdrop"), "both window modes use an edge-to-edge image without blurred bands");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
-assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(5)"), "rectangular panel groups swatches into rows");
+assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(4)"), "square panel groups swatches into rows");
+assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch).forEach") &&
+  activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)"), "both floor selectors control zone 2");
 assert(activity.includes("AmbientPreviewLayout.panelSize(width, height, dp(8))") &&
