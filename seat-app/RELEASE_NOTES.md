@@ -1,4 +1,13 @@
-# SEAT v1.0.85
+# SEAT v1.0.87
+
+- Restores v1.0.85 CANBus behavior, including Raise VW MQB ALL → Low speed with GPS fallback; the experimental PQ Low readings and tabs from v1.0.86 are removed.
+- Raises the ambient controls above the bottom edge and scales their contents to fit in both window modes without scrolling. On very small windows, controls become smaller.
+- Reloads saved lighting when the window changes size and discards older pending controller responses, keeping the split and full-screen previews consistent. Physical controller feedback still depends on what the controller reports.
+- No confirmed outside-temperature signal was found for this MQB profile. Weather continues to use forecast or offline estimates; it is not the car's exact temperature.
+
+Check the panel clearance, touch sizes and lighting on the head unit. Verify CANBus speed against the instrument cluster; an unchanged CAN reading is not automatically recognized as stale. The debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.85
 
 - Uses Raise VW MQB ALL → Low (CANBus profile 160) speed signal 1031 for the speedometer when available, with GPS fallback.
 - Other profiles remain GPS-based. This profile's speed mapping was identified in the FYT CANBus decoder atlas; no RPM signal was identified for this profile.

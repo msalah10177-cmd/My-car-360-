@@ -5,6 +5,14 @@ final class AmbientPreviewLayout {
         return Math.max(0, Math.min(maxHeight, Math.min(height * 35 / 100, height - 2 * margin)));
     }
 
+    static int bottomInset(int height, int margin, int desiredInset) {
+        return Math.max(0, Math.min(desiredInset, height - 2 * margin));
+    }
+
+    static float contentScale(int availableHeight, int contentHeight) {
+        return contentHeight <= 0 ? 1f : Math.max(0f, Math.min(1f, (float) availableHeight / contentHeight));
+    }
+
     static float[] splitMaskBounds(float left, float top, float right, float bottom) {
         // The split artwork places the original interior at y=247 in a 1024px square.
         float height = bottom - top;
