@@ -1,4 +1,11 @@
-# SEAT v1.0.80
+# SEAT v1.0.81
+
+- Expands the square ambient options panel from the bottom left toward the window center in full-screen and split-screen, limited by available height.
+- Spreads the option toggles across the panel and gives the color swatches more room. On small windows the panel can scroll.
+
+Check the layout and lights on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.80
 
 - Uses a square bottom-left ambient control panel with two compact columns in both screen modes, scaled to the window.
 - Fills the split window with the existing interior artwork without blurred bands. The centered crop preserves image proportions but can crop the doors in narrow windows.
