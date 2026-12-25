@@ -59776,6 +59776,7 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, fallbackFuelRang
 	const { trip, maintenance } = snapshot;
 	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
+	const warningActive = isLowFuel && !fuelAnimationDismissed;
 	const hasTripOrFuel = fuelRangeKm !== null;
 	const surfaceClass = isDayMode ? "hud-surface hud-surface-day text-zinc-950" : "hud-surface hud-surface-night text-white";
 	const mutedClass = isDayMode ? "text-zinc-600" : "text-zinc-400";
@@ -59789,11 +59790,12 @@ var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, fallbackFuelRang
 				type: "button",
 				disabled: !isLowFuel,
 				onClick: isLowFuel ? onToggleFuelAnimation : void 0,
-				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; ${fuelAnimationDismissed ? "show" : "hide"} 3D animation` : `${Math.round(fuelRangeKm)} km remaining`,
+				"aria-label": isLowFuel ? `Low fuel, ${Math.round(fuelRangeKm)} km remaining; ${fuelAnimationDismissed ? "restore" : "clear"} fuel warning` : `${Math.round(fuelRangeKm)} km remaining`,
+				"aria-pressed": isLowFuel ? fuelAnimationDismissed : void 0,
 				className: `flex items-center space-x-1 ${isLowFuel ? "pointer-events-auto cursor-pointer" : ""}`,
 				title: `${Math.round(fuelRangeKm)} km remaining`,
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${isLowFuel ? "hud-low-fuel-icon" : isDayMode ? "text-emerald-800" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-					className: `font-digital text-[10px] font-black tabular-nums ${isLowFuel ? isDayMode ? "text-amber-800" : "text-amber-500" : isDayMode ? "text-emerald-800" : "text-emerald-400"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { className: `h-3 w-3 shrink-0 ${warningActive ? "hud-low-fuel-icon" : isLowFuel ? mutedClass : isDayMode ? "text-emerald-800" : "text-emerald-500"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: `font-digital text-[10px] font-black tabular-nums ${warningActive ? isDayMode ? "text-amber-800" : "text-amber-500" : isLowFuel ? mutedClass : isDayMode ? "text-emerald-800" : "text-emerald-400"}`,
 					children: [Math.round(fuelRangeKm), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: `ml-0.5 text-[8px] font-mono ${mutedClass}`,
 						children: "km"
@@ -60372,7 +60374,8 @@ function App() {
 	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
 	const [fuelAnimationDismissed, dismissFuelAnimation] = useDismissedAnimation("seat_dismissed_fuel_animation", nativeCanbus.isNativeApk ? nativeCanbus.snapshot.fuelRangeLive && knownFuelRange !== null && knownFuelRange > 80 : !manualLowFuelAlert);
 	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_cleared_oil_alarm_v1", false);
-	const ambientWarningMask = ambientWarningMaskFor(nativeCanbus.snapshot, nativeCanbus.anyDoorOpen, isLowFuelAlert, isServiceAlert && !serviceAnimationDismissed);
+	const activeFuelWarning = isLowFuelAlert && !fuelAnimationDismissed;
+	const ambientWarningMask = ambientWarningMaskFor(nativeCanbus.snapshot, nativeCanbus.anyDoorOpen, activeFuelWarning, isServiceAlert && !serviceAnimationDismissed);
 	(0, import_react.useEffect)(() => {
 		if (!nativeCanbus.isNativeApk) return;
 		try {
@@ -60401,7 +60404,7 @@ function App() {
 		return () => clearTimeout(timer);
 	}, []);
 	const handleDismissFuelAnimation = () => {
-		if (!dismissFuelAnimation()) showToast("Could not save animation dismissal", "error");
+		if (!dismissFuelAnimation()) showToast("Could not save fuel warning setting", "error");
 	};
 	const handleDismissServiceAnimation = () => {
 		if (!dismissServiceAnimation()) showToast("Could not save animation dismissal", "error");
@@ -60679,9 +60682,9 @@ function App() {
 		} catch {}
 	}, []);
 	(0, import_react.useEffect)(() => {
-		if (isLowFuelAlert && !prevLowFuelAlertRef.current) playLowFuelAlarmChime();
-		prevLowFuelAlertRef.current = isLowFuelAlert;
-	}, [isLowFuelAlert, playLowFuelAlarmChime]);
+		if (activeFuelWarning && !prevLowFuelAlertRef.current) playLowFuelAlarmChime();
+		prevLowFuelAlertRef.current = activeFuelWarning;
+	}, [activeFuelWarning, playLowFuelAlarmChime]);
 	(0, import_react.useEffect)(() => {
 		if (isServiceAlert && !serviceAnimationDismissed && !prevServiceAlertRef.current) playLowFuelAlarmChime();
 		prevServiceAlertRef.current = isServiceAlert && !serviceAnimationDismissed;
@@ -60730,7 +60733,7 @@ function App() {
 				speed: sceneSpeed,
 				speedUnit,
 				isDayMode,
-				lowFuelAlert: isLowFuelAlert && !fuelAnimationDismissed,
+				lowFuelAlert: activeFuelWarning,
 				serviceAlert: isServiceAlert && !serviceAnimationDismissed,
 				doorStates: nativeCanbus.snapshot.doors,
 				graphicsQuality,

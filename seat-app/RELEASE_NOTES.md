@@ -1,4 +1,11 @@
-# SEAT v1.0.81
+# SEAT v1.0.82
+
+- Tap the low-fuel remaining range to clear the app's fuel warning; tap again to restore it. The distance stays visible and the factory warning is unaffected.
+- Includes the square bottom-left ambient panel adjustments from v1.0.81.
+
+Check the layout and lights on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.81
 
 - Expands the square ambient options panel from the bottom left toward the window center in full-screen and split-screen, limited by available height.
 - Spreads the option toggles across the panel and gives the color swatches more room. On small windows the panel can scroll.
