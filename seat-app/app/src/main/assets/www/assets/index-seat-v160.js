@@ -58055,7 +58055,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, sportEnabled, onToggleSportEnabled, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58431,6 +58431,13 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											className: `px-2.5 py-0.5 rounded text-xs font-semibold transition-colors cursor-pointer ${showSpeedometer ? "bg-emerald-500 text-black" : "bg-zinc-800 text-zinc-400"}`,
 											children: showSpeedometer ? "Shown" : "Hidden"
 										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-xs font-semibold text-white", children: "Car sport gauges" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onToggleSportEnabled, "aria-pressed": sportEnabled, className: "px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-white", children: sportEnabled ? "Sport" : "Classic" })
+										]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "grid grid-cols-2 gap-2",
@@ -59774,10 +59781,11 @@ function formatFactoryService(raw) {
 	const reading = decodeCandidateOil(raw);
 	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
 }
-var SportSpeedGauge = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) => {
-	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
-	const max = speedUnit === "mph" ? 160 : 260;
-	const angle = -135 + Math.min(max, Math.max(0, speed ?? 0)) / max * 270;
+function simulatedSportRpm(speedKmh) {
+	return Number.isFinite(speedKmh) && speedKmh >= 0 ? Math.round((900 + speedKmh % 40 * 90) / 100) * 100 : null;
+}
+var SportGauge = import_react.memo(({ value, maximum, unit, label, simulated = false }) => {
+	const angle = -135 + Math.min(maximum, Math.max(0, value ?? 0)) / maximum * 270;
 	const ticks = Array.from({ length: 14 }, (_, i) => {
 		const rotation = -135 + i * 270 / 13;
 		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
@@ -59786,7 +59794,7 @@ var SportSpeedGauge = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) 
 			className: i > 10 ? "sport-gauge-tick sport-gauge-tick-red" : "sport-gauge-tick"
 		}, i);
 	});
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-gauge", "aria-label": `Speed ${speed == null ? "unavailable" : Math.round(speed)} ${speedUnit === "mph" ? "mph" : "km/h"}`, children: [
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-gauge hud-surface hud-surface-night", "aria-label": `${label} ${value == null ? "unavailable" : Math.round(value)} ${unit}${simulated ? ", simulated, not vehicle data" : ""}`, children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 200 200", "aria-hidden": "true", children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "sport-gauge-track", d: "M 42 158 A 82 82 0 1 1 158 158" }),
 			...ticks,
@@ -59794,14 +59802,21 @@ var SportSpeedGauge = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) 
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 5, className: "sport-gauge-hub" })
 		] }),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-gauge-readout", children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: speed == null ? "--" : Math.round(speed) }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: speedUnit === "mph" ? "MPH" : "KM/H" })
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: simulated ? "SIMULATED RPM" : unit })
 		] })
 	] });
 });
-var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm, gpsSpeed, gpsAvailable, speedUnit }) => {
+var SportCluster = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) => {
+	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
+	const kmh = speed == null ? null : speedUnit === "mph" ? speed / .621371 : speed;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-cluster", children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGauge, { label: "Simulated RPM", value: simulatedSportRpm(kmh), maximum: 7000, unit: "RPM", simulated: true }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGauge, { label: "Speed", value: speed, maximum: speedUnit === "mph" ? 160 : 260, unit: speedUnit === "mph" ? "MPH" : "KM/H" })
+	] });
+});
+var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm, sportMode = false, onSportMode, sportEnabled = true }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
-	const [tab, setTab] = (0, import_react.useState)("trip");
 	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
 	(0, import_react.useEffect)(() => {
 		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
@@ -59819,21 +59834,21 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
 		["Oil service distance", decodeCandidateOil(data["170"]) ? formatFactoryService(data["170"]) : decodeCandidateOil(lastOilRaw) ? `${formatFactoryService(lastOilRaw)} (last saved; may be outdated)` : "--"]
 	];
-	const showSport = fullScreen === true && tab === "sport";
+	const showSport = fullScreen === true && sportEnabled && sportMode;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} ${showSport ? "vehicle-info-sport" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 		"aria-label": "Car info",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
-			fullScreen === true && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": !showSport, onClick: () => setTab("trip"), children: "Trip" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": showSport, onClick: () => setTab("sport"), children: "Car sport" })
+			fullScreen === true && sportEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": !showSport, onClick: () => onSportMode(false), children: "Trip" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": showSport, onClick: () => onSportMode(true), children: "Car sport" })
 			] }),
 			!showSport && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "start", onClick: () => setPeriod("start"), children: "Since start" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "refuel", onClick: () => setPeriod("refuel"), children: "Since refuel" })
 			] }),
-			showSport ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportSpeedGauge, { gpsSpeed, gpsAvailable, speedUnit }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(label === "Oil service distance" ? "button" : "div", {
+			!showSport && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(label === "Oil service distance" ? "button" : "div", {
 				className: "vehicle-info-reading",
 				...(label === "Oil service distance" ? { type: "button", onClick: onToggleServiceAlarm, "aria-pressed": serviceAlarmCleared, title: serviceAlarmCleared ? "Restore oil alarm" : "Clear oil alarm (does not reset vehicle service)" } : {}),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value })]
@@ -60456,6 +60471,20 @@ function App() {
 	}, [nativeCanbus.isNativeApk, ambientWarningMask]);
 	const gpsAvailable = gpsStatus === "connected" || isGpsDemo;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
+	const [sportEnabled, setSportEnabled] = (0, import_react.useState)(() => safeStorageGet("seat_sport_gauges") !== "false");
+	const [sportMode, setSportMode] = (0, import_react.useState)(false);
+	const [sportFullScreen, setSportFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen === true);
+	(0, import_react.useEffect)(() => {
+		const update = () => {
+			const full = window.__aeroFullScreen === true;
+			setSportFullScreen(full);
+			if (!full) setSportMode(false);
+		};
+		window.addEventListener("aerodrive:window-mode", update);
+		update();
+		return () => window.removeEventListener("aerodrive:window-mode", update);
+	}, []);
+	const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen;
 	const weather = useWeather(speedUnit, gpsCoords, nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.outdoorTempC : null);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
 	const [customGlbBuffer, setCustomGlbBuffer] = (0, import_react.useState)(null);
@@ -60797,7 +60826,7 @@ function App() {
 				activeView,
 				viewNonce,
 				appMode,
-				infoOpen,
+				infoOpen: infoOpen && !sportActive,
 				heading,
 				gpsSpeed,
 				gpsAvailable,
@@ -60819,10 +60848,11 @@ function App() {
 				viewsOpen: quickMenuOpen,
 				serviceAlarmCleared: serviceAnimationDismissed,
 				onToggleServiceAlarm: handleDismissServiceAnimation,
-				gpsSpeed,
-				gpsAvailable,
-				speedUnit
+				sportMode: sportActive,
+				onSportMode: setSportMode,
+				sportEnabled
 			}),
+			sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportCluster, { gpsSpeed, gpsAvailable, speedUnit }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 				ref: emptyUploadInputRef,
 				type: "file",
@@ -60936,6 +60966,13 @@ function App() {
 				onToggleShowSeconds: handleToggleShowSeconds,
 				showSpeedometer,
 				onToggleShowSpeedometer: () => setShowSpeedometer((prev) => !prev),
+				sportEnabled,
+				onToggleSportEnabled: () => {
+					const next = !sportEnabled;
+					safeStorageSet("seat_sport_gauges", String(next));
+					if (!next) setSportMode(false);
+					setSportEnabled(next);
+				},
 				speedUnit,
 				onToggleSpeedUnit: handleToggleSpeedUnit,
 				isGpsDemo,
