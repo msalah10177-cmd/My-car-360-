@@ -20,12 +20,22 @@ assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallp
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&
-  activity.includes("root.height - dp(8) - panelHeight - dp(40)"), "zone selectors remain above the bar and both floor selectors control zone 2");
-assert(activity.includes("AmbientPreviewLayout.panelHeight(height, dp(8), dp(160))") &&
-  activity.includes("this.width = (width - dp(16)).coerceAtLeast(0)") &&
+  activity.includes("root.height - panelBottom - panelHeight - dp(40)"), "zone selectors remain above the raised bar and both floor selectors control zone 2");
+assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))") &&
+  activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(160))") &&
+  activity.includes("AmbientPreviewLayout.contentScale(panelHeight, contentHeight)") &&
+  activity.includes("this.height = contentHeight") &&
+  activity.includes("controls.scaleX = scale") && activity.includes("controls.scaleY = scale") &&
+  activity.includes("this.width = panelWidth") &&
   activity.includes("this.height = panelHeight") &&
+  !activity.includes("ScrollView(this)") &&
   !activity.includes("zoneChoiceButtons") && !activity.includes('text = "Change controller"'),
-  "compact bottom bar spans the window without zone tabs or controller selection");
+  "raised bottom bar scales its controls to fit without scrolling");
+assert(activity.includes("syncPreviewFromPreferences()") &&
+  activity.includes("ambientEditRevision++\n                syncPreviewFromPreferences()") &&
+  activity.includes("ambientPreviewStatusRevision == ambientEditRevision") &&
+  activity.includes("preferences.registerOnSharedPreferenceChangeListener(brightnessPreferenceListener)"),
+  "window resizes reload saved lighting and reject older status responses");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");

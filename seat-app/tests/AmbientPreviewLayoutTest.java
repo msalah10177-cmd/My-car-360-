@@ -10,10 +10,25 @@ public class AmbientPreviewLayoutTest {
         checkPanel(500, 8, 160, 160);
         checkPanel(300, 8, 160, 105);
         checkPanel(10, 8, 160, 0);
+        checkAdaptivePanel(1200, 8, 56, 160, 135);
+        checkAdaptivePanel(300, 8, 56, 160, 135);
+        checkAdaptivePanel(150, 8, 56, 160, 200);
+        if (AmbientPreviewLayout.bottomInset(10, 8, 56) != 0 ||
+                AmbientPreviewLayout.contentScale(100, 0) != 1f)
+            throw new AssertionError("Small windows and empty content must be safe");
         checkFit(700, 1200);
         checkFit(1200, 600);
         checkSplitMask();
         System.out.println("Ambient preview layout checks passed");
+    }
+
+    private static void checkAdaptivePanel(int height, int margin, int desiredInset, int maxHeight, int contentHeight) {
+        int bottom = AmbientPreviewLayout.bottomInset(height, margin, desiredInset);
+        int panel = AmbientPreviewLayout.panelHeight(height - bottom + margin, margin, maxHeight);
+        float scale = AmbientPreviewLayout.contentScale(panel, contentHeight);
+        if (bottom != desiredInset || panel + bottom + margin > height ||
+                scale <= 0 || scale > 1 || contentHeight * scale > panel + .001f)
+            throw new AssertionError("Raised panel and scaled controls must fit without scrolling");
     }
 
     private static void checkSplitMask() {

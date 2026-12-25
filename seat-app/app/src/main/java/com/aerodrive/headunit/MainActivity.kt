@@ -59,7 +59,6 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -948,6 +947,16 @@ class MainActivity : ComponentActivity() {
         preview.setDayMode(ambientDayMode)
         preview.setWarningChannel(ambientWarningChannel)
         fun updatePreview() = preview.setLighting(colors.clone(), levels.clone(), previewPowerOn)
+        fun syncPreviewFromPreferences() {
+            val oldColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
+            val oldLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            colors[0] = preferences.getInt(AMBIENT_ZONE1_COLOR, oldColor)
+            colors[1] = preferences.getInt(AMBIENT_ZONE2_COLOR, oldColor)
+            levels[0] = preferences.getInt(AMBIENT_ZONE1_LEVEL, oldLevel)
+            levels[1] = preferences.getInt(AMBIENT_ZONE2_LEVEL, oldLevel)
+            previewPowerOn = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
+            updatePreview()
+        }
         updatePreview()
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val colorSlider = SeekBar(this).apply {
@@ -1032,6 +1041,10 @@ class MainActivity : ComponentActivity() {
         }
         var updatePowerToggle: ((Boolean) -> Unit)? = null
         val brightnessPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == AMBIENT_ZONE1_COLOR || key == AMBIENT_ZONE2_COLOR ||
+                key == AMBIENT_ZONE1_LEVEL || key == AMBIENT_ZONE2_LEVEL || key == AMBIENT_PREVIEW_POWER) {
+                ambientEditRevision++
+            }
             if (key == AMBIENT_ZONE1_COLOR || key == AMBIENT_ZONE2_COLOR) {
                 val oldColor = prefs.getInt(SELECTED_BLE_COLOR, Color.WHITE)
                 colors[0] = prefs.getInt(AMBIENT_ZONE1_COLOR, oldColor)
@@ -1120,13 +1133,13 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putBoolean(AMBIENT_WALLPAPER_SYNC, checked).apply()
             dispatchAmbientWallpaper()
         }
-        val scroll = ScrollView(this).apply {
+        val panel = FrameLayout(this).apply {
             background = glassBackground(4)
-            isFillViewport = false
-            addView(controls)
+            clipChildren = true
+            addView(controls, FrameLayout.LayoutParams(-1, -2))
         }
-        root.addView(scroll, FrameLayout.LayoutParams(dp(260), -2, Gravity.BOTTOM or Gravity.START).apply {
-            setMargins(dp(8), dp(8), dp(8), dp(8))
+        root.addView(panel, FrameLayout.LayoutParams(dp(260), -2, Gravity.BOTTOM or Gravity.START).apply {
+            setMargins(dp(8), dp(8), dp(8), dp(56))
         })
         val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
         val zoneButtons = zonePositions.map { (zone, _, _) ->
@@ -1150,8 +1163,9 @@ class MainActivity : ComponentActivity() {
                 val x = bounds.left + bounds.width() * xFraction
                 val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
-                val panelHeight = AmbientPreviewLayout.panelHeight(root.height, dp(8), dp(160))
-                val maxY = (root.height - dp(8) - panelHeight - dp(40)).coerceAtLeast(0)
+                val panelBottom = AmbientPreviewLayout.bottomInset(root.height, dp(8), dp(56))
+                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(160))
+                val maxY = (root.height - panelBottom - panelHeight - dp(40)).coerceAtLeast(0)
                 button.y = (y - dp(20)).coerceIn(0f, maxY.toFloat())
                 button.backgroundTintList = null
                 button.background = GradientDrawable().apply {
@@ -1184,7 +1198,7 @@ class MainActivity : ComponentActivity() {
         root.addView(closeButton, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = dp(8)
         })
-        scroll.bringToFront()
+        panel.bringToFront()
         closeButton.bringToFront()
         var previousWidth = -1
         var previousHeight = -1
@@ -1195,11 +1209,30 @@ class MainActivity : ComponentActivity() {
             if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight)) {
                 previousWidth = width
                 previousHeight = height
-                val panelHeight = AmbientPreviewLayout.panelHeight(height, dp(8), dp(160))
-                scroll.layoutParams = (scroll.layoutParams as FrameLayout.LayoutParams).apply {
-                    this.width = (width - dp(16)).coerceAtLeast(0)
-                    this.height = panelHeight
+                val panelBottom = AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))
+                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(160))
+                val panelWidth = (width - dp(16)).coerceAtLeast(0)
+                controls.measure(
+                    View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                )
+                val contentHeight = controls.measuredHeight
+                val scale = AmbientPreviewLayout.contentScale(panelHeight, contentHeight)
+                controls.pivotX = 0f
+                controls.pivotY = 0f
+                controls.scaleX = scale
+                controls.scaleY = scale
+                controls.layoutParams = (controls.layoutParams as FrameLayout.LayoutParams).apply {
+                    this.width = if (scale > 0f) (panelWidth / scale).toInt() else panelWidth
+                    this.height = contentHeight
                 }
+                panel.layoutParams = (panel.layoutParams as FrameLayout.LayoutParams).apply {
+                    this.width = panelWidth
+                    this.height = panelHeight
+                    bottomMargin = panelBottom
+                }
+                ambientEditRevision++
+                syncPreviewFromPreferences()
             }
             if (root.width > 0 && root.height > 0) {
                 updateZoneButtons()
