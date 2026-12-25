@@ -32,6 +32,7 @@ class FytCanbusManager(
         private const val SOUND_COMMAND_VOLUME = 0
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
+        private const val CANBUS_PROFILE_CODE = 1000
         private val INFO_CODES = listOf(97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 167, 168, 169, 170)
     }
 
@@ -62,8 +63,26 @@ class FytCanbusManager(
     private var dispatchScheduled: Boolean = false
     @Volatile private var lastInvalidOilRaw: Int? = null
 
+    private val requestOilService = object : Runnable {
+        override fun run() {
+            val module = canbusModule
+            val profile = canbusData[CANBUS_PROFILE_CODE]
+            if (!isStarted || !isSyuBound || module == null || profile == null ||
+                !OilServiceReading.supportsRefresh(profile) || canbusData.containsKey(170)) return
+            try {
+                // Golf7MaintenanceActi.onResume in the bundled vehicle-settings APK.
+                module.cmd(98, intArrayOf(3), null, null)
+                Log.i("AeroDrive", "Requested oil service data for FYT profile $profile")
+            } catch (error: Exception) {
+                Log.w("AeroDrive", "Unable to request oil service data", error)
+            }
+            mainHandler.postDelayed(this, 60_000L)
+        }
+    }
+
     private val canbusCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
+            if (updateCode == CANBUS_PROFILE_CODE && !isStarted) return
             val value = ints?.firstOrNull() ?: return
             if (updateCode == 170 && !OilServiceReading.valid(value)) {
                 if (lastInvalidOilRaw != value) {
@@ -73,6 +92,16 @@ class FytCanbusManager(
                 return
             }
             val prev = canbusData.put(updateCode, value)
+            if (updateCode == CANBUS_PROFILE_CODE && prev != value) {
+                if (prev != null) canbusData.remove(170)
+                if (!OilServiceReading.supportsRefresh(value)) {
+                    Log.i("AeroDrive", "Automatic oil service request unsupported for FYT profile $value")
+                }
+                mainHandler.post {
+                    mainHandler.removeCallbacks(requestOilService)
+                    mainHandler.postDelayed(requestOilService, 2_000L)
+                }
+            }
             if (prev == null || prev != value) {
                 if (updateCode == 108 && value in 1..2500) {
                     lastKnownFuelRangeKm = value
@@ -161,6 +190,8 @@ class FytCanbusManager(
             if (!isStarted) return
             INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
+            canbusData.remove(CANBUS_PROFILE_CODE)
+            mainHandler.removeCallbacks(requestOilService)
             try {
                 val tk = IRemoteToolkit.Stub.asInterface(service)
                     ?: throw IllegalStateException("FYT toolkit returned a null binder")
@@ -206,6 +237,11 @@ class FytCanbusManager(
                             if (code == 170) Log.w("AeroDrive", "Unable to subscribe to FYT oil service signal 170", error)
                         }
                     }
+                    try {
+                        cb.register(canbusCallback, CANBUS_PROFILE_CODE, 1)
+                    } catch (error: Exception) {
+                        Log.w("AeroDrive", "Unable to subscribe to FYT CANbus profile", error)
+                    }
                 }
                 scheduleDispatch()
             } catch (error: Exception) {
@@ -218,8 +254,10 @@ class FytCanbusManager(
 
         override fun onServiceDisconnected(name: ComponentName?) {
             isSyuBound = false
+            mainHandler.removeCallbacks(requestOilService)
             INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
+            canbusData.remove(CANBUS_PROFILE_CODE)
             clearSoundModule()
             toolkit = null
             canbusModule = null
@@ -251,9 +289,15 @@ class FytCanbusManager(
         isStarted = false
         INFO_CODES.forEach { canbusData.remove(it) }
         canbusData.remove(108)
+        canbusData.remove(CANBUS_PROFILE_CODE)
         mainHandler.removeCallbacksAndMessages(null)
         dispatchScheduled = false
         clearSoundModule()
+        try {
+            canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to unsubscribe from FYT CANbus profile", error)
+        }
         try {
             mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
         } catch (error: Exception) {

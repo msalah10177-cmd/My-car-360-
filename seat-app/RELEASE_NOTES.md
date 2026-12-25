@@ -1,4 +1,12 @@
-# SEAT v1.0.82
+# SEAT v1.0.83
+
+- When oil service data is missing, requests it in the background using the same maintenance refresh as the bundled vehicle-settings app for selected Golf/MQB profiles. Retries once per minute until a valid value arrives.
+- Other or unknown profiles do not send the request. The controller must still provide a valid signal; the last saved value remains labeled as potentially outdated.
+- Includes the ambient panel and fuel-warning changes from v1.0.82.
+
+Test the reading and profile against the factory maintenance screen while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.82
 
 - Tap the low-fuel remaining range to clear the app's fuel warning; tap again to restore it. The distance stays visible and the factory warning is unaffected.
 - Includes the square bottom-left ambient panel adjustments from v1.0.81.

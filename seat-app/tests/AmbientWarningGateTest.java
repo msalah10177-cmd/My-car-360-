@@ -39,6 +39,10 @@ public class AmbientWarningGateTest {
         check(OilServiceReading.valid(16777266) && OilServiceReading.valid(1 << 24) &&
             !OilServiceReading.valid(0) && !OilServiceReading.valid((1 << 24) | (2 << 16)),
             "accept valid service and zero distance, reject uninitialized values");
+        check(OilServiceReading.supportsRefresh(3342496) && OilServiceReading.supportsRefresh(160) &&
+            OilServiceReading.supportsRefresh(2818065) && !OilServiceReading.supportsRefresh(0) &&
+            !OilServiceReading.supportsRefresh(65696) && !OilServiceReading.supportsRefresh(51),
+            "only selected Golf profiles can request maintenance data");
         String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
         check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
                 "restore power, saved brightness and color in order");
