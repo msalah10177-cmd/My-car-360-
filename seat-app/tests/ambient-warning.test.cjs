@@ -27,6 +27,15 @@ assert(activity.includes('enqueueAmbientCommand("0A01")'), "query status before 
 assert(activity.includes('enqueueAmbientColor(Color.rgb(255, 96, 0))'), "warning uses orange");
 assert(activity.includes("AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3)"), "controller performs breathing");
 assert(activity.includes("status?.restoreCommands()"), "restore controller state");
+assert(activity.includes("saved.matches(status)") && activity.includes("ambientRestoreVerifying") &&
+  activity.includes("bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)"),
+  "restoration is confirmed by controller status and retried after failure");
+assert(activity.includes("if (ambientWarningRunning) ambientWarningGate.markHandled()"),
+  "a disconnected warning does not restart immediately after restoring");
+assert(activity.includes('putBoolean(AMBIENT_BREATHING, false)') &&
+  activity.includes("AmbientControllerStatus.modeCommand(generation, 0)") &&
+  activity.includes("AmbientControllerStatus.breathingMode(generation)"),
+  "color selections switch to static mode and the breathing toggle selects the controller mode");
 assert(!activity.includes("zeroSpeed(") && !activity.includes("updateAmbientWarningGps"), "warning is independent of GPS and speed");
 assert(!source.includes("updateAmbientWarningGps"), "GPS samples do not stop the warning");
 const tick = activity.slice(activity.indexOf("private val ambientWarningTick"), activity.indexOf("private var openAmbientControlsWhenReady"));

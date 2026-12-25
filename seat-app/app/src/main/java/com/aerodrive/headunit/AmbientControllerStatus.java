@@ -28,6 +28,16 @@ final class AmbientControllerStatus {
         return String.format(Locale.ROOT, generation == 0 ? "08%02X" : "04%02X", mode);
     }
 
+    static int breathingMode(int generation) {
+        return generation == 0 ? 2 : 3;
+    }
+
+    boolean matches(AmbientControllerStatus other) {
+        return other != null && generation == other.generation && mode == other.mode && power == other.power &&
+            color1 == other.color1 && color2 == other.color2 &&
+            brightness1 == other.brightness1 && brightness2 == other.brightness2;
+    }
+
     String[] restoreCommands() {
         return new String[] {
             "0700",

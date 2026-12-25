@@ -16,13 +16,13 @@ assert(interior.includes('assets.open("ambient-base-split.png")') &&
   "split artwork, lighting and zone selectors follow window mode and matching bounds");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
 assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
-assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch).forEach") &&
+assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach") &&
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&
   activity.includes("root.height - panelBottom - panelHeight - dp(40)"), "zone selectors remain above the raised bar and both floor selectors control zone 2");
 assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))") &&
-  activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(160))") &&
+  activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (full) 200 else 160))") &&
   activity.includes("AmbientPreviewLayout.contentScale(panelHeight, contentHeight)") &&
   activity.includes("this.height = contentHeight") &&
   activity.includes("controls.scaleX = scale") && activity.includes("controls.scaleY = scale") &&

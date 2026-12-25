@@ -22,6 +22,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
     private var warningAnimator: ValueAnimator? = null
+    private var breathingAnimator: ValueAnimator? = null
+    private var breathingFactor = 1f
     private var dayMode = false
     private var warningChannel: Int? = null
     var isSplitArtwork = false
@@ -51,6 +53,25 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 repeatMode = ValueAnimator.REVERSE
                 addUpdateListener {
                     warningChannel = it.animatedValue as Int
+                    invalidate()
+                }
+                start()
+            }
+        }
+        invalidate()
+    }
+
+    fun setBreathing(enabled: Boolean) {
+        breathingAnimator?.cancel()
+        breathingAnimator = null
+        breathingFactor = 1f
+        if (enabled) {
+            breathingAnimator = ValueAnimator.ofFloat(.15f, 1f).apply {
+                duration = 1400
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                addUpdateListener {
+                    breathingFactor = it.animatedValue as Float
                     invalidate()
                 }
                 start()
@@ -115,7 +136,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             canvas.save()
             if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
             paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
-            paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensities[zone] * 255)).toInt().coerceIn(0, 255)
+            paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
             canvas.drawBitmap(lightingMask, null, maskBounds, paint)
             canvas.restore()
         }
@@ -125,6 +146,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     override fun onDetachedFromWindow() {
         animator?.cancel()
+        breathingAnimator?.cancel()
         warningAnimator?.cancel()
         warningAnimator = null
         super.onDetachedFromWindow()

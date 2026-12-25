@@ -59774,8 +59774,34 @@ function formatFactoryService(raw) {
 	const reading = decodeCandidateOil(raw);
 	return reading ? `${Math.round(reading.km).toLocaleString()} km ${reading.overdue ? "overdue" : "remaining"}` : "--";
 }
-var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm }) => {
+var SportSpeedGauge = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) => {
+	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
+	const max = speedUnit === "mph" ? 160 : 260;
+	const angle = -135 + Math.min(max, Math.max(0, speed ?? 0)) / max * 270;
+	const ticks = Array.from({ length: 14 }, (_, i) => {
+		const rotation = -135 + i * 270 / 13;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", {
+			x1: 100, y1: 17, x2: 100, y2: i % 2 === 0 ? 27 : 23,
+			transform: `rotate(${rotation} 100 100)`,
+			className: i > 10 ? "sport-gauge-tick sport-gauge-tick-red" : "sport-gauge-tick"
+		}, i);
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-gauge", "aria-label": `Speed ${speed == null ? "unavailable" : Math.round(speed)} ${speedUnit === "mph" ? "mph" : "km/h"}`, children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 200 200", "aria-hidden": "true", children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "sport-gauge-track", d: "M 42 158 A 82 82 0 1 1 158 158" }),
+			...ticks,
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", { className: "sport-gauge-needle", x1: 100, y1: 110, x2: 100, y2: 34, style: { transform: `rotate(${angle}deg)` } }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 5, className: "sport-gauge-hub" })
+		] }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-gauge-readout", children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: speed == null ? "--" : Math.round(speed) }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: speedUnit === "mph" ? "MPH" : "KM/H" })
+		] })
+	] });
+});
+var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm, gpsSpeed, gpsAvailable, speedUnit }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
+	const [tab, setTab] = (0, import_react.useState)("trip");
 	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
 	(0, import_react.useEffect)(() => {
 		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
@@ -59793,16 +59819,21 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
 		["Oil service distance", decodeCandidateOil(data["170"]) ? formatFactoryService(data["170"]) : decodeCandidateOil(lastOilRaw) ? `${formatFactoryService(lastOilRaw)} (last saved; may be outdated)` : "--"]
 	];
+	const showSport = fullScreen === true && tab === "sport";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 		"aria-label": "Car info",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+			fullScreen === true && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": !showSport, onClick: () => setTab("trip"), children: "Trip" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": showSport, onClick: () => setTab("sport"), children: "Car sport" })
+			] }),
+			!showSport && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "start", onClick: () => setPeriod("start"), children: "Since start" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "refuel", onClick: () => setPeriod("refuel"), children: "Since refuel" })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(label === "Oil service distance" ? "button" : "div", {
+			showSport ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportSpeedGauge, { gpsSpeed, gpsAvailable, speedUnit }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "vehicle-info-grid", children: rows.map(([label, value]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(label === "Oil service distance" ? "button" : "div", {
 				className: "vehicle-info-reading",
 				...(label === "Oil service distance" ? { type: "button", onClick: onToggleServiceAlarm, "aria-pressed": serviceAlarmCleared, title: serviceAlarmCleared ? "Restore oil alarm" : "Clear oil alarm (does not reset vehicle service)" } : {}),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value })]
@@ -60787,7 +60818,10 @@ function App() {
 				isDayMode,
 				viewsOpen: quickMenuOpen,
 				serviceAlarmCleared: serviceAnimationDismissed,
-				onToggleServiceAlarm: handleDismissServiceAnimation
+				onToggleServiceAlarm: handleDismissServiceAnimation,
+				gpsSpeed,
+				gpsAvailable,
+				speedUnit
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 				ref: emptyUploadInputRef,
