@@ -6,9 +6,11 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, base.width, base.height, !isSplitArtwork)") &&
-  interior.includes("Bitmap.createScaledBitmap(splitBase, 48, 48, true)"),
-  "split fits the supplied image over a softened backdrop while full screen covers the window");
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, imageWidth, imageHeight, true)") &&
+  interior.includes("Rect(0, 320, 1536, 1280)") &&
+  interior.includes("canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)") &&
+  interior.includes("canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())"),
+  "split fills the window with the cropped interior and aligns lighting to its source");
 assert(interior.includes('assets.open("ambient-interior.jpg")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&

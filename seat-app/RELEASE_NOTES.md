@@ -1,4 +1,10 @@
-# SEAT v1.0.90
+# SEAT v1.0.91
+
+- Makes the split-screen ambient interior fill the window without the upper and lower borders. It crops the image without stretching; narrow windows may crop the sides. Full-screen artwork is unchanged.
+
+Check the image framing, lighting alignment and zone buttons on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.90
 
 - Uses the supplied interior photo only in split-screen, fitted to show both doors, with approximate two-zone lighting overlays. Full-screen ambient artwork remains unchanged, and its hue bar is larger.
 - Replaces simulated RPM and the separate speed widget in full-screen Car sport with a single day/night speed gauge. Door, fuel and oil warning icons appear in the gauge. The range bar is an estimate based on 640 km, not a fuel-level sensor.

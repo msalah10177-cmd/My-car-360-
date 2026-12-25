@@ -2,7 +2,6 @@ package com.aerodrive.headunit
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
@@ -10,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 
@@ -18,7 +18,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
     private val splitBase by lazy { context.assets.open("ambient-interior.jpg").use { BitmapFactory.decodeStream(it) } }
     private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
-    private val backdrop by lazy { Bitmap.createScaledBitmap(splitBase, 48, 48, true) }
+    private val splitSource = Rect(0, 320, 1536, 1280)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -123,7 +123,9 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     fun imageBounds(): RectF {
         val base = if (isSplitArtwork) splitBase else nightBase
-        val bounds = AmbientPreviewLayout.bounds(width, height, base.width, base.height, !isSplitArtwork)
+        val imageWidth = if (isSplitArtwork) splitSource.width() else base.width
+        val imageHeight = if (isSplitArtwork) splitSource.height() else base.height
+        val bounds = AmbientPreviewLayout.bounds(width, height, imageWidth, imageHeight, true)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
     }
 
@@ -136,12 +138,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         if (width <= 0 || height <= 0) return
         val bounds = imageBounds()
         val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
-        if (isSplitArtwork) {
-            val background = AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)
-            canvas.drawBitmap(backdrop, null, RectF(background[0], background[1], background[2], background[3]), paint)
-        }
         paint.alpha = 255
-        canvas.drawBitmap(base, null, bounds, paint)
+        canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)
         if (!isSplitArtwork) {
             val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
                 bounds.left + bounds.width() * .77f, bounds.bottom)
@@ -159,7 +157,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         }
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
-        canvas.scale(bounds.width() / 1536f, bounds.height() / 1536f)
+        canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())
+        canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())
         for (zone in 0..1) {
             val path = if (zone == 0) doorLights else floorLights
             val intensity = warningChannel?.let { it / 255f } ?: (intensities[zone] * breathingFactor)
