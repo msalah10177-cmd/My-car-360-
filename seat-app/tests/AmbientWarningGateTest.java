@@ -27,6 +27,8 @@ public class AmbientWarningGateTest {
         check(status != null && status.generation == 1 && status.mode == 3, "decode modern controller status");
         check(AmbientControllerStatus.modeCommand(status.generation, 3).equals("0403"), "modern single breathing");
         check(AmbientControllerStatus.modeCommand(0, 2).equals("0802"), "legacy single breathing");
+        check(AmbientControllerStatus.breathingMode(0) == 2 && AmbientControllerStatus.breathingMode(1) == 3,
+            "breathing mode follows the controller generation");
         String[] snapshot = status.restoreCommands();
         check(snapshot[0].equals("0700") && snapshot[1].equals("10112233") &&
             snapshot[2].equals("09445566") && snapshot[3].equals("010105") &&
@@ -34,6 +36,9 @@ public class AmbientWarningGateTest {
             "restore controller mode and zones while lights are off");
         check(AmbientControllerStatus.parse(status.serialize()).restoreCommands()[2].equals(snapshot[2]),
             "persist controller state for reconnect");
+        check(status.matches(AmbientControllerStatus.parse(status.serialize())) &&
+            !status.matches(AmbientControllerStatus.parse("1F0000011122334455660506000000")) &&
+            !status.matches(null), "restore must be verified against saved state");
         check(AmbientControllerStatus.parse("1F00") == null && AmbientControllerStatus.parse("NOT HEX") == null,
             "reject incomplete or malformed controller status");
         check(OilServiceReading.valid(16777266) && OilServiceReading.valid(1 << 24) &&

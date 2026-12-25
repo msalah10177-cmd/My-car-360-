@@ -52,17 +52,20 @@ assert.strictEqual(hookContext.useVehicleSpeed(null, false, "kmh"), null, "inval
 cleanupSpeed();
 assert.strictEqual(speedListener, null, "speed listener is removed on unmount");
 let period = "start";
+let tab = "trip";
 const context = {
   import_react: {
     memo: component => component,
-    useState: initial => typeof initial === "function" ? [initial(), () => {}] : [period, next => { period = next; }],
+    useState: initial => typeof initial === "function" ? [initial(), () => {}] :
+      initial === "trip" ? [tab, next => { tab = next; }] : [period, next => { period = next; }],
     useEffect: () => {}
   },
   import_jsx_runtime: {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props })
   },
-  window: { __aeroFullScreen: true }
+  window: { __aeroFullScreen: true },
+  useVehicleSpeed: gpsSpeed => gpsSpeed
 };
 vm.createContext(context);
 const serviceStart = source.indexOf("function decodeCandidateOil(");
@@ -89,7 +92,7 @@ assert.strictEqual(context.formatFactoryService(0), "--");
 const snapshot = { syuBound: true, factoryInfo: { 97: (1 << 29) | 177, 100: 43, 107: (1 << 29) | 123, 108: 300, 109: 99, 110: 61, 111: 55, 170: (1 << 24) | 50 } };
 let alarmToggles = 0;
 let panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, onToggleServiceAlarm: () => alarmToggles++ });
-let rows = panel.props.children[2].props.children;
+let rows = panel.props.children[3].props.children;
 assert.strictEqual(panel.props.children[0].props.children, "Car info");
 assert.strictEqual(rows[0].props.children[1].props.children, "17.7 km/L");
 assert.strictEqual(rows.length, 6);
@@ -102,28 +105,41 @@ assert.strictEqual(alarmToggles, 1);
 context.window.__aeroFullScreen = false;
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, viewsOpen: true, serviceAlarmCleared: true });
 assert(panel.props.className.includes("vehicle-info-split"));
-assert.strictEqual(panel.props.children[2].props.children[5].props["aria-pressed"], true);
+assert.strictEqual(panel.props.children[3].props.children[5].props["aria-pressed"], true);
 context.window.__aeroFullScreen = true;
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
 assert(!panel.props.className.includes("vehicle-info-split"));
-assert.strictEqual(panel.props.children[2].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
+assert.strictEqual(panel.props.children[3].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
 assert.strictEqual(panel.props.onTouchStart, undefined);
 assert.strictEqual(panel.props.onTouchEnd, undefined);
-assert.strictEqual(panel.props.children[1].props.children[0].props["aria-pressed"], true);
-panel.props.children[1].props.children[1].props.onClick();
+assert.strictEqual(panel.props.children[2].props.children[0].props["aria-pressed"], true);
+panel.props.children[2].props.children[1].props.onClick();
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
-rows = panel.props.children[2].props.children;
-assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
+rows = panel.props.children[3].props.children;
+assert.strictEqual(panel.props.children[2].props.children[1].props["aria-pressed"], true);
 assert.deepStrictEqual(Array.from(rows, row => row.props.children[1].props.children), ["12.3 km/L", "300 km", "99 km", "1h 01m", "55 km/h", "5,000 km remaining"]);
-panel.props.children[1].props.children[0].props.onClick();
+panel.props.children[2].props.children[0].props.onClick();
 assert.strictEqual(period, "start");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[0].props.children[1].props.children, "--");
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[3].props.children[0].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "--");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, lastOilRaw: (1 << 24) | 50, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
 panel = context.VehicleInfoPanel({ snapshot, lastOilRaw: (1 << 24) | 60, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining");
+panel.props.children[1].props.children[1].props.onClick();
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
+assert.strictEqual(panel.props.children[3].type, context.SportSpeedGauge);
+const gauge = context.SportSpeedGauge({ gpsSpeed: 130, speedUnit: "kmh" });
+assert.strictEqual(gauge.props["aria-label"], "Speed 130 km/h");
+const needle = gauge.props.children[0].props.children.find(child => child.props?.className === "sport-gauge-needle");
+assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
+assert.strictEqual(context.SportSpeedGauge({ gpsSpeed: null, speedUnit: "mph" }).props["aria-label"], "Speed unavailable mph");
+context.window.__aeroFullScreen = false;
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+assert.strictEqual(panel.props.children[1], false, "sport tab is hidden in split screen");
+assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));

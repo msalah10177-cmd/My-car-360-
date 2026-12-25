@@ -123,6 +123,20 @@ class MainActivity : ComponentActivity() {
     private val ambientWarningGate = AmbientWarningGate()
     private var ambientWarningRunning = false
     private var ambientWarningRestoring = false
+    private var ambientRestoreVerifying = false
+    private var ambientControllerGeneration: Int? = null
+    private val ambientRestoreRetry = Runnable {
+        if (ambientNotificationsReady && activeGatt != null) restoreAmbientAfterWarning()
+    }
+    private val ambientRestoreTimeout = Runnable {
+        if (ambientRestoreVerifying) {
+            ambientRestoreVerifying = false
+            ambientWarningRestoring = false
+            Log.w("AeroDrive", "Controller did not confirm ambient warning restoration")
+            Toast.makeText(this, "Light restore not confirmed; retrying", Toast.LENGTH_LONG).show()
+            bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)
+        }
+    }
     private var ambientStatusPending = false
     private var ambientPreviewStatusPending = false
     private var ambientEditRevision = 0
@@ -386,7 +400,7 @@ class MainActivity : ComponentActivity() {
                     Log.e("AeroDrive", "Ambient-light BLE write failed (status $status)")
                     updateAmbientDiagnostic("Write rejected (status $status)")
                     ambientCommandQueue.clear()
-                    if (ambientWarningRunning) ambientWarningGate.rearm()
+                    if (ambientWarningRunning) ambientWarningGate.markHandled()
                     ambientWarningRunning = false
                     updateAmbientWarningPreview(null)
                     ambientWarningRestoring = false
@@ -396,12 +410,15 @@ class MainActivity : ComponentActivity() {
                     return@runOnUiThread
                 }
                 updateAmbientDiagnostic("BLE write completed successfully.")
-                if (ambientWarningRestoring && ambientCommandQueue.isEmpty()) {
-                    ambientWarningRestoring = false
-                    getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-                        .remove(AMBIENT_WARNING_RESTORE).remove(AMBIENT_WARNING_STATUS).apply()
-                    lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
-                    maybeStartAmbientWarning()
+                if (ambientWarningRestoring && !ambientRestoreVerifying && ambientCommandQueue.isEmpty()) {
+                    ambientRestoreVerifying = true
+                    bleMainHandler.postDelayed({
+                        if (ambientRestoreVerifying && ambientNotificationsReady) {
+                            ambientNotificationBuffer.clear()
+                            enqueueAmbientCommand("0A01")
+                            bleMainHandler.postDelayed(ambientRestoreTimeout, 4000L)
+                        }
+                    }, 300L)
                 }
                 writeNextAmbientCommand()
                 if (!ambientCommandWritePending && ambientCommandQueue.isEmpty()) maybeStartAmbientWarning()
@@ -950,6 +967,7 @@ class MainActivity : ComponentActivity() {
         ambientPreview = preview
         preview.setDayMode(ambientDayMode)
         preview.setWarningChannel(ambientWarningChannel)
+        preview.setBreathing(preferences.getBoolean(AMBIENT_BREATHING, false))
         fun updatePreview() = preview.setLighting(colors.clone(), levels.clone(), previewPowerOn)
         fun syncPreviewFromPreferences() {
             val oldColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
@@ -1002,26 +1020,32 @@ class MainActivity : ComponentActivity() {
             "Sky blue" to Color.rgb(40, 140, 255),
             "Violet" to Color.rgb(130, 60, 255)
         )
+        val swatchRows = mutableListOf<LinearLayout>()
+        val swatchDots = mutableListOf<View>()
         colorPresets.chunked(7).forEach { row ->
             val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            swatchRows.add(swatches)
             row.forEach { (name, color) ->
             val cell = FrameLayout(this).apply {
                 contentDescription = name
                 isFocusable = true
                 setOnClickListener {
+                    if (!ambientModeReady()) return@setOnClickListener
                     colors[selectedZone] = color
                     if (matchZones) colors[1 - selectedZone] = color
                     updatePreview()
                     sendAmbientColor(color, selectedZone, matchZones)
                 }
             }
-            cell.addView(View(this).apply {
+            val dot = View(this).apply {
                 background = GradientDrawable().apply {
                     setColor(color)
                     shape = GradientDrawable.OVAL
                     setStroke(dp(1), 0x99FFFFFF.toInt())
                 }
-            }, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+            }
+            swatchDots.add(dot)
+            cell.addView(dot, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
             swatches.addView(cell, LinearLayout.LayoutParams(0, dp(28), 1f))
             }
             repeat(7 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(28), 1f)) }
@@ -1037,7 +1061,11 @@ class MainActivity : ComponentActivity() {
             override fun onStartTrackingTouch(bar: SeekBar) { ambientSliderEditing = true; ambientEditRevision++ }
             override fun onStopTrackingTouch(bar: SeekBar) {
                 ambientSliderEditing = false
-                sendAmbientColor(colors[selectedZone], selectedZone, matchZones)
+                if (ambientModeReady()) sendAmbientColor(colors[selectedZone], selectedZone, matchZones)
+                else {
+                    syncPreviewFromPreferences()
+                    syncColorSlider()
+                }
             }
         })
         val brightnessLabel = TextView(this).apply {
@@ -1053,6 +1081,7 @@ class MainActivity : ComponentActivity() {
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
         }
         var updatePowerToggle: ((Boolean) -> Unit)? = null
+        var updateBreathingToggle: ((Boolean) -> Unit)? = null
         val brightnessPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == AMBIENT_ZONE1_COLOR || key == AMBIENT_ZONE2_COLOR ||
                 key == AMBIENT_ZONE1_LEVEL || key == AMBIENT_ZONE2_LEVEL || key == AMBIENT_PREVIEW_POWER) {
@@ -1077,6 +1106,11 @@ class MainActivity : ComponentActivity() {
                 updatePowerToggle?.invoke(previewPowerOn)
                 updatePreview()
             }
+            if (key == AMBIENT_BREATHING) {
+                val breathing = prefs.getBoolean(AMBIENT_BREATHING, false)
+                updateBreathingToggle?.invoke(breathing)
+                preview.setBreathing(breathing)
+            }
         }
         preferences.registerOnSharedPreferenceChangeListener(brightnessPreferenceListener)
         fun updateBrightnessLabel() { brightnessLabel.text = "Brightness: ${brightness.progress * 10}%" }
@@ -1093,12 +1127,29 @@ class MainActivity : ComponentActivity() {
         val matchSwitch = iconToggle(R.drawable.ambient_match, "Match both zones", matchZones)
         val wallpaperSync = iconToggle(R.drawable.ambient_wallpaper, "Match wallpaper", preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false))
         val warningSwitch = iconToggle(R.drawable.ambient_warning, "Orange breathing warning", preferences.getBoolean(AMBIENT_WARNING_ENABLED, false))
+        val breathingSwitch = iconToggle(R.drawable.ambient_breathe, "Breathe selected color", preferences.getBoolean(AMBIENT_BREATHING, false))
+        var applyingBreathing = false
+        updateBreathingToggle = { enabled ->
+            applyingBreathing = true
+            breathingSwitch.isChecked = enabled
+            applyingBreathing = false
+        }
+        breathingSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!applyingBreathing) {
+                if (ambientModeReady()) setAmbientBreathing(checked)
+                else updateBreathingToggle?.invoke(preferences.getBoolean(AMBIENT_BREATHING, false))
+            }
+        }
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch).forEach {
+        listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach {
             toggles.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3); topMargin = dp(2) })
         }
         powerToggle.setOnCheckedChangeListener { _, checked ->
             if (applyingReportedPower) return@setOnCheckedChangeListener
+            if (!ambientRecoveryReady()) {
+                updatePowerToggle?.invoke(previewPowerOn)
+                return@setOnCheckedChangeListener
+            }
             previewPowerOn = checked
             preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, checked).apply()
             updatePreview()
@@ -1122,7 +1173,10 @@ class MainActivity : ComponentActivity() {
             override fun onStartTrackingTouch(bar: SeekBar) { ambientSliderEditing = true; ambientEditRevision++ }
             override fun onStopTrackingTouch(bar: SeekBar) {
                 ambientSliderEditing = false
-                if (!autoBrightness.isChecked) sendAmbientZoneBrightness(bar.progress, selectedZone, matchZones)
+                if (!ambientRecoveryReady()) {
+                    syncPreviewFromPreferences()
+                    bar.progress = levels[selectedZone]
+                } else if (!autoBrightness.isChecked) sendAmbientZoneBrightness(bar.progress, selectedZone, matchZones)
             }
         })
         autoBrightness.setOnCheckedChangeListener { _, checked ->
@@ -1134,6 +1188,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         matchSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked && !ambientModeReady()) {
+                matchSwitch.isChecked = false
+                return@setOnCheckedChangeListener
+            }
             matchZones = checked
             preferences.edit().putBoolean(AMBIENT_MATCH_ZONES, checked).apply()
             if (checked) {
@@ -1179,7 +1237,7 @@ class MainActivity : ComponentActivity() {
                 val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
                 val panelBottom = AmbientPreviewLayout.bottomInset(root.height, dp(8), dp(56))
-                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(160))
+                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(if (isFullScreenWindow() == true) 200 else 160))
                 val maxY = (root.height - panelBottom - panelHeight - dp(40)).coerceAtLeast(0)
                 button.y = (y - dp(20)).coerceIn(0f, maxY.toFloat())
                 button.backgroundTintList = null
@@ -1226,8 +1284,25 @@ class MainActivity : ComponentActivity() {
                 previousWidth = width
                 previousHeight = height
                 val panelBottom = AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))
-                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(160))
+                val full = isFullScreenWindow() == true
+                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (full) 200 else 160))
                 val panelWidth = (width - dp(16)).coerceAtLeast(0)
+                for (i in 0 until toggles.childCount) {
+                    val child = toggles.getChildAt(i)
+                    child.layoutParams = (child.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (full) 50 else 40) }
+                }
+                swatchRows.forEach { row ->
+                    for (i in 0 until row.childCount) {
+                        val cell = row.getChildAt(i)
+                        cell.layoutParams = (cell.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (full) 34 else 28) }
+                    }
+                }
+                swatchDots.forEach { dot ->
+                    dot.layoutParams = (dot.layoutParams as FrameLayout.LayoutParams).apply {
+                        this.width = dp(if (full) 24 else 18)
+                        this.height = dp(if (full) 24 else 18)
+                    }
+                }
                 controls.measure(
                     View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -1349,7 +1424,23 @@ class MainActivity : ComponentActivity() {
                 }
                 val status = AmbientControllerStatus.parse(ambientNotificationBuffer.substring(start + 1, end))
                 ambientNotificationBuffer.delete(0, end + 1)
-                if (status != null && ambientStatusPending) {
+                if (status != null) ambientControllerGeneration = status.generation
+                if (status != null && ambientRestoreVerifying) {
+                    bleMainHandler.removeCallbacks(ambientRestoreTimeout)
+                    ambientRestoreVerifying = false
+                    ambientWarningRestoring = false
+                    val prefs = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                    val saved = prefs.getString(AMBIENT_WARNING_STATUS, null)?.let { AmbientControllerStatus.parse(it) }
+                    if (saved != null && saved.matches(status)) {
+                        prefs.edit().remove(AMBIENT_WARNING_RESTORE).remove(AMBIENT_WARNING_STATUS).apply()
+                        lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
+                        maybeStartAmbientWarning()
+                    } else {
+                        Log.w("AeroDrive", "Controller did not restore the saved ambient state")
+                        Toast.makeText(this, "Light restore not confirmed; retrying", Toast.LENGTH_LONG).show()
+                        bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)
+                    }
+                } else if (status != null && ambientStatusPending) {
                     ambientStatusPending = false
                     bleMainHandler.removeCallbacks(ambientStatusTimeout)
                     startAmbientWarning(status)
@@ -1366,6 +1457,7 @@ class MainActivity : ComponentActivity() {
                         prefs.edit().putInt(AMBIENT_ZONE1_COLOR, color1).putInt(AMBIENT_ZONE2_COLOR, color2)
                             .putInt(AMBIENT_ZONE1_LEVEL, status.brightness1).putInt(AMBIENT_ZONE2_LEVEL, status.brightness2)
                             .putBoolean(AMBIENT_PREVIEW_POWER, status.power != 0)
+                            .putBoolean(AMBIENT_BREATHING, status.mode == AmbientControllerStatus.breathingMode(status.generation))
                             .putInt(SELECTED_BLE_COLOR, if (zone == 0) color1 else color2).apply()
                         dispatchAmbientWallpaper()
                     }
@@ -1384,15 +1476,43 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendAmbientColor(color: Int, zone: Int, match: Boolean) {
+        val generation = ambientControllerGeneration ?: return
         ambientEditRevision++
         lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         val edit = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putInt(SELECTED_BLE_COLOR, color)
+            .putBoolean(AMBIENT_BREATHING, false)
         if (match || zone == 0) edit.putInt(AMBIENT_ZONE1_COLOR, color)
         if (match || zone == 1) edit.putInt(AMBIENT_ZONE2_COLOR, color)
         edit.apply()
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, 0))
         enqueueAmbientColor(color, if (match) "06" else if (zone == 0) "10" else "09")
         dispatchAmbientWallpaper()
+    }
+
+    private fun ambientModeReady(): Boolean {
+        if (!ambientRecoveryReady()) return false
+        if (ambientControllerGeneration == null) {
+            Toast.makeText(this, "Waiting for light controller status", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return true
+    }
+
+    private fun ambientRecoveryReady(): Boolean {
+        if (getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_WARNING_RESTORE, false)) {
+            Toast.makeText(this, "Waiting to restore lights after warning", Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return true
+    }
+
+    private fun setAmbientBreathing(enabled: Boolean) {
+        val generation = ambientControllerGeneration ?: return
+        ambientEditRevision++
+        lastAmbientCommandAt = SystemClock.elapsedRealtime()
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(AMBIENT_BREATHING, enabled).apply()
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, if (enabled) AmbientControllerStatus.breathingMode(generation) else 0))
     }
 
     private fun defaultAmbientBrightness(): Int {
@@ -1520,6 +1640,7 @@ class MainActivity : ComponentActivity() {
     private fun restoreAmbientAfterWarning() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
         if (!preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) || ambientWarningRestoring) return
+        bleMainHandler.removeCallbacks(ambientRestoreRetry)
         ambientWarningRestoring = true
         val status = preferences.getString(AMBIENT_WARNING_STATUS, null)?.let { AmbientControllerStatus.parse(it) }
         val commands = status?.restoreCommands() ?: AmbientWarningGate.restoreCommands(
@@ -1577,7 +1698,7 @@ class MainActivity : ComponentActivity() {
                 updateAmbientDiagnostic("Android rejected the BLE write request.")
                 showBleConnectionError("The light controller could not accept the command")
                 if (ambientWarningRunning || ambientWarningRestoring) {
-                    if (ambientWarningRunning) ambientWarningGate.rearm()
+                    if (ambientWarningRunning) ambientWarningGate.markHandled()
                     ambientWarningRunning = false
                     ambientStatusPending = false
                     bleMainHandler.removeCallbacks(ambientStatusTimeout)
@@ -1602,7 +1723,7 @@ class MainActivity : ComponentActivity() {
         } catch (error: SecurityException) {
             Log.e("AeroDrive", "Ambient-light BLE write permission was denied", error)
             ambientCommandQueue.clear()
-            if (ambientWarningRunning) ambientWarningGate.rearm()
+            if (ambientWarningRunning) ambientWarningGate.markHandled()
             ambientWarningRunning = false
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
@@ -1616,15 +1737,19 @@ class MainActivity : ComponentActivity() {
         activeGatt = null
         ambientWriteCharacteristic = null
         ambientNotificationsReady = false
+        ambientControllerGeneration = null
         activeBleDeviceName = null
         runOnUiThread {
-            if (ambientWarningRunning) ambientWarningGate.rearm()
+            if (ambientWarningRunning) ambientWarningGate.markHandled()
             ambientWarningRunning = false
             ambientStatusPending = false
             bleMainHandler.removeCallbacks(ambientStatusTimeout)
             ambientNotificationBuffer.clear()
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
+            ambientRestoreVerifying = false
+            bleMainHandler.removeCallbacks(ambientRestoreTimeout)
+            bleMainHandler.removeCallbacks(ambientRestoreRetry)
             bleMainHandler.removeCallbacks(ambientWarningTick)
             ambientCommandQueue.clear()
             ambientCommandWritePending = false
@@ -1835,15 +1960,19 @@ class MainActivity : ComponentActivity() {
         activeGatt = null
         ambientWriteCharacteristic = null
         ambientNotificationsReady = false
+        ambientControllerGeneration = null
         activeBleDeviceName = null
         runOnUiThread {
-            if (ambientWarningRunning) ambientWarningGate.rearm()
+            if (ambientWarningRunning) ambientWarningGate.markHandled()
             ambientWarningRunning = false
             ambientStatusPending = false
             bleMainHandler.removeCallbacks(ambientStatusTimeout)
             ambientNotificationBuffer.clear()
             updateAmbientWarningPreview(null)
             ambientWarningRestoring = false
+            ambientRestoreVerifying = false
+            bleMainHandler.removeCallbacks(ambientRestoreTimeout)
+            bleMainHandler.removeCallbacks(ambientRestoreRetry)
             bleMainHandler.removeCallbacks(ambientWarningTick)
             ambientCommandQueue.clear()
             ambientCommandWritePending = false
@@ -2095,6 +2224,7 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_AUTO_BRIGHTNESS = "ambient_auto_brightness"
         const val AMBIENT_WALLPAPER_SYNC = "ambient_wallpaper_sync"
         const val AMBIENT_WARNING_ENABLED = "ambient_warning_enabled"
+        const val AMBIENT_BREATHING = "ambient_breathing"
         const val AMBIENT_WARNING_RESTORE = "ambient_warning_restore"
         const val AMBIENT_WARNING_COLOR = "ambient_warning_color"
         const val AMBIENT_WARNING_LEVEL = "ambient_warning_level"
