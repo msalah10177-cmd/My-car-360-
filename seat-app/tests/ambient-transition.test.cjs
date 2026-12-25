@@ -6,23 +6,32 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)") &&
   !interior.includes("Backdrop"), "both window modes use an edge-to-edge image without blurred bands");
+assert(interior.includes('assets.open("ambient-base-split.png")') &&
+  interior.includes("AmbientPreviewLayout.splitMaskBounds") &&
+  interior.includes("canvas.drawBitmap(lightingMask, null, maskBounds, paint)") &&
+  activity.includes("preview.setSplitArtwork(isFullScreenWindow() == false)") &&
+  activity.includes("val bounds = preview.lightingBounds()"),
+  "split artwork, lighting and zone selectors follow window mode and matching bounds");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
-assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(4)"), "square panel groups swatches into rows");
+assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
 assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch).forEach") &&
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
-  activity.includes("selectZone(zonePositions[index].first)"), "both floor selectors control zone 2");
-assert(activity.includes("AmbientPreviewLayout.panelSize(width, height, dp(8))") &&
-  activity.includes("this.width = side") && activity.includes("this.height = side") &&
-  activity.includes("zoneChoiceButtons.forEachIndexed"), "square panel resizes with the window and keeps both zones selectable");
+  activity.includes("selectZone(zonePositions[index].first)") &&
+  activity.includes("root.height - dp(8) - panelHeight - dp(40)"), "zone selectors remain above the bar and both floor selectors control zone 2");
+assert(activity.includes("AmbientPreviewLayout.panelHeight(height, dp(8), dp(160))") &&
+  activity.includes("this.width = (width - dp(16)).coerceAtLeast(0)") &&
+  activity.includes("this.height = panelHeight") &&
+  !activity.includes("zoneChoiceButtons") && !activity.includes('text = "Change controller"'),
+  "compact bottom bar spans the window without zone tabs or controller selection");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
 assert(activity.includes('contentDescription = "Close ambient controls"') && activity.includes("R.drawable.ambient_car"), "car icon closes the ambient screen");
 assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");
-assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "ambient preview follows the actual day/night theme");
+assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "full-screen ambient preview follows the actual day/night theme");
 assert(interior.includes("Color.rgb(255, 96, 0)") && activity.includes("updateAmbientWarningPreview(255)"), "warning preview shows orange");
 assert(activity.includes("updateAmbientWarningPreview(null)"), "warning overlay is cleared");
 assert(interior.includes("ValueAnimator.ofInt(0, peak)") && interior.includes("repeatMode = ValueAnimator.REVERSE") &&

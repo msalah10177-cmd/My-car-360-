@@ -1,8 +1,15 @@
 package com.aerodrive.headunit;
 
 final class AmbientPreviewLayout {
-    static int panelSize(int width, int height, int margin) {
-        return Math.max(0, Math.min(width / 2 - margin, height - 2 * margin));
+    static int panelHeight(int height, int margin, int maxHeight) {
+        return Math.max(0, Math.min(maxHeight, Math.min(height * 35 / 100, height - 2 * margin)));
+    }
+
+    static float[] splitMaskBounds(float left, float top, float right, float bottom) {
+        // The split artwork places the original interior at y=247 in a 1024px square.
+        float height = bottom - top;
+        float maskTop = top + height * 247f / 1024f;
+        return new float[] {left, maskTop, right, maskTop + height * 941f / 1672f};
     }
 
     static float[] bounds(int width, int height, int imageWidth, int imageHeight, boolean cover) {
