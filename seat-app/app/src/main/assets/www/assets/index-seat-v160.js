@@ -59266,6 +59266,7 @@ var EMPTY_STATE = {
 	},
 	fuelRangeKm: null,
 	fuelRangeLive: false,
+	vehicleSpeedKmh: null,
 	factoryInfo: {},
 	trip: {
 		distanceKm: null,
@@ -59325,6 +59326,8 @@ function parseNativePayload(payload) {
 		},
 		fuelRangeKm: numOrNull(payload.fuelRangeKm),
 		fuelRangeLive: Boolean(payload.syuBound && payload.fuelRangeLive),
+		vehicleSpeedKmh: typeof payload.vehicleSpeedKmh === "number" && Number.isFinite(payload.vehicleSpeedKmh) &&
+			payload.vehicleSpeedKmh >= 0 && payload.vehicleSpeedKmh <= 350 ? payload.vehicleSpeedKmh : null,
 		factoryInfo: payload.syuBound && payload.factoryInfo && typeof payload.factoryInfo === "object" ? payload.factoryInfo : {},
 		trip: {
 			distanceKm: numOrNull(tripObj.distanceKm),
@@ -59342,6 +59345,12 @@ function parseNativePayload(payload) {
 		},
 		outdoorTempC: typeof payload.outdoorTempC === "number" && !isNaN(payload.outdoorTempC) ? payload.outdoorTempC : null
 	};
+}
+function selectDisplaySpeed(vehicleSpeedKmh, gpsSpeed, gpsAvailable, unit) {
+	if (Number.isFinite(vehicleSpeedKmh) && vehicleSpeedKmh >= 0 && vehicleSpeedKmh <= 350) {
+		return unit === "mph" ? vehicleSpeedKmh * .621371 : vehicleSpeedKmh;
+	}
+	return gpsAvailable ? gpsSpeed : null;
 }
 function useNativeCanbus() {
 	const [isNativeApk, setIsNativeApk] = (0, import_react.useState)(() => {
@@ -60384,7 +60393,12 @@ function App() {
 			console.error("Ambient warning update failed", error);
 		}
 	}, [nativeCanbus.isNativeApk, ambientWarningMask]);
-	const speed = gpsStatus === "connected" || isGpsDemo ? gpsSpeed : null;
+	const speed = selectDisplaySpeed(
+		nativeCanbus.snapshot.vehicleSpeedKmh,
+		gpsSpeed,
+		gpsStatus === "connected" || isGpsDemo,
+		speedUnit
+	);
 	const sceneSpeed = speed ?? 0;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
 	const weather = useWeather(speedUnit, gpsCoords, nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.outdoorTempC : null);

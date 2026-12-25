@@ -43,6 +43,12 @@ public class AmbientWarningGateTest {
             OilServiceReading.supportsRefresh(2818065) && !OilServiceReading.supportsRefresh(0) &&
             !OilServiceReading.supportsRefresh(65696) && !OilServiceReading.supportsRefresh(51),
             "only selected Golf profiles can request maintenance data");
+        check(VehicleSpeedReading.kmh(160, 1031, 0) == 0 &&
+            VehicleSpeedReading.kmh(160, 1031, 120) == 120 &&
+            VehicleSpeedReading.kmh(160, 1031, 351) == null &&
+            VehicleSpeedReading.kmh(17, 1031, 50) == null &&
+            VehicleSpeedReading.kmh(160, 109, 50) == null,
+            "accept only bounded speed values from the Raise VW MQB ALL Low signal");
         String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
         check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
                 "restore power, saved brightness and color in order");

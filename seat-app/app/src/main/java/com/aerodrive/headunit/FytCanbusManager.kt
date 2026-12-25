@@ -91,9 +91,17 @@ class FytCanbusManager(
                 }
                 return
             }
+            if (updateCode == VehicleSpeedReading.SPEED_SIGNAL_CODE) {
+                val profile = canbusData[CANBUS_PROFILE_CODE] ?: return
+                if (VehicleSpeedReading.kmh(profile, updateCode, value) == null) {
+                    if (canbusData.remove(updateCode) != null) scheduleDispatch()
+                    return
+                }
+            }
             val prev = canbusData.put(updateCode, value)
             if (updateCode == CANBUS_PROFILE_CODE && prev != value) {
                 if (prev != null) canbusData.remove(170)
+                canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
                 if (!OilServiceReading.supportsRefresh(value)) {
                     Log.i("AeroDrive", "Automatic oil service request unsupported for FYT profile $value")
                 }
@@ -191,6 +199,7 @@ class FytCanbusManager(
             INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
             canbusData.remove(CANBUS_PROFILE_CODE)
+            canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
             mainHandler.removeCallbacks(requestOilService)
             try {
                 val tk = IRemoteToolkit.Stub.asInterface(service)
@@ -242,6 +251,11 @@ class FytCanbusManager(
                     } catch (error: Exception) {
                         Log.w("AeroDrive", "Unable to subscribe to FYT CANbus profile", error)
                     }
+                    try {
+                        cb.register(canbusCallback, VehicleSpeedReading.SPEED_SIGNAL_CODE, 1)
+                    } catch (error: Exception) {
+                        Log.w("AeroDrive", "Unable to subscribe to FYT vehicle speed signal", error)
+                    }
                 }
                 scheduleDispatch()
             } catch (error: Exception) {
@@ -258,6 +272,7 @@ class FytCanbusManager(
             INFO_CODES.forEach { canbusData.remove(it) }
             canbusData.remove(108)
             canbusData.remove(CANBUS_PROFILE_CODE)
+            canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
             clearSoundModule()
             toolkit = null
             canbusModule = null
@@ -290,6 +305,7 @@ class FytCanbusManager(
         INFO_CODES.forEach { canbusData.remove(it) }
         canbusData.remove(108)
         canbusData.remove(CANBUS_PROFILE_CODE)
+        canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
         mainHandler.removeCallbacksAndMessages(null)
         dispatchScheduled = false
         clearSoundModule()
@@ -297,6 +313,11 @@ class FytCanbusManager(
             canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)
         } catch (error: Exception) {
             Log.w("AeroDrive", "Unable to unsubscribe from FYT CANbus profile", error)
+        }
+        try {
+            canbusModule?.unregister(canbusCallback, VehicleSpeedReading.SPEED_SIGNAL_CODE)
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to unsubscribe from FYT vehicle speed signal", error)
         }
         try {
             mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
@@ -358,6 +379,13 @@ class FytCanbusManager(
         val fuelRangeKm = canbusData[108]?.takeIf { it in 1..2500 } ?: lastKnownFuelRangeKm
         fuelRangeKm?.let { root.put("fuelRangeKm", it) }
         root.put("fuelRangeLive", isSyuBound && canbusData[108]?.let { it in 1..2500 } == true)
+        val profile = canbusData[CANBUS_PROFILE_CODE]
+        val vehicleSpeed = profile?.let { currentProfile ->
+            canbusData[VehicleSpeedReading.SPEED_SIGNAL_CODE]?.let { value ->
+                VehicleSpeedReading.kmh(currentProfile, VehicleSpeedReading.SPEED_SIGNAL_CODE, value)
+            }
+        }
+        root.put("vehicleSpeedKmh", if (isSyuBound) vehicleSpeed ?: JSONObject.NULL else JSONObject.NULL)
 
         val trip = JSONObject()
         canbusData[103]?.takeIf { it >= 0 }?.let { trip.put("distanceKm", it / 10.0) }

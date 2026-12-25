@@ -6,6 +6,19 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
 assert.match(css, /\.vehicle-info\.vehicle-info-split\s*\{[^}]*top:\s*50%;[^}]*left:\s*2%;[^}]*width:\s*min\(230px,\s*70%\);[^}]*transform:\s*translateY\(-50%\)/s);
+const speedStart = source.indexOf("function selectDisplaySpeed(");
+const speedEnd = source.indexOf("\nfunction useNativeCanbus(", speedStart);
+assert(speedStart >= 0 && speedEnd > speedStart, "vehicle speed selector should be defined");
+const speedContext = { Number };
+vm.createContext(speedContext);
+vm.runInContext(source.slice(speedStart, speedEnd), speedContext);
+const selectDisplaySpeed = speedContext.selectDisplaySpeed;
+assert.strictEqual(selectDisplaySpeed(0, 42, true, "kmh"), 0, "live CANBus zero must take priority over GPS");
+assert.strictEqual(selectDisplaySpeed(85, 42, true, "kmh"), 85, "live vehicle speed must take priority over GPS");
+assert(Math.abs(selectDisplaySpeed(100, 42, true, "mph") - 62.1371) < 1e-9, "CANBus km/h must convert to the selected display unit");
+assert.strictEqual(selectDisplaySpeed(null, 42, true, "kmh"), 42, "GPS remains the fallback without CANBus speed");
+assert.strictEqual(selectDisplaySpeed(null, 42, false, "kmh"), null, "speed stays unavailable without either source");
+assert.strictEqual(selectDisplaySpeed(351, 42, true, "kmh"), 42, "out-of-range CANBus values fall back to GPS");
 let period = "start";
 const context = {
   import_react: {
@@ -94,6 +107,13 @@ assert(nativeSource.includes("if (prev != null) canbusData.remove(170)") &&
   nativeSource.includes("canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)") &&
   nativeSource.includes("mainHandler.removeCallbacks(requestOilService)"),
   "profile changes clear the old reading and retries stop on disconnect");
+assert(nativeSource.includes("VehicleSpeedReading.SPEED_SIGNAL_CODE") &&
+  nativeSource.includes('root.put("vehicleSpeedKmh"') &&
+  nativeSource.includes("canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)"),
+  "profile-specific live CANBus speed is cleared and published to the UI");
+const speedReading = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java"), "utf8");
+assert(speedReading.includes("RAISE_VW_MQB_ALL_LOW_PROFILE = 160") &&
+  speedReading.includes("SPEED_SIGNAL_CODE = 1031"), "speed mapping is restricted to Raise VW MQB ALL Low");
 
 const calls = [];
 const camera = {

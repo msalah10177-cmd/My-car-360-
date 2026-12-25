@@ -43,7 +43,7 @@ jobs:
           node tests/launcher-gesture.test.cjs
           node tests/vehicle-info.test.cjs
           mkdir -p "$RUNNER_TEMP/ambient-warning-test"
-          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java
+          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientWarningGateTest
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientPreviewLayoutTest
 
