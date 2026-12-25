@@ -15,6 +15,7 @@ import android.view.View
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
+    private val splitBase by lazy { context.assets.open("ambient-base-split.png").use { BitmapFactory.decodeStream(it) } }
     private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
@@ -23,6 +24,14 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private var warningAnimator: ValueAnimator? = null
     private var dayMode = false
     private var warningChannel: Int? = null
+    var isSplitArtwork = false
+        private set
+
+    fun setSplitArtwork(split: Boolean) {
+        if (isSplitArtwork == split) return
+        isSplitArtwork = split
+        invalidate()
+    }
 
     fun setDayMode(day: Boolean) {
         if (dayMode == day) return
@@ -76,30 +85,38 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
 
     fun imageBounds(): RectF {
-        val bounds = AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)
+        val base = if (isSplitArtwork) splitBase else nightBase
+        val bounds = AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
+    }
+
+    fun lightingBounds(): RectF {
+        val bounds = imageBounds()
+        if (!isSplitArtwork) return bounds
+        val mapped = AmbientPreviewLayout.splitMaskBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
+        return RectF(mapped[0], mapped[1], mapped[2], mapped[3])
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
-        val base = if (dayMode) dayBase else nightBase
+        val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
         val bounds = imageBounds()
-        drawInterior(canvas, base, mask, bounds)
+        drawInterior(canvas, base, mask, bounds, lightingBounds())
     }
 
-    private fun drawInterior(canvas: Canvas, image: Bitmap, lightingMask: Bitmap, bounds: RectF) {
+    private fun drawInterior(canvas: Canvas, image: Bitmap, lightingMask: Bitmap, bounds: RectF, maskBounds: RectF) {
         paint.colorFilter = null
         paint.alpha = 255
         canvas.drawBitmap(image, null, bounds, paint)
-        val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
-            bounds.left + bounds.width() * .77f, bounds.bottom)
+        val floor = RectF(maskBounds.left + maskBounds.width() * .23f, maskBounds.top + maskBounds.height() * .52f,
+            maskBounds.left + maskBounds.width() * .77f, maskBounds.bottom)
         for (zone in 0..1) {
             canvas.save()
             if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
             paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
             paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensities[zone] * 255)).toInt().coerceIn(0, 255)
-            canvas.drawBitmap(lightingMask, null, bounds, paint)
+            canvas.drawBitmap(lightingMask, null, maskBounds, paint)
             canvas.restore()
         }
         paint.colorFilter = null

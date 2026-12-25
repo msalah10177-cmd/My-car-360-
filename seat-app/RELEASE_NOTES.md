@@ -1,4 +1,12 @@
-# SEAT v1.0.83
+# SEAT v1.0.84
+
+- Uses the supplied split-screen ambient wallpaper with aligned lighting effects; full-screen artwork remains unchanged.
+- Makes ambient options a compact bottom bar in both modes, removes the zone tabs and Change controller button, and selects zones using the numbered circles.
+- Controller-reported light changes appear when supported and received; test color, brightness, power and zone alignment on the head unit.
+
+The debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.83
 
 - When oil service data is missing, requests it in the background using the same maintenance refresh as the bundled vehicle-settings app for selected Golf/MQB profiles. Retries once per minute until a valid value arrives.
 - Other or unknown profiles do not send the request. The controller must still provide a valid signal; the last saved value remains labeled as potentially outdated.
