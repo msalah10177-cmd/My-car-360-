@@ -37,6 +37,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
@@ -125,6 +126,8 @@ class MainActivity : ComponentActivity() {
     private var ambientStatusPending = false
     private var ambientPreviewStatusPending = false
     private var ambientEditRevision = 0
+    private var ambientSliderEditing = false
+    private var lastAmbientCommandAt: Long? = null
     private var ambientPreviewStatusRevision = 0
     private val ambientPreviewStatusTimeout = Runnable {
         if (ambientPreviewStatusPending) {
@@ -137,9 +140,10 @@ class MainActivity : ComponentActivity() {
         override fun run() {
             if (ambientPanel == null) return
             val prefs = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-            if (sceneActive && activeGatt != null && ambientNotificationsReady && !ambientStatusPending &&
+            if (sceneActive && activeGatt != null && ambientNotificationsReady && !ambientSliderEditing && !ambientStatusPending &&
                 !ambientPreviewStatusPending && !ambientWarningRunning && !ambientWarningRestoring &&
                 !prefs.getBoolean(AMBIENT_WARNING_RESTORE, false) &&
+                (lastAmbientCommandAt?.let { SystemClock.elapsedRealtime() - it >= 5000L } != false) &&
                 !ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
                 ambientPreviewStatusPending = true
                 ambientPreviewStatusRevision = ambientEditRevision
@@ -971,6 +975,12 @@ class MainActivity : ComponentActivity() {
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = "Choose one of 64 colors"
         }
+        fun syncColorSlider() {
+            val hsv = FloatArray(3)
+            Color.colorToHSV(colors[selectedZone], hsv)
+            colorSlider.progress = (hsv[0] * 64f / 360f).toInt().coerceIn(0, 63)
+        }
+        syncColorSlider()
         slidersColumn.addView(TextView(this).apply {
             text = "64 colors"
             setTextColor(Color.WHITE)
@@ -1024,8 +1034,11 @@ class MainActivity : ComponentActivity() {
                 if (matchZones) colors[1 - selectedZone] = colors[selectedZone]
                 updatePreview()
             }
-            override fun onStartTrackingTouch(bar: SeekBar) { ambientEditRevision++ }
-            override fun onStopTrackingTouch(bar: SeekBar) { sendAmbientColor(colors[selectedZone], selectedZone, matchZones) }
+            override fun onStartTrackingTouch(bar: SeekBar) { ambientSliderEditing = true; ambientEditRevision++ }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                ambientSliderEditing = false
+                sendAmbientColor(colors[selectedZone], selectedZone, matchZones)
+            }
         })
         val brightnessLabel = TextView(this).apply {
             setTextColor(Color.LTGRAY)
@@ -1049,6 +1062,7 @@ class MainActivity : ComponentActivity() {
                 val oldColor = prefs.getInt(SELECTED_BLE_COLOR, Color.WHITE)
                 colors[0] = prefs.getInt(AMBIENT_ZONE1_COLOR, oldColor)
                 colors[1] = prefs.getInt(AMBIENT_ZONE2_COLOR, oldColor)
+                syncColorSlider()
                 updatePreview()
             }
             if (key == AMBIENT_ZONE1_LEVEL || key == AMBIENT_ZONE2_LEVEL) {
@@ -1105,8 +1119,9 @@ class MainActivity : ComponentActivity() {
                 updatePreview()
                 if (fromUser) autoBrightness.isChecked = false
             }
-            override fun onStartTrackingTouch(bar: SeekBar) { ambientEditRevision++ }
+            override fun onStartTrackingTouch(bar: SeekBar) { ambientSliderEditing = true; ambientEditRevision++ }
             override fun onStopTrackingTouch(bar: SeekBar) {
+                ambientSliderEditing = false
                 if (!autoBrightness.isChecked) sendAmbientZoneBrightness(bar.progress, selectedZone, matchZones)
             }
         })
@@ -1180,6 +1195,7 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putInt(AMBIENT_SELECTED_ZONE, zone).putInt(SELECTED_BLE_COLOR, colors[zone]).apply()
             title.text = if (zone == 0) "Doors and dashboard" else "Floor and console"
             brightness.progress = levels[zone]
+            syncColorSlider()
             dispatchAmbientWallpaper()
             updateZoneButtons()
         }
@@ -1233,6 +1249,9 @@ class MainActivity : ComponentActivity() {
                 }
                 ambientEditRevision++
                 syncPreviewFromPreferences()
+                brightness.progress = levels[selectedZone]
+                syncColorSlider()
+                updatePowerToggle?.invoke(previewPowerOn)
             }
             if (root.width > 0 && root.height > 0) {
                 updateZoneButtons()
@@ -1242,6 +1261,7 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(ambientPreviewRefresh)
         ambientPanelCleanup = {
             bleMainHandler.removeCallbacks(ambientPreviewRefresh)
+            ambientSliderEditing = false
             preferences.unregisterOnSharedPreferenceChangeListener(brightnessPreferenceListener)
             ambientDiagnosticView = null
             ambientPreview = null
@@ -1336,7 +1356,8 @@ class MainActivity : ComponentActivity() {
                 } else if (status != null && ambientPreviewStatusPending) {
                     ambientPreviewStatusPending = false
                     bleMainHandler.removeCallbacks(ambientPreviewStatusTimeout)
-                    if (ambientPanel != null && ambientPreviewStatusRevision == ambientEditRevision &&
+                    if (ambientPanel != null && !ambientSliderEditing && ambientPreviewStatusRevision == ambientEditRevision &&
+                        !ambientCommandWritePending && ambientCommandQueue.isEmpty() &&
                         !ambientWarningRunning && !ambientWarningRestoring) {
                         val prefs = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
                         val zone = prefs.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
@@ -1356,6 +1377,7 @@ class MainActivity : ComponentActivity() {
 
     private fun sendAmbientPower(isOn: Boolean) {
         ambientEditRevision++
+        lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
@@ -1363,6 +1385,7 @@ class MainActivity : ComponentActivity() {
 
     private fun sendAmbientColor(color: Int, zone: Int, match: Boolean) {
         ambientEditRevision++
+        lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         val edit = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putInt(SELECTED_BLE_COLOR, color)
         if (match || zone == 0) edit.putInt(AMBIENT_ZONE1_COLOR, color)
@@ -1391,6 +1414,7 @@ class MainActivity : ComponentActivity() {
 
     private fun sendAmbientBrightness(level: Int) {
         ambientEditRevision++
+        lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         val safeLevel = level.coerceIn(0, 10)
         getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
@@ -1402,6 +1426,7 @@ class MainActivity : ComponentActivity() {
 
     private fun sendAmbientZoneBrightness(level: Int, zone: Int, match: Boolean) {
         ambientEditRevision++
+        lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         val safeLevel = level.coerceIn(0, 10)
         val edit = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()

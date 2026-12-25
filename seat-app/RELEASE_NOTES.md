@@ -1,4 +1,12 @@
-# SEAT v1.0.87
+# SEAT v1.0.88
+
+- Dispatches the first CANBus update immediately, coalesces bursts at up to one snapshot per 120 ms, and listens only to signals the app uses. Speed-only updates no longer refresh the entire dashboard state; the speedometer and 3D scene still receive them.
+- Keeps the MQB speed value unchanged, with GPS fallback. The update delay may improve, but a steady difference from the instrument cluster may reflect different calibration; no arbitrary offset has been applied. CANBus speed can still freeze if the source silently stops updating.
+- Restores the selected color slider and brightness when changing window sizes or zones, and delays controller status requests briefly after light commands to reduce stale settings replacing recent changes. Both modes use the same saved settings; controller feedback and physical lights remain device-dependent.
+
+Compare speed at steady and changing speeds with a passenger, and test FPS and ambient synchronization on the head unit. Controller modes not represented by the app cannot be mirrored. The debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.87
 
 - Restores v1.0.85 CANBus behavior, including Raise VW MQB ALL → Low speed with GPS fallback; the experimental PQ Low readings and tabs from v1.0.86 are removed.
 - Raises the ambient controls above the bottom edge and scales their contents to fit in both window modes without scrolling. On very small windows, controls become smaller.

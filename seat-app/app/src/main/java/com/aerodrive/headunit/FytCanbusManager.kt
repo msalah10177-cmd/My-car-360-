@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.syu.ipc.IModuleCallback
 import com.syu.ipc.IRemoteModule
@@ -34,6 +35,8 @@ class FytCanbusManager(
         private const val SOUND_UPDATE_MUTE = 3
         private const val CANBUS_PROFILE_CODE = 1000
         private val INFO_CODES = listOf(97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 167, 168, 169, 170)
+        private val CANBUS_CODES = ((0..5).toList() + (97..111).toList() + INFO_CODES).distinct()
+        private const val SNAPSHOT_INTERVAL_MS = 120L
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
@@ -59,8 +62,9 @@ class FytCanbusManager(
     @Volatile
     private var isStarted: Boolean = false
 
-    @Volatile
+    private val dispatchLock = Any()
     private var dispatchScheduled: Boolean = false
+    private var lastDispatchAt: Long? = null
     @Volatile private var lastInvalidOilRaw: Int? = null
 
     private val requestOilService = object : Runnable {
@@ -82,7 +86,7 @@ class FytCanbusManager(
 
     private val canbusCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
-            if (updateCode == CANBUS_PROFILE_CODE && !isStarted) return
+            if (!isStarted) return
             val value = ints?.firstOrNull() ?: return
             if (updateCode == 170 && !OilServiceReading.valid(value)) {
                 if (lastInvalidOilRaw != value) {
@@ -185,12 +189,19 @@ class FytCanbusManager(
     }
 
     private fun scheduleDispatch() {
-        if (dispatchScheduled) return
-        dispatchScheduled = true
-        mainHandler.postDelayed({
-            dispatchScheduled = false
-            onSnapshotUpdate(buildJsonSnapshot())
-        }, 120)
+        synchronized(dispatchLock) {
+            if (!isStarted || dispatchScheduled) return
+            dispatchScheduled = true
+            val now = SystemClock.elapsedRealtime()
+            val delay = SnapshotTiming.delay(lastDispatchAt, now, SNAPSHOT_INTERVAL_MS)
+            mainHandler.postDelayed({
+                synchronized(dispatchLock) {
+                    dispatchScheduled = false
+                    lastDispatchAt = SystemClock.elapsedRealtime()
+                }
+                onSnapshotUpdate(buildJsonSnapshot())
+            }, delay)
+        }
     }
 
     private val connection = object : ServiceConnection {
@@ -239,7 +250,7 @@ class FytCanbusManager(
                 }
 
                 canbusModule?.let { cb ->
-                    for (code in 0..255) {
+                    for (code in CANBUS_CODES) {
                         try {
                             cb.register(canbusCallback, code, 1)
                         } catch (error: Exception) {
@@ -307,8 +318,18 @@ class FytCanbusManager(
         canbusData.remove(CANBUS_PROFILE_CODE)
         canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
         mainHandler.removeCallbacksAndMessages(null)
-        dispatchScheduled = false
+        synchronized(dispatchLock) {
+            dispatchScheduled = false
+            lastDispatchAt = null
+        }
         clearSoundModule()
+        for (code in CANBUS_CODES) {
+            try {
+                canbusModule?.unregister(canbusCallback, code)
+            } catch (error: Exception) {
+                Log.w("AeroDrive", "Unable to unsubscribe from FYT CANbus signal $code", error)
+            }
+        }
         try {
             canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)
         } catch (error: Exception) {

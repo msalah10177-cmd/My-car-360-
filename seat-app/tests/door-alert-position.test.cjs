@@ -20,6 +20,7 @@ const context = {
     jsxs: (type, props) => ({ type, props })
   },
   CircleAlert: "CircleAlert", Wrench: "Wrench", Navigation: "Navigation",
+  useVehicleSpeed: (speed, available) => available ? speed : null,
   window: {}
 };
 vm.createContext(context);

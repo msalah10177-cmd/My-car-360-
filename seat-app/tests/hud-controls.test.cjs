@@ -24,6 +24,7 @@ const context = {
     jsxs: (type, props) => ({ type, props })
   },
   window: {},
+  useVehicleSpeed: (speed, available) => available ? speed : null,
   Box: "Box", Car: "Car", Route: "Route", Settings: "Settings", Navigation: "Navigation", Moon: "Moon", Sun: "Sun"
 };
 vm.createContext(context);

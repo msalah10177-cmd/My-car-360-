@@ -55616,7 +55616,8 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, heading = null, speed = 0, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit) ?? 0;
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
 	graphicsQualityRef.current = graphicsQuality;
@@ -57522,7 +57523,8 @@ function VehicleAlerts({ anyDoorOpen, serviceAlert, serviceReading, onDismissSer
 		]
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, speed, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
@@ -57623,7 +57625,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				className: "pointer-events-auto flex items-baseline justify-center cursor-pointer group px-2.5 py-0.5 rounded-xl transition-transform active:scale-95",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					className: `text-3xl sm:text-4xl md:text-5xl font-black font-digital leading-none tracking-tighter ${mainTextColor}`,
-					children: speed ?? "--"
+					children: speed == null ? "--" : Math.round(speed)
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "ml-1.5 flex flex-col items-start self-center",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -59352,6 +59354,29 @@ function selectDisplaySpeed(vehicleSpeedKmh, gpsSpeed, gpsAvailable, unit) {
 	}
 	return gpsAvailable ? gpsSpeed : null;
 }
+function nonSpeedSnapshotSignature(snapshot) {
+	const { vehicleSpeedKmh, ...other } = snapshot;
+	return JSON.stringify(other);
+}
+function useVehicleSpeed(gpsSpeed, gpsAvailable, unit) {
+	const [vehicleSpeed, setVehicleSpeed] = (0, import_react.useState)(null);
+	(0, import_react.useEffect)(() => {
+		const update = (payload) => {
+			const speed = payload?.syuBound ? payload.vehicleSpeedKmh : null;
+			setVehicleSpeed(Number.isFinite(speed) && speed >= 0 && speed <= 350 ? speed : null);
+		};
+		const handler = (event) => update(event.detail);
+		window.addEventListener("aerodrive:native-canbus", handler);
+		try {
+			const raw = window.AeroDriveNative?.getCanbusJson?.();
+			if (raw) update(JSON.parse(raw));
+		} catch (error) {
+			console.warn("Unable to read initial vehicle speed", error);
+		}
+		return () => window.removeEventListener("aerodrive:native-canbus", handler);
+	}, []);
+	return selectDisplaySpeed(vehicleSpeed, gpsSpeed, gpsAvailable, unit);
+}
 function useNativeCanbus() {
 	const [isNativeApk, setIsNativeApk] = (0, import_react.useState)(() => {
 		return typeof window !== "undefined" && Boolean(window.AeroDriveNative?.isNativeApk?.());
@@ -59368,11 +59393,16 @@ function useNativeCanbus() {
 		}
 	});
 	const lastOilRawRef = (0, import_react.useRef)(lastOilRaw);
+	const snapshotSignatureRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
 		if (typeof window === "undefined") return;
 		const updateSnapshot = (payload) => {
 			const next = parseNativePayload(payload);
-			setSnapshot(next);
+			const signature = nonSpeedSnapshotSignature(next);
+			if (signature !== snapshotSignatureRef.current) {
+				snapshotSignatureRef.current = signature;
+				setSnapshot(next);
+			}
 			const raw = next.maintenance.candidateOilRaw;
 			if (next.syuBound && decodeCandidateOil(raw) && raw !== lastOilRawRef.current) {
 				lastOilRawRef.current = raw;
@@ -60393,13 +60423,7 @@ function App() {
 			console.error("Ambient warning update failed", error);
 		}
 	}, [nativeCanbus.isNativeApk, ambientWarningMask]);
-	const speed = selectDisplaySpeed(
-		nativeCanbus.snapshot.vehicleSpeedKmh,
-		gpsSpeed,
-		gpsStatus === "connected" || isGpsDemo,
-		speedUnit
-	);
-	const sceneSpeed = speed ?? 0;
+	const gpsAvailable = gpsStatus === "connected" || isGpsDemo;
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
 	const weather = useWeather(speedUnit, gpsCoords, nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.outdoorTempC : null);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
@@ -60744,7 +60768,8 @@ function App() {
 				appMode,
 				infoOpen,
 				heading,
-				speed: sceneSpeed,
+				gpsSpeed,
+				gpsAvailable,
 				speedUnit,
 				isDayMode,
 				lowFuelAlert: activeFuelWarning,
@@ -60802,7 +60827,8 @@ function App() {
 				showSeconds,
 				fps,
 				showFps,
-				speed,
+				gpsSpeed,
+				gpsAvailable,
 				speedUnit,
 				heading,
 				cardinal,
