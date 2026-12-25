@@ -112,4 +112,22 @@ context.isSuspendedRef.current = true;
 context.runFrame(1020);
 assert.strictEqual(renders, 121, "suspended scenes must not render");
 assert.strictEqual(scheduled, 120);
+const effectStart = source.indexOf("\t(0, import_react.useEffect)(() => {\n\t\tconst curSpeedKmh =");
+const effectEnd = source.indexOf("\n\t(0, import_react.useEffect)(() => {", effectStart + 10);
+assert(effectStart >= 0 && effectEnd > effectStart);
+let wakes = 0;
+const updateContext = {
+  import_react: { useEffect: effect => effect() },
+  speed: 30, speedUnit: "kmh", prevSpeedKmhRef: ref(30),
+  performance: { now: () => 100 }, brakeHoldUntilRef: ref(0),
+  carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref(null),
+  doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
+  autoRotate: false, appMode: "showroom", heading: 0, rotationSpeed: 0,
+  rotationDirection: 1, isDayMode: false, doorStates: {},
+  wakeRenderLoopRef: ref(() => { wakes++; }),
+  rendererRef: ref({ render() { throw new Error("speed update rendered outside the frame loop"); } })
+};
+vm.createContext(updateContext);
+vm.runInContext(source.slice(effectStart, effectEnd), updateContext);
+assert.strictEqual(wakes, 1, "speed updates request a frame instead of rendering a duplicate");
 console.log("Render performance checks passed");

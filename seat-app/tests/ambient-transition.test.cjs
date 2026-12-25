@@ -6,14 +6,19 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)") &&
-  !interior.includes("Backdrop"), "both window modes use an edge-to-edge image without blurred bands");
-assert(interior.includes('assets.open("ambient-base-split.png")') &&
-  interior.includes("AmbientPreviewLayout.splitMaskBounds") &&
-  interior.includes("canvas.drawBitmap(lightingMask, null, maskBounds, paint)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, base.width, base.height, !isSplitArtwork)") &&
+  interior.includes("Bitmap.createScaledBitmap(splitBase, 48, 48, true)"),
+  "split fits the supplied image over a softened backdrop while full screen covers the window");
+assert(interior.includes('assets.open("ambient-interior.jpg")') &&
+  interior.includes('assets.open("ambient-base.png")') &&
+  interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
+  interior.includes("canvas.drawPath(path, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(isFullScreenWindow() == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
-  "split artwork, lighting and zone selectors follow window mode and matching bounds");
+  "split artwork and its lighting are independent of full-screen artwork and zone selectors follow the image");
+assert(activity.includes("colorTrack.setSize(0, dp(if (full) 12 else 6))") &&
+  activity.includes("this.height = dp(if (full) 36 else 24)"),
+  "only full screen enlarges the hue slider");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
 assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
 assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach") &&

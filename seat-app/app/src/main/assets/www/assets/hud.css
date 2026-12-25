@@ -67,11 +67,8 @@
   position: absolute;
   z-index: 24;
   top: 50%;
-  left: 2%;
   right: 2%;
   transform: translateY(-50%);
-  display: flex;
-  justify-content: space-between;
   pointer-events: none;
 }
 .vehicle-info.vehicle-info-sport {
@@ -84,40 +81,82 @@
 }
 .sport-gauge {
   position: relative;
-  width: min(24vw, 38vh, 240px);
+  width: min(30vw, 48vh, 320px);
   aspect-ratio: 1;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
+  color: #f8fafc;
 }
 .sport-gauge svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 0 7px rgba(255, 40, 35, .35));
 }
-.sport-gauge-track { fill: none; stroke: #596372; stroke-width: 4; stroke-linecap: round; }
-.sport-gauge-tick { stroke: #dce5ef; stroke-width: 2; }
-.sport-gauge-tick-red { stroke: #ff453e; stroke-width: 3; }
+.sport-gauge-day { color: #17212b; }
+.sport-gauge-rim { fill: #161a20; stroke: #8d929c; stroke-width: 2; }
+.sport-gauge-ring { fill: #080a0d; stroke: var(--sport-accent); stroke-width: 3; }
+.sport-gauge-face { fill: #101217; }
+.sport-gauge-day .sport-gauge-face { fill: #f2f3f4; }
+.sport-gauge-tick { stroke: currentColor; stroke-width: 1.8; }
+.sport-gauge-number, .sport-gauge-unit {
+  fill: currentColor;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  font-weight: 800;
+  font-style: italic;
+  font-size: 8px;
+}
+.sport-gauge-unit { font-size: 6px; }
 .sport-gauge-needle {
-  stroke: #ff453e;
-  stroke-width: 3;
-  stroke-linecap: round;
+  fill: var(--sport-accent);
+  stroke: white;
+  stroke-width: .5;
   transform-origin: 100px 100px;
   transition: transform 160ms ease-out;
 }
-.sport-gauge-hub { fill: #ff453e; }
+.sport-gauge-hub { fill: #171a20; stroke: var(--sport-accent); stroke-width: 1.5; }
 .sport-gauge-readout {
   position: absolute;
-  top: 62%;
+  top: 55%;
+  left: 50%;
+  transform: translateX(-50%);
   display: grid;
   text-align: center;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  pointer-events: auto;
+  color: inherit;
 }
-.sport-gauge-readout strong { font-size: clamp(20px, 3vw, 36px); }
+.sport-gauge-readout strong { font-size: clamp(16px, 2.4vw, 28px); }
 .sport-gauge-readout span { font-size: clamp(7px, 1vw, 10px); letter-spacing: .08em; }
+.sport-range {
+  position: absolute;
+  top: 78%;
+  left: 29%;
+  width: 42%;
+  text-align: center;
+  font-size: clamp(6px, .7vw, 9px);
+  font-weight: 800;
+}
+.sport-range-track { height: 5px; background: #707781; border-radius: 5px; overflow: hidden; }
+.sport-range-fill { height: 100%; background: var(--sport-accent); transition: width 350ms ease-out; }
+.sport-range small { font-size: .75em; }
+.sport-warnings {
+  position: absolute;
+  top: 69%;
+  left: 27%;
+  width: 46%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  font-size: clamp(6px, .75vw, 10px);
+  font-weight: 900;
+  color: #ffb82f;
+}
+.sport-warnings button { color: inherit; pointer-events: auto; }
+.sport-warnings svg { display: block; width: clamp(12px, 1.4vw, 18px); height: clamp(12px, 1.4vw, 18px); margin: auto; }
+.sport-warnings button { display: inline-block; }
+.sport-gauge-day .sport-warnings { color: #92400e; }
 @media (prefers-reduced-motion: reduce) {
-  .sport-gauge-needle { transition: none; }
+  .sport-gauge-needle, .sport-range-fill { transition: none; }
 }
 
 .vehicle-info-views-open {
