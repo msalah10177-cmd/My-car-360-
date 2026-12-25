@@ -470,6 +470,22 @@ for (const [km, low] of [[81, false], [80, true], [39, true], [0, true]]) {
   if (low) button.props.onClick();
 }
 assert.strictEqual(fuelDismissals, 3);
+const clearedFuelButton = context.NativeCanbusHud({
+  snapshot: { ...snapshot, fuelRangeKm: 39 },
+  isDayMode: false,
+  fuelAnimationDismissed: true,
+  onToggleFuelAnimation: () => fuelDismissals++
+}).props.children[0].props.children[0];
+assert.strictEqual(clearedFuelButton.props.disabled, false, "remaining range stays tappable to restore the warning");
+assert(!clearedFuelButton.props.children[0].props.className.includes("hud-low-fuel-icon"), "cleared fuel warning stops flashing");
+assert(clearedFuelButton.props["aria-label"].includes("restore fuel warning"));
+clearedFuelButton.props.onClick();
+assert.strictEqual(fuelDismissals, 4);
+assert(source.includes("const activeFuelWarning = isLowFuelAlert && !fuelAnimationDismissed") &&
+  source.includes("nativeCanbus.anyDoorOpen, activeFuelWarning,") &&
+  source.includes("lowFuelAlert: activeFuelWarning") &&
+  source.includes("if (activeFuelWarning && !prevLowFuelAlertRef.current)"),
+  "dismissal controls the ambient warning, 3D warning and sound");
 const fallbackHud = context.NativeCanbusHud({
   snapshot: { ...snapshot, syuBound: false, fuelRangeKm: null },
   fallbackFuelRangeKm: 65,
