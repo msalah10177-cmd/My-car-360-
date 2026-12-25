@@ -52,12 +52,11 @@ assert.strictEqual(hookContext.useVehicleSpeed(null, false, "kmh"), null, "inval
 cleanupSpeed();
 assert.strictEqual(speedListener, null, "speed listener is removed on unmount");
 let period = "start";
-let tab = "trip";
+let sportMode = false;
 const context = {
   import_react: {
     memo: component => component,
-    useState: initial => typeof initial === "function" ? [initial(), () => {}] :
-      initial === "trip" ? [tab, next => { tab = next; }] : [period, next => { period = next; }],
+    useState: initial => typeof initial === "function" ? [initial(), () => {}] : [period, next => { period = next; }],
     useEffect: () => {}
   },
   import_jsx_runtime: {
@@ -127,19 +126,39 @@ panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, l
 assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
 panel = context.VehicleInfoPanel({ snapshot, lastOilRaw: (1 << 24) | 60, isDayMode: false });
 assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining");
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, onSportMode: value => { sportMode = value; } });
 panel.props.children[1].props.children[1].props.onClick();
-panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode });
 assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
-assert.strictEqual(panel.props.children[3].type, context.SportSpeedGauge);
-const gauge = context.SportSpeedGauge({ gpsSpeed: 130, speedUnit: "kmh" });
-assert.strictEqual(gauge.props["aria-label"], "Speed 130 km/h");
+assert(panel.props.className.includes("vehicle-info-sport"));
+assert.strictEqual(panel.props.children[3], false);
+const cluster = context.SportCluster({ gpsSpeed: 130, speedUnit: "kmh" });
+assert.strictEqual(cluster.props.children[0].props.value, context.simulatedSportRpm(130));
+assert.strictEqual(cluster.props.children[0].props.simulated, true);
+assert.strictEqual(cluster.props.children[1].props.value, 130);
+const gauge = context.SportGauge(cluster.props.children[1].props);
+assert.strictEqual(gauge.props["aria-label"], "Speed 130 KM/H");
 const needle = gauge.props.children[0].props.children.find(child => child.props?.className === "sport-gauge-needle");
 assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
-assert.strictEqual(context.SportSpeedGauge({ gpsSpeed: null, speedUnit: "mph" }).props["aria-label"], "Speed unavailable mph");
+const rpmGauge = context.SportGauge(cluster.props.children[0].props);
+assert.match(rpmGauge.props["aria-label"], /simulated, not vehicle data/);
+assert.strictEqual(rpmGauge.props.children[1].props.children[1].props.children, "SIMULATED RPM");
+const mphCluster = context.SportCluster({ gpsSpeed: 130 * .621371, speedUnit: "mph" });
+assert.strictEqual(mphCluster.props.children[0].props.value, cluster.props.children[0].props.value);
+const unavailable = context.SportCluster({ gpsSpeed: null, speedUnit: "mph" });
+assert.strictEqual(unavailable.props.children[0].props.value, null);
+assert.strictEqual(unavailable.props.children[1].props.value, null);
+assert.strictEqual(context.SportGauge(unavailable.props.children[1].props).props["aria-label"], "Speed unavailable MPH");
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode: true, sportEnabled: false });
+assert.strictEqual(panel.props.children[1], false, "Classic hides the sport tab");
+assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
 context.window.__aeroFullScreen = false;
-panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
+panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode: true });
 assert.strictEqual(panel.props.children[1], false, "sport tab is hidden in split screen");
 assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
+assert.match(source, /const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen/);
+assert.match(source, /infoOpen: infoOpen && !sportActive/);
+assert.match(source, /sportActive && !loading && !controlsVisible && !showModelPickerModal.*SportCluster/);
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));

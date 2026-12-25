@@ -2,10 +2,10 @@
 
 - Adds a breathing toggle to ambient controls. Selecting a color switches to static mode; breathing requires a valid controller status and uses the controller's single-color breathing mode.
 - Restores and verifies the saved controller state after an orange warning, retrying if confirmation fails. If the controller disconnects during a warning, the same alarm does not immediately restart after reconnect; it can trigger again after clearing. Actual controller behavior and recovery require testing.
-- Enlarges ambient buttons and swatches in full screen when space allows; split-screen sizes are retained. The full-screen Car info panel gains a Car sport tab with an animated analogue speed gauge. RPM is not estimated.
+- Enlarges ambient buttons and swatches in full screen when space allows; split-screen sizes are retained. Full-screen Car sport places the car between an analogue speed gauge and a clearly labeled simulated RPM animation. The RPM is fictional, driven by speed, and is not vehicle data or an engine estimate. The Headunit settings' Car sport gauges toggle restores the previous Classic scene.
 - CANBus speed uses the unchanged v1.0.88 mapping without a guessed 3 km/h correction. Compare at steady and changing speeds; a cluster calibration difference cannot be corrected reliably without measurement.
 
-Test ambient colors, breathing, power interruption and warning restoration while parked, then compare speed with a passenger. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+Test the sport layout, Classic toggle, ambient colors, breathing, power interruption and warning restoration while parked, then compare speed with a passenger. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
 ## Previous: v1.0.88
 
