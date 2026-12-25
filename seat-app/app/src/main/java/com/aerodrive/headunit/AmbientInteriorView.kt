@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -15,9 +16,24 @@ import android.view.View
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
-    private val splitBase by lazy { context.assets.open("ambient-base-split.png").use { BitmapFactory.decodeStream(it) } }
+    private val splitBase by lazy { context.assets.open("ambient-interior.jpg").use { BitmapFactory.decodeStream(it) } }
     private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
+    private val backdrop by lazy { Bitmap.createScaledBitmap(splitBase, 48, 48, true) }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val doorLights = Path().apply {
+        moveTo(190f, 809f); cubicTo(260f, 781f, 341f, 747f, 411f, 735f)
+        moveTo(716f, 691f); cubicTo(830f, 690f, 964f, 694f, 1082f, 686f)
+        moveTo(1122f, 730f); cubicTo(1194f, 744f, 1277f, 779f, 1345f, 807f)
+    }
+    private val floorLights = Path().apply {
+        moveTo(537f, 883f); cubicTo(579f, 895f, 628f, 899f, 683f, 892f)
+        moveTo(849f, 893f); cubicTo(906f, 899f, 956f, 895f, 998f, 882f)
+    }
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
@@ -107,41 +123,55 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     fun imageBounds(): RectF {
         val base = if (isSplitArtwork) splitBase else nightBase
-        val bounds = AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)
+        val bounds = AmbientPreviewLayout.bounds(width, height, base.width, base.height, !isSplitArtwork)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
     }
 
     fun lightingBounds(): RectF {
-        val bounds = imageBounds()
-        if (!isSplitArtwork) return bounds
-        val mapped = AmbientPreviewLayout.splitMaskBounds(bounds.left, bounds.top, bounds.right, bounds.bottom)
-        return RectF(mapped[0], mapped[1], mapped[2], mapped[3])
+        return imageBounds()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
-        val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
         val bounds = imageBounds()
-        drawInterior(canvas, base, mask, bounds, lightingBounds())
-    }
-
-    private fun drawInterior(canvas: Canvas, image: Bitmap, lightingMask: Bitmap, bounds: RectF, maskBounds: RectF) {
-        paint.colorFilter = null
-        paint.alpha = 255
-        canvas.drawBitmap(image, null, bounds, paint)
-        val floor = RectF(maskBounds.left + maskBounds.width() * .23f, maskBounds.top + maskBounds.height() * .52f,
-            maskBounds.left + maskBounds.width() * .77f, maskBounds.bottom)
-        for (zone in 0..1) {
-            canvas.save()
-            if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
-            paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
-            paint.alpha = (warningChannel?.let { it * 0.5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
-            canvas.drawBitmap(lightingMask, null, maskBounds, paint)
-            canvas.restore()
+        val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
+        if (isSplitArtwork) {
+            val background = AmbientPreviewLayout.bounds(width, height, base.width, base.height, true)
+            canvas.drawBitmap(backdrop, null, RectF(background[0], background[1], background[2], background[3]), paint)
         }
-        paint.colorFilter = null
         paint.alpha = 255
+        canvas.drawBitmap(base, null, bounds, paint)
+        if (!isSplitArtwork) {
+            val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
+                bounds.left + bounds.width() * .77f, bounds.bottom)
+            for (zone in 0..1) {
+                canvas.save()
+                if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
+                paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
+                paint.alpha = (warningChannel?.let { it * .5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
+                canvas.drawBitmap(mask, null, bounds, paint)
+                canvas.restore()
+            }
+            paint.colorFilter = null
+            paint.alpha = 255
+            return
+        }
+        canvas.save()
+        canvas.translate(bounds.left, bounds.top)
+        canvas.scale(bounds.width() / 1536f, bounds.height() / 1536f)
+        for (zone in 0..1) {
+            val path = if (zone == 0) doorLights else floorLights
+            val intensity = warningChannel?.let { it / 255f } ?: (intensities[zone] * breathingFactor)
+            lightPaint.color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
+            lightPaint.strokeWidth = 18f
+            lightPaint.alpha = (intensity * 45).toInt().coerceIn(0, 255)
+            canvas.drawPath(path, lightPaint)
+            lightPaint.strokeWidth = 4f
+            lightPaint.alpha = (intensity * 210).toInt().coerceIn(0, 255)
+            canvas.drawPath(path, lightPaint)
+        }
+        canvas.restore()
     }
 
     override fun onDetachedFromWindow() {

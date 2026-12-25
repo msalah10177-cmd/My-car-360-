@@ -64,7 +64,8 @@ const context = {
     jsxs: (type, props) => ({ type, props })
   },
   window: { __aeroFullScreen: true },
-  useVehicleSpeed: gpsSpeed => gpsSpeed
+  useVehicleSpeed: gpsSpeed => gpsSpeed,
+  Fuel: "fuel-icon", Wrench: "wrench-icon"
 };
 vm.createContext(context);
 const serviceStart = source.indexOf("function decodeCandidateOil(");
@@ -132,23 +133,31 @@ panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode });
 assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
 assert(panel.props.className.includes("vehicle-info-sport"));
 assert.strictEqual(panel.props.children[3], false);
-const cluster = context.SportCluster({ gpsSpeed: 130, speedUnit: "kmh" });
-assert.strictEqual(cluster.props.children[0].props.value, context.simulatedSportRpm(130));
-assert.strictEqual(cluster.props.children[0].props.simulated, true);
-assert.strictEqual(cluster.props.children[1].props.value, 130);
-const gauge = context.SportGauge(cluster.props.children[1].props);
-assert.strictEqual(gauge.props["aria-label"], "Speed 130 KM/H");
+const cluster = context.SportCluster({ gpsSpeed: 120, speedUnit: "kmh", rangeKm: 320, doorAlert: true, fuelAlert: true, oilAlert: true });
+assert.strictEqual(cluster.props.children.props.value, 120);
+const gauge = context.SportGauge(cluster.props.children.props);
+assert.strictEqual(gauge.props["aria-label"], "Speed 120 KM/H");
 const needle = gauge.props.children[0].props.children.find(child => child.props?.className === "sport-gauge-needle");
 assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
-const rpmGauge = context.SportGauge(cluster.props.children[0].props);
-assert.match(rpmGauge.props["aria-label"], /simulated, not vehicle data/);
-assert.strictEqual(rpmGauge.props.children[1].props.children[1].props.children, "SIMULATED RPM");
-const mphCluster = context.SportCluster({ gpsSpeed: 130 * .621371, speedUnit: "mph" });
-assert.strictEqual(mphCluster.props.children[0].props.value, cluster.props.children[0].props.value);
+assert.strictEqual(context.sportRangeFraction(320), .5);
+assert.strictEqual(context.sportRangeFraction(900), 1);
+assert.strictEqual(context.sportRangeFraction(null), null);
+assert.strictEqual(context.sportRangeFraction(-1), null);
+const warnings = gauge.props.children[3].props.children;
+assert.deepStrictEqual(Array.from(warnings, slot => slot.props.children.props["aria-label"]),
+  ["Door, hood, or trunk open", "Clear fuel warning", "Clear oil service warning"]);
+assert.strictEqual(warnings[0].props.children.props.children.type, "svg");
+assert.strictEqual(warnings[1].props.children.props.children.type, "fuel-icon");
+assert.strictEqual(warnings[2].props.children.props.children.type, "wrench-icon");
+const mphCluster = context.SportCluster({ gpsSpeed: 80, speedUnit: "mph" });
+assert.strictEqual(mphCluster.props.children.props.maximum, 160);
 const unavailable = context.SportCluster({ gpsSpeed: null, speedUnit: "mph" });
-assert.strictEqual(unavailable.props.children[0].props.value, null);
-assert.strictEqual(unavailable.props.children[1].props.value, null);
-assert.strictEqual(context.SportGauge(unavailable.props.children[1].props).props["aria-label"], "Speed unavailable MPH");
+assert.strictEqual(unavailable.props.children.props.value, null);
+const unavailableGauge = context.SportGauge(unavailable.props.children.props);
+assert.strictEqual(unavailableGauge.props["aria-label"], "Speed unavailable MPH");
+assert(!unavailableGauge.props.children[0].props.children.some(child => child?.props?.className === "sport-gauge-needle"));
+assert(!source.includes("simulatedSportRpm"));
+assert(source.includes("showSpeedometer: showSpeedometer && !sportActive"));
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode: true, sportEnabled: false });
 assert.strictEqual(panel.props.children[1], false, "Classic hides the sport tab");
 assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");

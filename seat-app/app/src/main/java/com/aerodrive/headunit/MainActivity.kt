@@ -981,15 +981,16 @@ class MainActivity : ComponentActivity() {
         }
         updatePreview()
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
-        val colorSlider = SeekBar(this).apply {
-            max = 63
-            progressDrawable = GradientDrawable(
+        val colorTrack = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED)
             ).apply {
                 cornerRadius = dp(4).toFloat()
                 setSize(0, dp(6))
             }
+        val colorSlider = SeekBar(this).apply {
+            max = 63
+            progressDrawable = colorTrack
             thumbTintList = ColorStateList.valueOf(Color.WHITE)
             contentDescription = "Choose one of 64 colors"
         }
@@ -1215,6 +1216,7 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), dp(8), dp(8), dp(56))
         })
         val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
+        val splitZonePositions = listOf(Triple(0, .73f, .46f), Triple(1, .40f, .57f), Triple(1, .60f, .57f))
         val zoneButtons = zonePositions.map { (zone, _, _) ->
             Button(this).apply {
                 text = "${zone + 1}"
@@ -1232,7 +1234,7 @@ class MainActivity : ComponentActivity() {
         fun updateZoneButtons() {
             val bounds = preview.lightingBounds()
             zoneButtons.forEachIndexed { index, button ->
-                val (zone, xFraction, yFraction) = zonePositions[index]
+                val (zone, xFraction, yFraction) = (if (preview.isSplitArtwork) splitZonePositions else zonePositions)[index]
                 val x = bounds.left + bounds.width() * xFraction
                 val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
@@ -1285,6 +1287,10 @@ class MainActivity : ComponentActivity() {
                 previousHeight = height
                 val panelBottom = AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))
                 val full = isFullScreenWindow() == true
+                colorTrack.setSize(0, dp(if (full) 12 else 6))
+                colorSlider.layoutParams = (colorSlider.layoutParams as LinearLayout.LayoutParams).apply {
+                    this.height = dp(if (full) 36 else 24)
+                }
                 val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (full) 200 else 160))
                 val panelWidth = (width - dp(16)).coerceAtLeast(0)
                 for (i in 0 until toggles.childCount) {

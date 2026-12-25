@@ -1,4 +1,13 @@
-# SEAT v1.0.89
+# SEAT v1.0.90
+
+- Uses the supplied interior photo only in split-screen, fitted to show both doors, with approximate two-zone lighting overlays. Full-screen ambient artwork remains unchanged, and its hue bar is larger.
+- Replaces simulated RPM and the separate speed widget in full-screen Car sport with a single day/night speed gauge. Door, fuel and oil warning icons appear in the gauge. The range bar is an estimate based on 640 km, not a fuel-level sensor.
+- Preserves MQB CANBus speed and GPS fallback. Vehicle updates now request a frame instead of drawing an extra synchronous frame; the effect on FPS requires head-unit measurement.
+- Includes a static day-gauge PNG as a design reference; the app uses a dynamic gauge, not that image.
+
+Verify speed against the vehicle display, gauge readability, all warnings, ambient zones and FPS on the head unit with a passenger. CAN readings may become stale without a detectable disconnect; the app is not a replacement for the vehicle instruments. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.89
 
 - Adds a breathing toggle to ambient controls. Selecting a color switches to static mode; breathing requires a valid controller status and uses the controller's single-color breathing mode.
 - Restores and verifies the saved controller state after an orange warning, retrying if confirmation fails. If the controller disconnects during a warning, the same alarm does not immediately restart after reconnect; it can trigger again after clearing. Actual controller behavior and recovery require testing.

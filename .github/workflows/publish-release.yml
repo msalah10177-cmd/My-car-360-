@@ -63,6 +63,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             test "$GITHUB_REF_NAME" = "v$version_name" || { echo "Tag does not match APK version" >&2; exit 1; }
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk"
+            cp artwork/sport-gauge-day-reference.png "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-day-gauge-reference.png"
             (cd "$RUNNER_TEMP" && sha256sum "SEAT-${GITHUB_REF_NAME}-debug.apk" > "SEAT-${GITHUB_REF_NAME}-debug.apk.sha256")
             zip -qr "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-source.zip" . -x './build/*' './app/build/*' './.gradle/*'
           fi
@@ -78,3 +79,4 @@ jobs:
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk.sha256
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-source.zip
+            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-day-gauge-reference.png
