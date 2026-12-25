@@ -82,6 +82,18 @@ assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].p
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
+assert(nativeSource.includes("cb.register(canbusCallback, CANBUS_PROFILE_CODE, 1)") &&
+  nativeSource.includes("!OilServiceReading.supportsRefresh(profile)") &&
+  nativeSource.includes("canbusData.containsKey(170)") &&
+  nativeSource.includes("module.cmd(98, intArrayOf(3), null, null)") &&
+  nativeSource.includes("mainHandler.postDelayed(this, 60_000L)"),
+  "missing oil data is requested only for supported profiles, with a bounded retry rate");
+assert.match(nativeSource, /for \(code in 0\.\.255\) \{[\s\S]*?\n\s{20}\}\n\s{20}try \{\n\s{24}cb\.register\(canbusCallback, CANBUS_PROFILE_CODE, 1\)/,
+  "profile is subscribed once, outside the signal loop");
+assert(nativeSource.includes("if (prev != null) canbusData.remove(170)") &&
+  nativeSource.includes("canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)") &&
+  nativeSource.includes("mainHandler.removeCallbacks(requestOilService)"),
+  "profile changes clear the old reading and retries stop on disconnect");
 
 const calls = [];
 const camera = {
