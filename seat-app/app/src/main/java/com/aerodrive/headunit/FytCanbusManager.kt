@@ -33,7 +33,7 @@ class FytCanbusManager(
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
         private const val CANBUS_PROFILE_CODE = 1000
-        private val INFO_CODES = listOf(97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 167, 168, 169, 170)
+        private val INFO_CODES = listOf(97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 121, 167, 168, 169, 170)
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
@@ -100,7 +100,7 @@ class FytCanbusManager(
             }
             val prev = canbusData.put(updateCode, value)
             if (updateCode == CANBUS_PROFILE_CODE && prev != value) {
-                if (prev != null) canbusData.remove(170)
+                if (prev != null) INFO_CODES.forEach { canbusData.remove(it) }
                 canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
                 if (!OilServiceReading.supportsRefresh(value)) {
                     Log.i("AeroDrive", "Automatic oil service request unsupported for FYT profile $value")
@@ -111,7 +111,9 @@ class FytCanbusManager(
                 }
             }
             if (prev == null || prev != value) {
-                if (updateCode == 108 && value in 1..2500) {
+                if (updateCode == 108 && value in 1..2500 &&
+                    canbusData[CANBUS_PROFILE_CODE] != null &&
+                    canbusData[CANBUS_PROFILE_CODE] != VehicleSpeedReading.RAISE_VW_PQ_LOW_PROFILE) {
                     lastKnownFuelRangeKm = value
                     preferences.edit().putInt("last_fuel_range_km", value).apply()
                 }
@@ -376,44 +378,59 @@ class FytCanbusManager(
         doors.put("hood", (canbusData[0] ?: 0) != 0)
         root.put("doors", doors)
 
-        val fuelRangeKm = canbusData[108]?.takeIf { it in 1..2500 } ?: lastKnownFuelRangeKm
-        fuelRangeKm?.let { root.put("fuelRangeKm", it) }
-        root.put("fuelRangeLive", isSyuBound && canbusData[108]?.let { it in 1..2500 } == true)
         val profile = canbusData[CANBUS_PROFILE_CODE]
+        val pq = isSyuBound && profile == VehicleSpeedReading.RAISE_VW_PQ_LOW_PROFILE
+        val legacyData = isSyuBound && profile != null && !pq
+        val fuelRangeKm = if (!legacyData) null else canbusData[108]?.takeIf { it in 1..2500 } ?: lastKnownFuelRangeKm
+        fuelRangeKm?.let { root.put("fuelRangeKm", it) }
+        root.put("fuelRangeLive", legacyData && canbusData[108]?.let { it in 1..2500 } == true)
         val vehicleSpeed = profile?.let { currentProfile ->
-            canbusData[VehicleSpeedReading.SPEED_SIGNAL_CODE]?.let { value ->
-                VehicleSpeedReading.kmh(currentProfile, VehicleSpeedReading.SPEED_SIGNAL_CODE, value)
+            val speedCode = if (pq) VehicleSpeedReading.PQ_SPEED_SIGNAL_CODE else VehicleSpeedReading.SPEED_SIGNAL_CODE
+            canbusData[speedCode]?.let { value ->
+                VehicleSpeedReading.kmh(currentProfile, speedCode, value)
             }
         }
         root.put("vehicleSpeedKmh", if (isSyuBound) vehicleSpeed ?: JSONObject.NULL else JSONObject.NULL)
+        root.put("pqProfile", pq)
+        val vehicleInfo = JSONObject()
+        if (pq) {
+            canbusData[110]?.let { PqVehicleReading.rpm(it) }?.let { vehicleInfo.put("rpm", it) }
+            canbusData[121]?.let { PqVehicleReading.outsideTempC(it) }?.let { vehicleInfo.put("outsideTempC", it) }
+            canbusData[105]?.let { PqVehicleReading.batteryV(it) }?.let { vehicleInfo.put("batteryV", it) }
+            canbusData[104]?.let { PqVehicleReading.fuelLitres(it) }?.let { vehicleInfo.put("fuelLitres", it) }
+            canbusData[106]?.takeIf { it > 0 && it < 0xFFFFFF }?.let { vehicleInfo.put("mileageKm", it) }
+        }
+        root.put("vehicleInfo", vehicleInfo)
 
         val trip = JSONObject()
-        canbusData[103]?.takeIf { it >= 0 }?.let { trip.put("distanceKm", it / 10.0) }
-        canbusData[100]?.takeIf { it in 0..999 }?.let { trip.put("avgConsumption", it / 10.0) }
-        canbusData[104]?.takeIf { it in 0..350 }?.let { trip.put("avgSpeedKmh", it) }
-        canbusData[102]?.takeIf { it >= 0 }?.let { trip.put("driveTimeMin", it) }
-        canbusData[106]?.takeIf { it >= 0 }?.let { trip.put("odometerKm", it) }
+        if (legacyData) {
+            canbusData[103]?.takeIf { it >= 0 }?.let { trip.put("distanceKm", it / 10.0) }
+            canbusData[100]?.takeIf { it in 0..999 }?.let { trip.put("avgConsumption", it / 10.0) }
+            canbusData[104]?.takeIf { it in 0..350 }?.let { trip.put("avgSpeedKmh", it) }
+            canbusData[102]?.takeIf { it >= 0 }?.let { trip.put("driveTimeMin", it) }
+            canbusData[106]?.takeIf { it >= 0 }?.let { trip.put("odometerKm", it) }
+        }
         root.put("trip", trip)
 
         val maintenance = JSONObject()
-        if (isSyuBound) canbusData[170]?.let { maintenance.put("candidateOilRaw", it) }
+        if (legacyData) canbusData[170]?.let { maintenance.put("candidateOilRaw", it) }
         root.put("maintenance", maintenance)
 
         val info = JSONObject()
-        if (isSyuBound) {
+        if (legacyData) {
             INFO_CODES.forEach { code ->
                 canbusData[code]?.let { info.put(code.toString(), it) }
             }
         }
         root.put("factoryInfo", info)
 
-        canbusData[107]?.let { raw ->
+        if (legacyData) canbusData[107]?.let { raw ->
             val temperatureC = raw * 0.5
             if (temperatureC in -50.0..80.0) {
                 root.put("outdoorTempC", temperatureC)
             }
         }
-        canbusData[111]?.takeIf { it in 80..180 }?.let { root.put("batteryV", it / 10.0) }
+        if (legacyData) canbusData[111]?.takeIf { it in 80..180 }?.let { root.put("batteryV", it / 10.0) }
 
         return root.toString()
     }

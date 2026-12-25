@@ -59267,6 +59267,8 @@ var EMPTY_STATE = {
 	fuelRangeKm: null,
 	fuelRangeLive: false,
 	vehicleSpeedKmh: null,
+	pqProfile: false,
+	vehicleInfo: {},
 	factoryInfo: {},
 	trip: {
 		distanceKm: null,
@@ -59328,6 +59330,8 @@ function parseNativePayload(payload) {
 		fuelRangeLive: Boolean(payload.syuBound && payload.fuelRangeLive),
 		vehicleSpeedKmh: typeof payload.vehicleSpeedKmh === "number" && Number.isFinite(payload.vehicleSpeedKmh) &&
 			payload.vehicleSpeedKmh >= 0 && payload.vehicleSpeedKmh <= 350 ? payload.vehicleSpeedKmh : null,
+		pqProfile: Boolean(payload.syuBound && payload.pqProfile),
+		vehicleInfo: payload.syuBound && payload.pqProfile && payload.vehicleInfo && typeof payload.vehicleInfo === "object" ? payload.vehicleInfo : {},
 		factoryInfo: payload.syuBound && payload.factoryInfo && typeof payload.factoryInfo === "object" ? payload.factoryInfo : {},
 		trip: {
 			distanceKm: numOrNull(tripObj.distanceKm),
@@ -59746,6 +59750,7 @@ function formatFactoryService(raw) {
 }
 var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
+	const [tab, setTab] = (0, import_react.useState)("trip");
 	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
 	(0, import_react.useEffect)(() => {
 		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
@@ -59755,7 +59760,7 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 	}, []);
 	const data = snapshot.syuBound ? snapshot.factoryInfo : {};
 	const firstCode = period === "refuel" ? 107 : 97;
-	const rows = [
+	const tripRows = [
 		["Average fuel", formatFactoryTrip(data[firstCode], "fuel")],
 		["Cruising range", formatFactoryTrip(data[firstCode + 1], "range")],
 		["Running mileage", formatFactoryTrip(data[firstCode + 2], "distance")],
@@ -59763,12 +59768,27 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
 		["Oil service distance", decodeCandidateOil(data["170"]) ? formatFactoryService(data["170"]) : decodeCandidateOil(lastOilRaw) ? `${formatFactoryService(lastOilRaw)} (last saved; may be outdated)` : "--"]
 	];
+	const vehicle = snapshot.syuBound && snapshot.pqProfile ? snapshot.vehicleInfo || {} : {};
+	const fmt = (value, unit, decimals = 0) => Number.isFinite(value) ? `${value.toFixed(decimals)} ${unit}` : "--";
+	const infoRows = [
+		["Engine speed", fmt(vehicle.rpm, "RPM")],
+		["Oil temperature", "--"],
+		["Outside temperature", fmt(vehicle.outsideTempC, "°C", 1)],
+		["Battery voltage", fmt(vehicle.batteryV, "V", 2)],
+		["Fuel level", fmt(vehicle.fuelLitres, "L")],
+		["Driving mileage", fmt(vehicle.mileageKm, "km")]
+	];
+	const rows = tab === "trip" ? tripRows : infoRows;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 		"aria-label": "Car info",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": tab === "trip", onClick: () => setTab("trip"), children: "Trip" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": tab === "info", onClick: () => setTab("info"), children: "Info" })
+			] }),
+			tab === "trip" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "start", onClick: () => setPeriod("start"), children: "Since start" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": period === "refuel", onClick: () => setPeriod("refuel"), children: "Since refuel" })
 			] }),
@@ -59783,7 +59803,7 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 });
 var NativeCanbusHud = import_react.memo(({ snapshot, isDayMode, fallbackFuelRangeKm, isLowFuelAlert = false, fuelAnimationDismissed = false, onToggleFuelAnimation }) => {
 	const { trip, maintenance } = snapshot;
-	const fuelRangeKm = snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
+	const fuelRangeKm = snapshot.pqProfile ? null : snapshot.syuBound && snapshot.fuelRangeKm !== null ? snapshot.fuelRangeKm : isLowFuelAlert && Number.isFinite(fallbackFuelRangeKm) ? fallbackFuelRangeKm : null;
 	const isLowFuel = fuelRangeKm !== null && fuelRangeKm <= 80;
 	const warningActive = isLowFuel && !fuelAnimationDismissed;
 	const hasTripOrFuel = fuelRangeKm !== null;
@@ -60380,7 +60400,7 @@ function App() {
 	const serviceAlert = serviceAlertState(serviceReading);
 	const isServiceAlert = serviceAlert === true;
 	const knownFuelRange = nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.fuelRangeKm : null;
-	const isLowFuelAlert = knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
+	const isLowFuelAlert = nativeCanbus.snapshot.pqProfile ? false : knownFuelRange !== null ? knownFuelRange <= 80 : manualLowFuelAlert;
 	const [fuelAnimationDismissed, dismissFuelAnimation] = useDismissedAnimation("seat_dismissed_fuel_animation", nativeCanbus.isNativeApk ? nativeCanbus.snapshot.fuelRangeLive && knownFuelRange !== null && knownFuelRange > 80 : !manualLowFuelAlert);
 	const [serviceAnimationDismissed, dismissServiceAnimation] = useDismissedAnimation("seat_cleared_oil_alarm_v1", false);
 	const activeFuelWarning = isLowFuelAlert && !fuelAnimationDismissed;

@@ -20,10 +20,12 @@ assert.strictEqual(selectDisplaySpeed(null, 42, true, "kmh"), 42, "GPS remains t
 assert.strictEqual(selectDisplaySpeed(null, 42, false, "kmh"), null, "speed stays unavailable without either source");
 assert.strictEqual(selectDisplaySpeed(351, 42, true, "kmh"), 42, "out-of-range CANBus values fall back to GPS");
 let period = "start";
+let tab = "trip";
 const context = {
   import_react: {
     memo: component => component,
-    useState: initial => typeof initial === "function" ? [initial(), () => {}] : [period, next => { period = next; }],
+    useState: initial => typeof initial === "function" ? [initial(), () => {}] :
+      initial === "trip" ? [tab, next => { tab = next; }] : [period, next => { period = next; }],
     useEffect: () => {}
   },
   import_jsx_runtime: {
@@ -57,7 +59,7 @@ assert.strictEqual(context.formatFactoryService(0), "--");
 const snapshot = { syuBound: true, factoryInfo: { 97: (1 << 29) | 177, 100: 43, 107: (1 << 29) | 123, 108: 300, 109: 99, 110: 61, 111: 55, 170: (1 << 24) | 50 } };
 let alarmToggles = 0;
 let panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, onToggleServiceAlarm: () => alarmToggles++ });
-let rows = panel.props.children[2].props.children;
+let rows = panel.props.children[3].props.children;
 assert.strictEqual(panel.props.children[0].props.children, "Car info");
 assert.strictEqual(rows[0].props.children[1].props.children, "17.7 km/L");
 assert.strictEqual(rows.length, 6);
@@ -70,28 +72,35 @@ assert.strictEqual(alarmToggles, 1);
 context.window.__aeroFullScreen = false;
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, viewsOpen: true, serviceAlarmCleared: true });
 assert(panel.props.className.includes("vehicle-info-split"));
-assert.strictEqual(panel.props.children[2].props.children[5].props["aria-pressed"], true);
+assert.strictEqual(panel.props.children[3].props.children[5].props["aria-pressed"], true);
 context.window.__aeroFullScreen = true;
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
 assert(!panel.props.className.includes("vehicle-info-split"));
-assert.strictEqual(panel.props.children[2].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
+assert.strictEqual(panel.props.children[3].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
 assert.strictEqual(panel.props.onTouchStart, undefined);
 assert.strictEqual(panel.props.onTouchEnd, undefined);
-assert.strictEqual(panel.props.children[1].props.children[0].props["aria-pressed"], true);
-panel.props.children[1].props.children[1].props.onClick();
+assert.strictEqual(panel.props.children[2].props.children[0].props["aria-pressed"], true);
+panel.props.children[2].props.children[1].props.onClick();
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
-rows = panel.props.children[2].props.children;
-assert.strictEqual(panel.props.children[1].props.children[1].props["aria-pressed"], true);
+rows = panel.props.children[3].props.children;
+assert.strictEqual(panel.props.children[2].props.children[1].props["aria-pressed"], true);
 assert.deepStrictEqual(Array.from(rows, row => row.props.children[1].props.children), ["12.3 km/L", "300 km", "99 km", "1h 01m", "55 km/h", "5,000 km remaining"]);
-panel.props.children[1].props.children[0].props.onClick();
+panel.props.children[2].props.children[0].props.onClick();
 assert.strictEqual(period, "start");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[0].props.children[1].props.children, "--");
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[3].props.children[0].props.children[1].props.children, "--");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "--");
 panel = context.VehicleInfoPanel({ snapshot: { ...snapshot, syuBound: false }, lastOilRaw: (1 << 24) | 50, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining (last saved; may be outdated)");
 panel = context.VehicleInfoPanel({ snapshot, lastOilRaw: (1 << 24) | 60, isDayMode: false });
-assert.strictEqual(panel.props.children[2].props.children[5].props.children[1].props.children, "5,000 km remaining");
+assert.strictEqual(panel.props.children[3].props.children[5].props.children[1].props.children, "5,000 km remaining");
+panel.props.children[1].props.children[1].props.onClick();
+const pqSnapshot = { ...snapshot, pqProfile: true, vehicleInfo: { rpm: 850, outsideTempC: -2.5, batteryV: 12.35, fuelLitres: 20, mileageKm: 123 } };
+panel = context.VehicleInfoPanel({ snapshot: pqSnapshot, isDayMode: false });
+assert.deepStrictEqual(Array.from(panel.props.children[3].props.children, row => row.props.children[1].props.children), ["850 RPM", "--", "-2.5 °C", "12.35 V", "20 L", "123 km"]);
+panel = context.VehicleInfoPanel({ snapshot: { ...pqSnapshot, syuBound: false }, isDayMode: false });
+assert(Array.from(panel.props.children[3].props.children).every(row => row.props.children[1].props.children === "--"));
+panel.props.children[1].props.children[0].props.onClick();
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
@@ -103,7 +112,7 @@ assert(nativeSource.includes("cb.register(canbusCallback, CANBUS_PROFILE_CODE, 1
   "missing oil data is requested only for supported profiles, with a bounded retry rate");
 assert.match(nativeSource, /for \(code in 0\.\.255\) \{[\s\S]*?\n\s{20}\}\n\s{20}try \{\n\s{24}cb\.register\(canbusCallback, CANBUS_PROFILE_CODE, 1\)/,
   "profile is subscribed once, outside the signal loop");
-assert(nativeSource.includes("if (prev != null) canbusData.remove(170)") &&
+assert(nativeSource.includes("if (prev != null) INFO_CODES.forEach { canbusData.remove(it) }") &&
   nativeSource.includes("canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)") &&
   nativeSource.includes("mainHandler.removeCallbacks(requestOilService)"),
   "profile changes clear the old reading and retries stop on disconnect");

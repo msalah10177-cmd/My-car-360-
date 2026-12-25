@@ -49,6 +49,16 @@ public class AmbientWarningGateTest {
             VehicleSpeedReading.kmh(17, 1031, 50) == null &&
             VehicleSpeedReading.kmh(160, 109, 50) == null,
             "accept only bounded speed values from the Raise VW MQB ALL Low signal");
+        check(VehicleSpeedReading.kmh(51, 109, 12345) == 123.45 &&
+            VehicleSpeedReading.kmh(51, 109, 0) == null &&
+            VehicleSpeedReading.kmh(51, 109, 65535) == null &&
+            VehicleSpeedReading.kmh(51, 1031, 80) == null,
+            "PQ speed uses the factory hundredths scaling only for its own profile");
+        check(PqVehicleReading.rpm(850) == 850 && PqVehicleReading.rpm(0) == null && PqVehicleReading.rpm(65535) == null &&
+            PqVehicleReading.outsideTempC(65511) == -2.5 && PqVehicleReading.outsideTempC(0) == null && PqVehicleReading.outsideTempC(65535) == null &&
+            PqVehicleReading.batteryV(1235) == 12.35 && PqVehicleReading.batteryV(0) == null &&
+            PqVehicleReading.fuelLitres(20) == 20 && PqVehicleReading.fuelLitres(255) == null,
+            "PQ vehicle readings use bounded factory scaling and reject unavailable values");
         String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
         check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
                 "restore power, saved brightness and color in order");

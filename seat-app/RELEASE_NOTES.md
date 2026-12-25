@@ -1,4 +1,12 @@
-# SEAT v1.0.85
+# SEAT v1.0.86
+
+- Adds candidate Raise VW PQ → Low (profile 51) speed from factory signal 109. The factory uses hundredths of km/h; zero or unavailable values fall back to GPS. Existing MQB ALL → Low support is unchanged.
+- Splits Car info into Trip and Info tabs. On PQ Low, Info can show engine RPM, outside temperature, battery voltage, fuel level and driving mileage when provided by the CAN box. Oil temperature is unavailable. PQ signals are not interpreted as Golf/MQB trip or service readings; a saved oil value is labeled as potentially outdated.
+- Readings and scaling are based on factory software and another FYT firmware's decoder, not verified on this head unit. Check against the cluster while parked and at several speeds with a passenger before relying on them. A received speed can remain displayed if the CAN box silently stops updating; GPS fallback is not a stale-data detector.
+
+The debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.85
 
 - Uses Raise VW MQB ALL → Low (CANBus profile 160) speed signal 1031 for the speedometer when available, with GPS fallback.
 - Other profiles remain GPS-based. This profile's speed mapping was identified in the FYT CANBus decoder atlas; no RPM signal was identified for this profile.
