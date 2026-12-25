@@ -1,4 +1,11 @@
-# SEAT v1.0.84
+# SEAT v1.0.85
+
+- Uses Raise VW MQB ALL → Low (CANBus profile 160) speed signal 1031 for the speedometer when available, with GPS fallback.
+- Other profiles remain GPS-based. This profile's speed mapping was identified in the FYT CANBus decoder atlas; no RPM signal was identified for this profile.
+
+Compare CANBus speed against the instrument cluster at several speeds before relying on it. Keep the GPS fallback enabled if the reading does not match.
+
+## Previous: v1.0.84
 
 - Uses the supplied split-screen ambient wallpaper with aligned lighting effects; full-screen artwork remains unchanged.
 - Makes ambient options a compact bottom bar in both modes, removes the zone tabs and Change controller button, and selects zones using the numbered circles.
