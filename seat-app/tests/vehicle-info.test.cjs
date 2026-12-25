@@ -19,6 +19,38 @@ assert(Math.abs(selectDisplaySpeed(100, 42, true, "mph") - 62.1371) < 1e-9, "CAN
 assert.strictEqual(selectDisplaySpeed(null, 42, true, "kmh"), 42, "GPS remains the fallback without CANBus speed");
 assert.strictEqual(selectDisplaySpeed(null, 42, false, "kmh"), null, "speed stays unavailable without either source");
 assert.strictEqual(selectDisplaySpeed(351, 42, true, "kmh"), 42, "out-of-range CANBus values fall back to GPS");
+const snap = { syuBound: true, doors: { fl: false }, vehicleSpeedKmh: 30 };
+assert.strictEqual(speedContext.nonSpeedSnapshotSignature(snap), speedContext.nonSpeedSnapshotSignature({ ...snap, vehicleSpeedKmh: 45 }), "speed-only changes do not rerender the parent snapshot");
+assert.notStrictEqual(speedContext.nonSpeedSnapshotSignature(snap), speedContext.nonSpeedSnapshotSignature({ ...snap, doors: { fl: true } }), "door changes still update the parent snapshot");
+let vehicleSpeed = null;
+let speedEffect;
+let speedListener;
+const hookContext = {
+  Number, JSON,
+  import_react: {
+    useState: () => [vehicleSpeed, value => { vehicleSpeed = value; }],
+    useEffect: effect => { speedEffect = effect; }
+  },
+  window: {
+    addEventListener: (_name, listener) => { speedListener = listener; },
+    removeEventListener: (_name, listener) => { if (speedListener === listener) speedListener = null; },
+    AeroDriveNative: { getCanbusJson: () => JSON.stringify({ syuBound: true, vehicleSpeedKmh: 50 }) }
+  },
+  console
+};
+vm.createContext(hookContext);
+vm.runInContext(source.slice(speedStart, speedEnd), hookContext);
+hookContext.useVehicleSpeed(30, true, "kmh");
+const cleanupSpeed = speedEffect();
+assert.strictEqual(hookContext.useVehicleSpeed(30, true, "kmh"), 50, "initial CANBus reading is delivered to the isolated consumer");
+speedListener({ detail: { syuBound: true, vehicleSpeedKmh: 75 } });
+assert.strictEqual(hookContext.useVehicleSpeed(30, true, "kmh"), 75, "speed updates reach consumers");
+speedListener({ detail: { syuBound: false, vehicleSpeedKmh: 75 } });
+assert.strictEqual(hookContext.useVehicleSpeed(30, true, "kmh"), 30, "disconnect falls back to GPS");
+speedListener({ detail: { syuBound: true, vehicleSpeedKmh: 351 } });
+assert.strictEqual(hookContext.useVehicleSpeed(null, false, "kmh"), null, "invalid values are unavailable");
+cleanupSpeed();
+assert.strictEqual(speedListener, null, "speed listener is removed on unmount");
 let period = "start";
 const context = {
   import_react: {
@@ -101,8 +133,8 @@ assert(nativeSource.includes("cb.register(canbusCallback, CANBUS_PROFILE_CODE, 1
   nativeSource.includes("module.cmd(98, intArrayOf(3), null, null)") &&
   nativeSource.includes("mainHandler.postDelayed(this, 60_000L)"),
   "missing oil data is requested only for supported profiles, with a bounded retry rate");
-assert.match(nativeSource, /for \(code in 0\.\.255\) \{[\s\S]*?\n\s{20}\}\n\s{20}try \{\n\s{24}cb\.register\(canbusCallback, CANBUS_PROFILE_CODE, 1\)/,
-  "profile is subscribed once, outside the signal loop");
+assert.match(nativeSource, /for \(code in CANBUS_CODES\) \{[\s\S]*?\n\s{20}\}\n\s{20}try \{\n\s{24}cb\.register\(canbusCallback, CANBUS_PROFILE_CODE, 1\)/,
+  "profile is subscribed once, outside the used-signal loop");
 assert(nativeSource.includes("if (prev != null) canbusData.remove(170)") &&
   nativeSource.includes("canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)") &&
   nativeSource.includes("mainHandler.removeCallbacks(requestOilService)"),

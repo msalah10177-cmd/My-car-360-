@@ -38,6 +38,11 @@ assert(activity.includes("syncPreviewFromPreferences()") &&
   "window resizes reload saved lighting and reject older status responses");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
+assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&
+  activity.includes("!ambientCommandWritePending && ambientCommandQueue.isEmpty()") &&
+  activity.includes("!ambientSliderEditing && ambientPreviewStatusRevision == ambientEditRevision") &&
+  activity.includes("syncColorSlider()") && activity.includes("brightness.progress = levels[selectedZone]"),
+  "window changes restore the selected controls and recent commands are protected from stale status");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
 assert(activity.includes('contentDescription = "Close ambient controls"') && activity.includes("R.drawable.ambient_car"), "car icon closes the ambient screen");
 assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");

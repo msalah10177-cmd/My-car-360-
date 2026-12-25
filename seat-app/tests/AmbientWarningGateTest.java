@@ -49,6 +49,11 @@ public class AmbientWarningGateTest {
             VehicleSpeedReading.kmh(17, 1031, 50) == null &&
             VehicleSpeedReading.kmh(160, 109, 50) == null,
             "accept only bounded speed values from the Raise VW MQB ALL Low signal");
+        check(SnapshotTiming.delay(null, 1000, 120) == 0 &&
+            SnapshotTiming.delay(1000L, 1030, 120) == 90 &&
+            SnapshotTiming.delay(1000L, 1120, 120) == 0 &&
+            SnapshotTiming.delay(1000L, 1500, 120) == 0,
+            "first or idle updates dispatch immediately and bursts are rate limited");
         String[] restore = AmbientWarningGate.restoreCommands(0xFF123456, 7, true);
         check(restore[0].equals("0701") && restore[1].equals("020007") && restore[2].equals("06123456"),
                 "restore power, saved brightness and color in order");
