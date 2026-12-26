@@ -40,7 +40,6 @@ class FytCanbusManager(
     }
 
     private val canbusData = ConcurrentHashMap<Int, Int>()
-    private val diagnostics = FytCanbusDiagnostics()
     private val preferences = context.getSharedPreferences("vehicle_state", Context.MODE_PRIVATE)
     @Volatile
     private var lastKnownFuelRangeKm: Int? =
@@ -173,16 +172,6 @@ class FytCanbusManager(
         }
     }
 
-    fun startDiagnostics(): Boolean {
-        val module = canbusModule ?: return false
-        if (!isStarted || !isSyuBound) return false
-        return diagnostics.start(module, canbusData[CANBUS_PROFILE_CODE])
-    }
-
-    fun stopDiagnostics() = diagnostics.stop()
-    fun markDiagnostics(label: String) = diagnostics.marker(label)
-    fun diagnosticsReport(): String? = diagnostics.report()
-
     private fun clearSoundModule() {
         soundAvailable = false
         val module = soundModule
@@ -290,7 +279,6 @@ class FytCanbusManager(
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            stopDiagnostics()
             isSyuBound = false
             mainHandler.removeCallbacks(requestOilService)
             INFO_CODES.forEach { canbusData.remove(it) }
@@ -326,7 +314,6 @@ class FytCanbusManager(
 
     fun stop() {
         isStarted = false
-        stopDiagnostics()
         INFO_CODES.forEach { canbusData.remove(it) }
         canbusData.remove(108)
         canbusData.remove(CANBUS_PROFILE_CODE)

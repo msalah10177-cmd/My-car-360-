@@ -37,7 +37,6 @@ jobs:
           node tests/ambient-warning.test.cjs
           node tests/scene-lifecycle.test.cjs
           node tests/bundled-ibiza.test.cjs
-          node tests/canbus-diagnostics.test.cjs
           node tests/render-suspension.test.cjs
           node tests/render-performance.test.cjs
           node tests/door-alert-position.test.cjs
@@ -45,10 +44,9 @@ jobs:
           node tests/launcher-gesture.test.cjs
           node tests/vehicle-info.test.cjs
           mkdir -p "$RUNNER_TEMP/ambient-warning-test"
-          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java app/src/main/java/com/aerodrive/headunit/SnapshotTiming.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java app/src/main/java/com/aerodrive/headunit/CanbusDiagnosticRecorder.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java tests/CanbusDiagnosticRecorderTest.java
+          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java app/src/main/java/com/aerodrive/headunit/SnapshotTiming.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientWarningGateTest
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientPreviewLayoutTest
-          java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.CanbusDiagnosticRecorderTest
 
       - name: Build debug APK
         working-directory: seat-app
@@ -66,7 +64,6 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             test "$GITHUB_REF_NAME" = "v$version_name" || { echo "Tag does not match APK version" >&2; exit 1; }
             cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-debug.apk"
-            cp artwork/sport-gauge-day-reference.png "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-day-gauge-reference.png"
             (cd "$RUNNER_TEMP" && sha256sum "SEAT-${GITHUB_REF_NAME}-debug.apk" > "SEAT-${GITHUB_REF_NAME}-debug.apk.sha256")
             zip -qr "$RUNNER_TEMP/SEAT-${GITHUB_REF_NAME}-source.zip" . -x './build/*' './app/build/*' './.gradle/*'
           fi
@@ -82,4 +79,3 @@ jobs:
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-debug.apk.sha256
             ${{ runner.temp }}/SEAT-${{ github.ref_name }}-source.zip
-            ${{ runner.temp }}/SEAT-${{ github.ref_name }}-day-gauge-reference.png

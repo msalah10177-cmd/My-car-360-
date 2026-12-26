@@ -58433,15 +58433,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => {
-									if (typeof window.AeroDriveNative?.openCanbusDiagnostics === "function") window.AeroDriveNative.openCanbusDiagnostics();
-									else window.alert("CANBus diagnostics are available in the SEAT Android app.");
-								},
-								className: "w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-xs text-white cursor-pointer",
-								children: "CANBus diagnostics — capture and save report"
-							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
@@ -59821,7 +59812,7 @@ function sportGaugeAngleKmh(speed) {
 	}
 	return 96;
 }
-var SportGauge = import_react.memo(({ value, unit, rangeKm, doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+var SportGauge = import_react.memo(({ value, unit, rangeKm, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
 	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
@@ -59830,14 +59821,26 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, doorAlert, fuelAlert
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel", "needle"].map((part) =>
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: `/assets/sport-gauge-${part}-accent.png`, width: 1236, height: 1272 })
+					}, part))
+				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272 }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-face-accent)" }),
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
 					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272 })
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272 }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-fuel-accent)" })
+					] })
 				}, index)),
-				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` } })
+				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272 }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-needle-accent)" })
+				] })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
