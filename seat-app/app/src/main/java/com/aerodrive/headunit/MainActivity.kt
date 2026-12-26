@@ -22,6 +22,8 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
@@ -58,6 +60,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -89,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var appLayout: FrameLayout
     private lateinit var canbusManager: FytCanbusManager
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCanbusReport: String? = null
     private var isWebReady: Boolean = false
     private var sceneActive = false
     private var reverseActive = false
@@ -212,6 +216,26 @@ class MainActivity : ComponentActivity() {
     private val ambientResponseUuid = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
     private val ambientWriteUuid = UUID.fromString("0000ffe2-0000-1000-8000-00805f9b34fb")
     private val clientCharacteristicConfigUuid = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+
+    private val canbusReportLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        val report = pendingCanbusReport
+        pendingCanbusReport = null
+        if (uri != null && report != null) {
+            try {
+                val stream = contentResolver.openOutputStream(uri)
+                    ?: throw java.io.IOException("No output stream for diagnostic report")
+                stream.bufferedWriter(Charsets.UTF_8).use { it.write(report) }
+                Toast.makeText(this, "CANBus report saved", Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                Log.e("AeroDrive", "Could not save CANBus report", error)
+                Toast.makeText(this, "Could not save CANBus report", Toast.LENGTH_LONG).show()
+            }
+        } else if (uri != null) {
+            Toast.makeText(this, "Report unavailable; capture again", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private val filePickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -474,6 +498,11 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun getCanbusJson(): String = canbusManager.buildJsonSnapshot()
+
+        @JavascriptInterface
+        fun openCanbusDiagnostics() {
+            runOnUiThread { showCanbusDiagnostics() }
+        }
 
         @JavascriptInterface
         fun sendVolumeCommand(action: String): Boolean = canbusManager.sendVolumeCommand(action)
@@ -753,8 +782,77 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        canbusManager.stopDiagnostics()
         setSceneActive(false)
         super.onStop()
+    }
+
+    private fun showCanbusDiagnostics() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 8)
+        }
+        val status = TextView(this).apply {
+            text = "Park safely. Tap Start, then mark and test each signal separately. Capture stops after 3 minutes or when the app is backgrounded. Values are raw, may be throttled, and may not include the requested signals."
+        }
+        content.addView(status)
+        val reference = EditText(this).apply {
+            hint = "Optional dashboard value, e.g. 850 rpm"
+            filters = arrayOf(android.text.InputFilter.LengthFilter(48))
+            setSingleLine(true)
+        }
+        content.addView(reference)
+        fun addButton(label: String, action: () -> Unit) {
+            content.addView(Button(this).apply { text = label; setOnClickListener { action() } })
+        }
+        addButton("Start capture") {
+            if (canbusManager.startDiagnostics()) {
+                status.text = "Capture started. Wait for subscriptions, then mark and test each signal. Stop and copy when finished."
+            } else {
+                status.text = "Could not start: FYT CANBus unavailable or previous capture is still stopping."
+            }
+        }
+        for (label in listOf("Left indicator", "Right indicator", "Hazards", "RPM", "Temperature")) {
+            addButton("Mark $label") {
+                val value = reference.text.toString().trim().replace('\n', ' ').replace('\r', ' ')
+                val marker = if (value.isEmpty()) label else "$label: $value"
+                if (canbusManager.markDiagnostics(marker)) {
+                    reference.text.clear()
+                    status.text = "Marked $label. Test it now, then mark the next signal."
+                } else status.text = "Start capture and wait for subscriptions to finish before marking a signal."
+            }
+        }
+        addButton("Stop and copy report") {
+            canbusManager.stopDiagnostics()
+            val report = canbusManager.diagnosticsReport()
+            if (report == null) {
+                status.text = "No capture available. Start a capture first."
+            } else {
+                getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("FYT CAN diagnostics", report))
+                status.text = "Report copied. Paste it into the chat; review it before sharing."
+            }
+        }
+        addButton("Stop and save report (.txt)") {
+            canbusManager.stopDiagnostics()
+            val report = canbusManager.diagnosticsReport()
+            if (report == null) {
+                status.text = "No capture available. Start a capture first."
+            } else {
+                pendingCanbusReport = report
+                try {
+                    canbusReportLauncher.launch("SEAT-CANBus-diagnostic.txt")
+                } catch (error: ActivityNotFoundException) {
+                    pendingCanbusReport = null
+                    Log.e("AeroDrive", "No document picker is available", error)
+                    status.text = "No file picker available. Copy the report instead."
+                }
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle("CANBus diagnostics").setView(scroll)
+            .setNegativeButton("Close") { _, _ -> canbusManager.stopDiagnostics() }
+            .setOnCancelListener { canbusManager.stopDiagnostics() }
+            .show()
     }
 
     private fun setSceneActive(active: Boolean) {
