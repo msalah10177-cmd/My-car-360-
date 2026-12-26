@@ -2,6 +2,11 @@ package com.aerodrive.headunit;
 
 public class AmbientPreviewLayoutTest {
     public static void main(String[] args) {
+        if (AmbientPreviewLayout.isFullScreen(740, 1200, 740, 1200, false) ||
+                AmbientPreviewLayout.isFullScreen(740, 1200, 2000, 1200, false) ||
+                AmbientPreviewLayout.isFullScreen(2000, 1200, 2000, 1200, true) ||
+                !AmbientPreviewLayout.isFullScreen(2000, 1200, 2000, 1200, false))
+            throw new AssertionError("Narrow split windows must not be mistaken for full-screen when display metrics are window-scoped");
         checkCover(2000, 1200);
         checkCover(700, 1200);
         checkCover(1200, 600);

@@ -1,4 +1,10 @@
-# SEAT v1.0.93
+# SEAT v1.0.94
+
+- Treats a narrow portrait-shaped app window as split-screen even if the head unit reports window-sized display metrics. The portrait ambient artwork fills the target window without stretching; check door lighting alignment on the head unit.
+- Makes CANBus diagnostics visible at the top of Settings → Headunit. Capture and save a report only while safely parked.
+- Resumes the visible WebView and reschedules its renderer on screen wake or app resume without reloading. The cause of the reported long-sleep hang is not confirmed; verify this recovery on the head unit.
+
+## Previous: v1.0.93
 
 - Bundles the supplied Ibiza GLB unchanged, without merging meshes. It loads automatically when no model is saved and can be selected in model settings; an existing saved car remains selected.
 - The app uses its existing model rendering, wheel and alarm processing. No additional model-specific FPS improvement is claimed; verify appearance, wheels and alarm highlighting on the head unit.
