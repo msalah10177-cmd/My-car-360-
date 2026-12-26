@@ -1,4 +1,11 @@
-# SEAT v1.0.92
+# SEAT v1.0.93
+
+- Bundles the supplied Ibiza GLB unchanged, without merging meshes. It loads automatically when no model is saved and can be selected in model settings; an existing saved car remains selected.
+- The app uses its existing model rendering, wheel and alarm processing. No additional model-specific FPS improvement is claimed; verify appearance, wheels and alarm highlighting on the head unit.
+
+An uninstall or clearing app data removes saved choices, but the bundled Ibiza remains available after reinstalling. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.92
 
 - Combines simultaneous scene updates into scheduled frames instead of drawing extra frames immediately. Streamlines repeated wheel and door-alert work without changing graphics settings or merging model parts.
 - Live speed, warnings, animations and model quality are retained. The effect on FPS depends on the head unit and model and has not been measured on the device.
