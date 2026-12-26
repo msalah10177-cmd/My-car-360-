@@ -36,6 +36,7 @@ jobs:
           node tests/ambient-transition.test.cjs
           node tests/ambient-warning.test.cjs
           node tests/scene-lifecycle.test.cjs
+          node tests/bundled-ibiza.test.cjs
           node tests/render-suspension.test.cjs
           node tests/render-performance.test.cjs
           node tests/door-alert-position.test.cjs

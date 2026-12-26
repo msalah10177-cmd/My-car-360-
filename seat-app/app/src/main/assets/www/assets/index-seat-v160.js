@@ -58286,7 +58286,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 										})
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "text-[10px] text-zinc-400",
-										children: storedModelName ? `${formatFileSize(storedModelSize)} • Stored locally for instant offline launch` : "Upload a .GLB or .GLTF vehicle model"
+										children: storedModelName ? `${formatFileSize(storedModelSize)} • Available offline` : "Upload a .GLB or .GLTF vehicle model"
 									})] })]
 								}), storedModelName && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
@@ -58320,6 +58320,15 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => onSelectPresetGLB("ibiza_plates_IBIZA"),
+									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "ibiza_plates_IBIZA.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-emerald-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "truncate",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-xs font-semibold text-white truncate", children: "SEAT Ibiza" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-[10px] text-zinc-400 truncate", children: "Built-in GLB" })]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => onSelectPresetGLB("gt_sports_coupe"),
 									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "GT_Sports_Coupe.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
@@ -60116,16 +60125,13 @@ async function deleteStoredGLBModel() {
 		};
 	});
 }
-/**
-* Load a bundled preset GLB model into memory and cache it in IndexedDB
-*/
-async function loadPresetGLB(preset) {
+/** Load a bundled preset GLB model into memory. */
+async function fetchPresetGLB(preset) {
 	const url = `/models/${`${preset}.glb`}`;
 	const response = await fetch(url);
 	if (!response.ok) throw new Error(`Failed to fetch preset model: ${url} (${response.status})`);
 	const buffer = await response.arrayBuffer();
-	const displayName = preset === "gt_sports_coupe" ? "GT_Sports_Coupe.glb" : "Formula_Concept.glb";
-	await saveGLBModel(displayName, buffer, buffer.byteLength);
+	const displayName = preset === "ibiza_plates_IBIZA" ? "ibiza_plates_IBIZA.glb" : preset === "gt_sports_coupe" ? "GT_Sports_Coupe.glb" : "Formula_Concept.glb";
 	return {
 		id: CURRENT_MODEL_KEY,
 		name: displayName,
@@ -60133,6 +60139,11 @@ async function loadPresetGLB(preset) {
 		size: buffer.byteLength,
 		timestamp: Date.now()
 	};
+}
+async function loadPresetGLB(preset) {
+	const record = await fetchPresetGLB(preset);
+	await saveGLBModel(record.name, record.buffer, record.size);
+	return record;
 }
 // src/components/SeatEmblem.tsx
 var SeatEmblem = ({ className = "", spinning = true, size = "md", onClick }) => {
@@ -60555,15 +60566,18 @@ function App() {
 			try {
 				const stored = await getStoredGLBModel();
 				if (!isMounted) return;
-				if (stored && stored.buffer) {
-					setStoredModelName(stored.name);
-					setStoredModelSize(stored.size);
-					setCustomGlbBuffer(stored.buffer);
-					setActiveModelType("custom_glb");
-				} else setLoading(false);
+				const model = stored?.buffer ? stored : await fetchPresetGLB("ibiza_plates_IBIZA");
+				if (!isMounted) return;
+				setStoredModelName(model.name);
+				setStoredModelSize(model.size);
+				setCustomGlbBuffer(model.buffer);
+				setActiveModelType("custom_glb");
 			} catch (err) {
 				console.error("Error loading stored car GLB:", err);
-				if (isMounted) setLoading(false);
+				if (isMounted) {
+					setLoading(false);
+					showToast("Could not load vehicle from storage or bundled model", "error");
+				}
 			}
 		}
 		loadPersistentModel();
@@ -60718,9 +60732,10 @@ function App() {
 			setCustomGlbBuffer(record.buffer);
 			setActiveModelType("custom_glb");
 			showToast(`Loaded ${record.name}`, "success");
-		} catch {
+		} catch (error) {
+			console.error("Error loading preset vehicle:", error);
 			setLoading(false);
-			showToast("Error loading sample vehicle", "error");
+			showToast("Error loading built-in vehicle", "error");
 		}
 	};
 	const handleUploadGLB = async (file) => {
@@ -60871,7 +60886,8 @@ function App() {
 				showFps,
 				onFpsUpdate: setFps,
 				onToggleUI: handleToggleUI,
-				onLoadStatusChange: handleLoadStatusChange
+				onLoadStatusChange: handleLoadStatusChange,
+				onModelError: (message) => showToast(message, "error")
 			}),
 			infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
