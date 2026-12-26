@@ -174,7 +174,7 @@ assert.match(source, /infoOpen && !sportActive && !loading && !controlsVisible &
 assert.match(source, /sportActive && !loading && !controlsVisible && !showModelPickerModal.*SportCluster/);
 assert.match(source, /fuelHud: !sportActive && !controlsVisible && !quickMenuOpen && !showModelPickerModal.*NativeCanbusHud/, "the separate range widget is hidden in sport only");
 assert.match(source, /rangeKm: knownFuelRange \?\? \(isLowFuelAlert && Number\.isFinite\(fuelRemainingKm\) \? fuelRemainingKm : null\)/, "the sport gauge retains the low-fuel fallback");
-assert.match(css, /\.sport-cluster\s*\{[^}]*right:\s*8%/s);
+assert.match(css, /\.sport-cluster\s*\{[^}]*right:\s*21\.5%;[^}]*transform:\s*translate\(50%, -50%\)/s, "the gauge is centered on the Info panel");
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
@@ -217,7 +217,7 @@ const fullZoom = camera.zoom;
 context.setInfoCameraOffset(camera, 600, 1200, false, true);
 assert.strictEqual(fullZoom, 1.08, "full-screen is slightly closer than the original");
 context.setInfoCameraOffset(camera, 1000, 500, false, false, true);
-assert.deepStrictEqual(calls.at(-1), [1000, 500, 160, 0, 1000, 500], "sport shifts the car left");
+assert.deepStrictEqual(calls.at(-1), [1000, 500, 240, 0, 1000, 500], "sport uses the same car framing as Info");
 context.setInfoCameraOffset(camera, 500, 1000, false, true, true);
 assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, 60, 500, 1000], "split framing is unchanged");
 assert.match(source, /setInfoCameraOffset\(cameraRef\.current, newWidth, newHeight, infoOpenRef\.current, window\.__aeroFullScreen === false, sportActiveRef\.current\)/);
