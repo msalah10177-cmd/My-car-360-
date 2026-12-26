@@ -1,4 +1,10 @@
-# SEAT v1.0.96
+# SEAT v1.0.97
+
+- Repairs the cropped 80 marking and removes the old static needle shadow. The sport gauge now has a black face at night and a white face in day mode, with contrasting numbers and wallpaper-colored accents.
+
+Check the gauge, readings, warnings and day/night contrast on the head unit. Verify the speed against the vehicle display with a passenger. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.96
 
 - Removes the black sport-gauge background and colors the formerly red artwork, needle and range segments to match the selected wallpaper or linked ambient color.
 - Removes CANBus diagnostic capture and its settings controls. Normal CANBus vehicle readings remain available.
