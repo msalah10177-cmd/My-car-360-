@@ -736,6 +736,7 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) {
             applyImmersiveFullscreen()
             dispatchWindowMode()
+            if (activityStarted && sceneActive && isWebReady) recoverVisibleWebView()
         }
     }
 

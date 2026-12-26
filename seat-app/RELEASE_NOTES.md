@@ -1,4 +1,11 @@
-# SEAT v1.0.97
+# SEAT v1.0.98
+
+- Reduces speed-update work by updating the 3D scene without rerendering it through React and isolating the speed readouts from the rest of the dashboard. The sport gauge's static face is reused while the needle moves.
+- Stops automatically hiding the scene after slow frames, which could prevent it from recovering on slower head units. Wake and focus recovery rechecks visibility and restarts the renderer; reverse and background suspension remain in place.
+
+The reported FPS drops and sleep freeze have not been reproduced or measured on the head unit. Check both after short and long sleep and compare speed with the vehicle display with a passenger. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.97
 
 - Repairs the cropped 80 marking and removes the old static needle shadow. The sport gauge now has a black face at night and a white face in day mode, with contrasting numbers and wallpaper-colored accents.
 

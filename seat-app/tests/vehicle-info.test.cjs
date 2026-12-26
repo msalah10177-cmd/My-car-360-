@@ -51,6 +51,57 @@ speedListener({ detail: { syuBound: true, vehicleSpeedKmh: 351 } });
 assert.strictEqual(hookContext.useVehicleSpeed(null, false, "kmh"), null, "invalid values are unavailable");
 cleanupSpeed();
 assert.strictEqual(speedListener, null, "speed listener is removed on unmount");
+const sceneRefs = [];
+let sceneHookIndex = 0;
+const sceneEffects = [];
+let sceneListener;
+let sceneNow = 100;
+let sceneWakes = 0;
+const sceneContext = {
+  Number, JSON,
+  performance: { now: () => sceneNow },
+  import_react: {
+    useRef: value => sceneRefs[sceneHookIndex++] ?? (sceneRefs[sceneHookIndex - 1] = { current: value }),
+    useEffect: effect => { sceneEffects.push(effect); }
+  },
+  window: {
+    addEventListener: (_name, listener) => { sceneListener = listener; },
+    removeEventListener: (_name, listener) => { if (sceneListener === listener) sceneListener = null; },
+    AeroDriveNative: { getCanbusJson: () => JSON.stringify({ syuBound: true, vehicleSpeedKmh: 50 }) }
+  },
+  console
+};
+vm.createContext(sceneContext);
+vm.runInContext(source.slice(speedStart, speedEnd), sceneContext);
+const sceneSpeed = { current: 0 }, previousKmh = { current: 0 }, braking = { current: 0 };
+const wakeScene = { current: () => { sceneWakes++; } };
+sceneContext.useSceneVehicleSpeed(20, true, "kmh", sceneSpeed, previousKmh, braking, wakeScene);
+const cleanupScene = sceneEffects[0]();
+sceneEffects[1]();
+assert.strictEqual(sceneSpeed.current, 50, "scene uses the initial CAN speed");
+sceneListener({ detail: { syuBound: true, vehicleSpeedKmh: 80 } });
+assert.strictEqual(sceneSpeed.current, 80);
+sceneNow = 200;
+sceneListener({ detail: { syuBound: true, vehicleSpeedKmh: 40 } });
+assert.strictEqual(sceneSpeed.current, 40);
+assert.strictEqual(braking.current, 1500, "deceleration still triggers brake lights");
+const wakesBeforeDuplicate = sceneWakes;
+sceneListener({ detail: { syuBound: true, vehicleSpeedKmh: 40 } });
+assert.strictEqual(sceneWakes, wakesBeforeDuplicate, "unchanged speed does not request another frame");
+sceneListener({ detail: { syuBound: false } });
+assert.strictEqual(sceneSpeed.current, 20, "scene falls back to GPS on disconnect");
+sceneHookIndex = 0;
+sceneEffects.length = 0;
+sceneContext.useSceneVehicleSpeed(30, true, "mph", sceneSpeed, previousKmh, braking, wakeScene);
+sceneEffects[1]();
+assert.strictEqual(sceneSpeed.current, 30, "changed GPS speed and units reach the scene");
+assert(Math.abs(previousKmh.current - 48.2802) < .001);
+sceneListener({ detail: { syuBound: true, vehicleSpeedKmh: 100 } });
+assert(Math.abs(sceneSpeed.current - 62.1371) < .001, "CAN speed is converted to the display unit");
+sceneListener({ detail: { syuBound: true, vehicleSpeedKmh: 400 } });
+assert.strictEqual(sceneSpeed.current, 30, "invalid CAN speed falls back to GPS");
+cleanupScene();
+assert.strictEqual(sceneListener, null);
 let period = "start";
 let sportMode = false;
 const context = {
@@ -139,22 +190,28 @@ const gauge = context.SportGauge(cluster.props.children.props);
 assert.strictEqual(gauge.props["aria-label"], "Speed 80 KM/H");
 assert.strictEqual(gauge.props.children[2].props.children, "RANGE 320 KM");
 const artwork = gauge.props.children[0].props.children;
-assert.strictEqual(artwork[1].props.fill, "#000000");
-assert.strictEqual(artwork[2].props.href, "/assets/sport-gauge-face.png");
-assert.strictEqual(artwork[3].props.fill, "#2266ff");
-assert.strictEqual(artwork[3].props.mask, "url(#sport-gauge-face-accent)");
+const face = context.SportGaugeFace(artwork[0].props).props.children;
+assert.strictEqual(artwork[0].type, context.SportGaugeFace);
+assert.strictEqual(face[1].props.fill, "#000000");
+assert.strictEqual(face[2].props.href, "/assets/sport-gauge-face.png");
+assert.strictEqual(face[3].props.fill, "#2266ff");
+assert.strictEqual(face[3].props.mask, "url(#sport-gauge-face-accent)");
 const dayGauge = context.SportGauge({ value: 80, unit: "KM/H", isDayMode: true, accent: "#2266ff" });
 assert(dayGauge.props.className.includes("sport-gauge-day"));
-assert.strictEqual(dayGauge.props.children[0].props.children[1].props.fill, "#ffffff");
-assert.strictEqual(dayGauge.props.children[0].props.children[3].props.fill, "#2266ff");
+const dayFace = context.SportGaugeFace(dayGauge.props.children[0].props.children[0].props).props.children;
+assert.strictEqual(dayFace[1].props.fill, "#ffffff");
+assert.strictEqual(dayFace[3].props.fill, "#2266ff");
 assert.match(css, /\.sport-gauge-day \.sport-gauge-face-art\s*\{\s*filter:\s*invert\(1\)/);
-const segments = artwork.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
+const segments = face.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
 assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
 const needle = artwork.find(child => child.props?.className === "sport-gauge-needle");
 assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
 assert.strictEqual(needle.props.children[1].props.fill, "#2266ff");
 assert(segments.every(segment => segment.props.children.props.children[1].props.fill === "#2266ff"));
-assert.strictEqual(context.SportGauge({ value: 0, unit: "KM/H", accent: "#ff0000" }).props.children[0].props.children[3].props.fill, "#ff0000");
+const redFace = context.SportGaugeFace(context.SportGauge({ value: 0, unit: "KM/H", accent: "#ff0000" }).props.children[0].props.children[0].props).props.children;
+assert.strictEqual(redFace[3].props.fill, "#ff0000");
+const nextGauge = context.SportGauge({ ...cluster.props.children.props, value: 100 });
+assert.deepStrictEqual(nextGauge.props.children[0].props.children[0].props, artwork[0].props, "speed changes leave the memoized face props unchanged");
 assert.match(source, /accent: ambientWallpaper\?\.enabled \? ambientWallpaper\.color : customColorHex \|\| currentTheme\.accentTextColor/);
 assert.strictEqual(context.sportGaugeAngleKmh(0), -135);
 assert.strictEqual(context.sportGaugeAngleKmh(120), 0);
@@ -172,7 +229,7 @@ assert.strictEqual(warnings[1].props.children.props.children.type, "fuel-icon");
 assert.strictEqual(warnings[2].props.children.props.children.type, "wrench-icon");
 const mphGauge = context.SportGauge({ value: 80 / 1.609344, unit: "MPH", rangeKm: null });
 assert.strictEqual(mphGauge.props.children[0].props.children.find(child => child?.props?.className === "sport-gauge-needle").props.style.transform, "rotate(0deg)");
-assert(mphGauge.props.children[0].props.children.filter(child => child?.props?.className === "sport-gauge-fuel-segment").every(segment => segment.props.style.opacity === 0));
+assert(context.SportGaugeFace(mphGauge.props.children[0].props.children[0].props).props.children.filter(child => child?.props?.className === "sport-gauge-fuel-segment").every(segment => segment.props.style.opacity === 0));
 const unavailable = context.SportCluster({ gpsSpeed: null, speedUnit: "mph" });
 assert.strictEqual(unavailable.props.children.props.value, null);
 const unavailableGauge = context.SportGauge(unavailable.props.children.props);
