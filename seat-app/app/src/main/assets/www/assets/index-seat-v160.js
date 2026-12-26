@@ -59812,12 +59812,12 @@ function sportGaugeAngleKmh(speed) {
 	}
 	return 96;
 }
-var SportGauge = import_react.memo(({ value, unit, rangeKm, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
 	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "sport-gauge",
+		className: `sport-gauge${isDayMode ? " sport-gauge-day" : ""}`,
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
@@ -59826,14 +59826,15 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, accent = "#ff3030", 
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: `/assets/sport-gauge-${part}-accent.png`, width: 1236, height: 1272 })
 					}, part))
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272 }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: 618, cy: 600, rx: 570, ry: 565, fill: isDayMode ? "#ffffff" : "#000000" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-face-accent)" }),
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
 					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272 }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-fuel-accent)" })
 					] })
 				}, index)),
