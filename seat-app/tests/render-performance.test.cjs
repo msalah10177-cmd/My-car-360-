@@ -130,4 +130,89 @@ const updateContext = {
 vm.createContext(updateContext);
 vm.runInContext(source.slice(effectStart, effectEnd), updateContext);
 assert.strictEqual(wakes, 1, "speed updates request a frame instead of rendering a duplicate");
+
+const effectsStart = source.indexOf('\t(0, import_react.useEffect)(() => {\n\t\tif (rendererRef.current) {\n\t\t\tconst targetPR');
+const effectsEnd = source.indexOf('\n\t(0, import_react.useEffect)(() => {\n\t\tif (!cameraRef.current || !controlsRef.current)', effectsStart);
+assert(effectsStart >= 0 && effectsEnd > effectsStart);
+let queued = false;
+let queuedFrames = 0;
+const effectContext = {
+  import_react: { useEffect: effect => effect() },
+  rendererRef: ref({ setPixelRatio() {}, setClearColor() {}, render() { throw new Error("effect rendered synchronously"); } }),
+  sceneRef: ref({}),
+  cameraRef: ref({}),
+  roadEnvRef: ref({ setGraphicsQuality() {}, setDayMode() {} }),
+  gridHelperRef: ref({}),
+  hemiLightRef: ref(null),
+  dirLightRef: ref(null),
+  currentModelGroupRef: ref(null),
+  wakeRenderLoopRef: ref(() => { if (!queued) { queued = true; queuedFrames++; } }),
+  window: { devicePixelRatio: 1 },
+  graphicsQuality: "quality",
+  effectiveBgColor: "#000",
+  activeWallpaperUrl: null,
+  isDayMode: false,
+  currentTheme: { ambientLightHex: "#000" },
+  customColorHex: null,
+  showGrid: true,
+  Color: class { constructor(value) { this.value = value; } },
+  applyModelQualitySettings() { throw new Error("no model is loaded"); }
+};
+vm.createContext(effectContext);
+vm.runInContext(source.slice(effectsStart, effectsEnd), effectContext);
+assert.strictEqual(queuedFrames, 1, "simultaneous graphics, background, grid and day changes share one frame");
+assert.strictEqual(effectContext.gridHelperRef.current.visible, true);
+assert.match(source, /rendererRef\.current\.setSize\(newWidth, newHeight\);\s*startRenderLoop\(\)/, "resize schedules a frame");
+assert.match(source, /renderer\.domElement\.style\.visibility = "visible";[\s\S]*?prevRafTime = resumeNow;\s*startRenderLoop\(\)/, "resume schedules a frame");
+
+const wheelStart = source.indexOf("\tlet wheelAngle = 0;", source.indexOf("function createWheelSpinController("));
+const wheelEnd = source.indexOf("\n}\nvar FRONT_DRL_ONLY_RE", wheelStart);
+assert(wheelStart >= 0 && wheelEnd > wheelStart);
+class Matrix {
+  constructor(name = "new") { this.name = name; this.calls = []; }
+  makeRotationX(value) { this.calls.push(["x", value]); return this; }
+  makeRotationY(value) { this.calls.push(["y", value]); return this; }
+  copy(value) { this.calls.push(["copy", value.name]); return this; }
+  multiply(value) { this.calls.push(["multiply", value.name]); return this; }
+  multiplyMatrices(a, b) { this.calls.push(["multiplyMatrices", a.name, b.name]); return this; }
+}
+const axle = radius => ({ radius, fromOriginMatrix: new Matrix("from"), toOriginMatrix: new Matrix("to"), combinedMatrix: new Matrix("combined") });
+const frontAxle = axle(.5);
+const rearAxle = axle(.6);
+const makeBinding = axleValue => ({
+  axle: axleValue, mesh: { matrix: new Matrix("mesh"), matrixWorldNeedsUpdate: false },
+  parentWorldInverse: new Matrix("parent"), restWorldMatrix: new Matrix("rest")
+});
+const bindings = [makeBinding(frontAxle), makeBinding(rearAxle)];
+const wheelContext = { Matrix4: Matrix, cornerAxles: new Map([[0, frontAxle], [2, rearAxle]]), bindings };
+vm.createContext(wheelContext);
+vm.runInContext(`globalThis.controller = (function() { ${source.slice(wheelStart, wheelEnd)} })();`, wheelContext);
+wheelContext.controller.update(0, .1, 0);
+assert.strictEqual(bindings[0].mesh.matrix.calls.length, 0, "stationary wheels skip matrix work");
+wheelContext.controller.update(36, .1, .2);
+assert.strictEqual(bindings[0].mesh.matrixWorldNeedsUpdate, true);
+assert.deepStrictEqual(bindings[0].mesh.matrix.calls[0], ["multiplyMatrices", "parent", "combined"]);
+assert.strictEqual(frontAxle.combinedMatrix.calls.filter(call => call[0] === "multiply").length, 3, "front wheels steer and spin");
+assert.strictEqual(rearAxle.combinedMatrix.calls.filter(call => call[0] === "multiply").length, 2, "rear wheels spin without steering");
+wheelContext.controller.reset();
+assert.deepStrictEqual(bindings[1].mesh.matrix.calls.at(-1), ["multiplyMatrices", "parent", "rest"]);
+
+const doorStart = source.indexOf("\t\t\tif (doorMarkerMaterial && (anyDoorOpen || wasAnyDoorOpen))");
+const doorEnd = source.indexOf("\n\t\t\twasAnyDoorOpen = anyDoorOpen;", doorStart);
+assert(doorStart >= 0 && doorEnd > doorStart);
+const marker = () => ({ visible: false, scale: { setScalar(value) { this.value = value; } } });
+const doorContext = {
+  doorMarkerMaterial: {}, anyDoorOpen: true, wasAnyDoorOpen: false, pulse: .5,
+  doorMarkerKeys: ["fl", "fr"], doorMarkers: { fl: marker(), fr: marker() },
+  doors: { fl: true, fr: false }, doorPartMaterials: { fl: [], fr: [] }
+};
+vm.createContext(doorContext);
+vm.runInContext(source.slice(doorStart, doorEnd), doorContext);
+assert.strictEqual(doorContext.doorMarkers.fl.visible, true);
+assert.strictEqual(doorContext.doorMarkers.fr.visible, false);
+doorContext.wasAnyDoorOpen = true;
+doorContext.anyDoorOpen = false;
+doorContext.doors.fl = false;
+vm.runInContext(source.slice(doorStart, doorEnd), doorContext);
+assert.strictEqual(doorContext.doorMarkers.fl.visible, false, "closing a door clears its marker");
 console.log("Render performance checks passed");

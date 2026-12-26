@@ -53681,7 +53681,7 @@ function createWheelSpinController(wrapper) {
 				mesh: item.mesh,
 				restWorldMatrix: item.mesh.matrixWorld.clone(),
 				parentWorldInverse,
-				cornerIndex: item.cornerIndex
+				axle
 			});
 		}
 	}
@@ -53693,6 +53693,8 @@ function createWheelSpinController(wrapper) {
 	let lastSteerAngle = 0;
 	const rotXMatrix = new Matrix4();
 	const rotYMatrix = new Matrix4();
+	const axleEntries = Array.from(cornerAxles, ([index, axle]) => ({ index, axle }));
+	const avgRadius = axleEntries[0]?.axle.radius ?? .36;
 	return {
 		wheelCount: bindings.length,
 		update(speedKmh, deltaSeconds, steerAngleRad = 0) {
@@ -53702,20 +53704,17 @@ function createWheelSpinController(wrapper) {
 			lastSteerAngle = steerAngleRad;
 			if (speedKmh > .15) {
 				const speedMetersPerSec = speedKmh / 3.6;
-				const avgRadius = cornerAxles.values().next().value?.radius ?? .36;
 				wheelAngle = (wheelAngle + speedMetersPerSec / avgRadius * deltaSeconds) % (Math.PI * 2);
 			}
 			rotXMatrix.makeRotationX(wheelAngle);
 			rotYMatrix.makeRotationY(steerAngleRad);
-			cornerAxles.forEach((axle, cornerIdx) => {
-				if ((cornerIdx === 0 || cornerIdx === 1) && Math.abs(steerAngleRad) > 2e-4) axle.combinedMatrix.copy(axle.fromOriginMatrix).multiply(rotYMatrix).multiply(rotXMatrix).multiply(axle.toOriginMatrix);
+			for (const { index, axle } of axleEntries) {
+				if ((index === 0 || index === 1) && Math.abs(steerAngleRad) > 2e-4) axle.combinedMatrix.copy(axle.fromOriginMatrix).multiply(rotYMatrix).multiply(rotXMatrix).multiply(axle.toOriginMatrix);
 				else axle.combinedMatrix.copy(axle.fromOriginMatrix).multiply(rotXMatrix).multiply(axle.toOriginMatrix);
-			});
+			}
 			for (let i = 0; i < bindings.length; i++) {
 				const b = bindings[i];
-				const axle = cornerAxles.get(b.cornerIndex);
-				if (!axle) continue;
-				b.mesh.matrix.multiplyMatrices(b.parentWorldInverse, axle.combinedMatrix).multiply(b.restWorldMatrix);
+				b.mesh.matrix.multiplyMatrices(b.parentWorldInverse, b.axle.combinedMatrix).multiply(b.restWorldMatrix);
 				b.mesh.matrixWorldNeedsUpdate = true;
 			}
 		},
@@ -54808,6 +54807,7 @@ function createCarMaintenanceAlertController(wrapper) {
 		wrapper.updateMatrixWorld(true);
 	};
 	let doorMarkers = {};
+	const doorMarkerKeys = [];
 	let isDoorInitialized = false;
 	let wasAnyDoorOpen = false;
 	let doorMarkerMaterial = null;
@@ -54877,6 +54877,7 @@ function createCarMaintenanceAlertController(wrapper) {
 			wrapper.add(marker);
 			helperMeshes.push(marker);
 			doorMarkers[key] = marker;
+			doorMarkerKeys.push(key);
 		}
 		wrapper.traverse((child) => {
 			if (!(child instanceof Mesh) || !child.geometry || child.name === "ContactShadowDisc") return;
@@ -54936,7 +54937,8 @@ function createCarMaintenanceAlertController(wrapper) {
 			if (doorMarkerMaterial && (anyDoorOpen || wasAnyDoorOpen)) {
 				doorMarkerMaterial.opacity = .45 + pulse * .5;
 				doorMarkerMaterial.emissiveIntensity = 1 + pulse * 2;
-				for (const [key, marker] of Object.entries(doorMarkers)) {
+				for (const key of doorMarkerKeys) {
+					const marker = doorMarkers[key];
 					const active = Boolean(doors[key]);
 					const doorParts = doorPartMaterials[key] || [];
 					marker.visible = active && doorParts.length === 0;
@@ -55881,7 +55883,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false, sportActiveRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
-			if (!isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
+			startRenderLoop();
 			const curSpeed = speedRef.current ?? 0;
 			const curSpeedKmh = speedUnitRef.current === "mph" ? curSpeed * 1.60934 : curSpeed;
 			if (isWelcomeIntroRef.current) {
@@ -56051,7 +56053,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				const resumeNow = performance.now();
 				lastTime = resumeNow;
 				prevRafTime = resumeNow;
-				renderer.render(scene, camera);
 				startRenderLoop();
 			}
 		});
@@ -56148,7 +56149,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		}
 		if (roadEnvRef.current) roadEnvRef.current.setGraphicsQuality(graphicsQuality);
 		if (currentModelGroupRef.current) applyModelQualitySettings(currentModelGroupRef.current, graphicsQuality);
-		if (rendererRef.current && sceneRef.current && cameraRef.current && !isSuspendedRef.current) rendererRef.current.render(sceneRef.current, cameraRef.current);
+		wakeRenderLoopRef.current?.();
 	}, [graphicsQuality]);
 	(0, import_react.useEffect)(() => {
 		if (!sceneRef.current) return;
@@ -56166,7 +56167,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			hemiLightRef.current.intensity = isDayMode ? 1.05 : .8;
 		}
 		if (dirLightRef.current) dirLightRef.current.intensity = isDayMode ? 1.15 : .94;
-		if (rendererRef.current && cameraRef.current && !isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
+		wakeRenderLoopRef.current?.();
 	}, [
 		currentTheme,
 		customColorHex,
@@ -56177,13 +56178,13 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	(0, import_react.useEffect)(() => {
 		if (gridHelperRef.current) {
 			gridHelperRef.current.visible = showGrid;
-			if (rendererRef.current && sceneRef.current && cameraRef.current && !isSuspendedRef.current) rendererRef.current.render(sceneRef.current, cameraRef.current);
+			wakeRenderLoopRef.current?.();
 		}
 	}, [showGrid]);
 	(0, import_react.useEffect)(() => {
 		if (roadEnvRef.current) {
 			roadEnvRef.current.setDayMode(isDayMode);
-			if (rendererRef.current && sceneRef.current && cameraRef.current && !isSuspendedRef.current) rendererRef.current.render(sceneRef.current, cameraRef.current);
+			wakeRenderLoopRef.current?.();
 		}
 	}, [isDayMode]);
 	(0, import_react.useEffect)(() => {
