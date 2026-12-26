@@ -55588,9 +55588,9 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
-function setInfoCameraOffset(camera, width, height, infoOpen, split = false) {
+function setInfoCameraOffset(camera, width, height, infoOpen, split = false, sportActive = false) {
 	camera.zoom = split ? 1 : 1.08;
-	const x = infoOpen && width >= height ? width * .24 : 0;
+	const x = sportActive && !split ? width * .16 : infoOpen && width >= height ? width * .24 : 0;
 	const y = split ? height * .06 : 0;
 	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
@@ -55616,7 +55616,7 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, sportActive = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
 	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit) ?? 0;
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
@@ -55644,6 +55644,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const rotationDirRef = (0, import_react.useRef)(rotationDirection);
 	const appModeRef = (0, import_react.useRef)(appMode);
 	const infoOpenRef = (0, import_react.useRef)(infoOpen);
+	const sportActiveRef = (0, import_react.useRef)(sportActive);
 	const headingRef = (0, import_react.useRef)(heading);
 	const speedRef = (0, import_react.useRef)(speed);
 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
@@ -55658,6 +55659,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	rotationDirRef.current = rotationDirection;
 	appModeRef.current = appMode;
 	infoOpenRef.current = infoOpen;
+	sportActiveRef.current = sportActive;
 	headingRef.current = heading;
 	speedRef.current = speed;
 	speedUnitRef.current = speedUnit;
@@ -55876,7 +55878,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
-			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false);
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false, sportActiveRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			if (!isSuspendedRef.current) rendererRef.current.render(scene, cameraRef.current);
@@ -56233,13 +56235,13 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		if (!cameraRef.current || !container) return;
 		const update = () => {
 			if (!cameraRef.current) return;
-			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false);
+			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false, sportActive);
 			wakeRenderLoopRef.current?.();
 		};
 		update();
 		window.addEventListener("aerodrive:window-mode", update);
 		return () => window.removeEventListener("aerodrive:window-mode", update);
-	}, [infoOpen]);
+	}, [infoOpen, sportActive]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;
 		if (isWelcomeIntroRef.current) {
@@ -57518,7 +57520,7 @@ function VehicleAlerts({ anyDoorOpen, serviceAlert, serviceReading, onDismissSer
 		]
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
@@ -57674,7 +57676,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			onToggleInfo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => { e.stopPropagation(); onToggleInfo(); },
-				title: infoOpen ? "Close vehicle info" : "Open vehicle info",
+				title: sportActive ? "Return to vehicle info" : infoOpen ? "Close vehicle info" : "Open vehicle info",
 				"aria-label": "Vehicle info",
 				"aria-pressed": infoOpen,
 				className: "hud-dock-button hud-info-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
@@ -60457,13 +60459,6 @@ function App() {
 		localStorage.setItem("aerodrive_app_mode", mode);
 		if (mode === "road") setControlsVisible(false);
 	}, []);
-	const handleToggleInfo = (0, import_react.useCallback)(() => {
-		setInfoOpen((prev) => {
-			const next = !prev;
-			localStorage.setItem("seat_info_open", String(next));
-			return next;
-		});
-	}, []);
 	const handleCarPlayShortcut = (0, import_react.useCallback)(() => {
 		if (window.AeroDriveNative?.isNativeApk?.()) window.AeroDriveNative.activateWindowShortcut();
 	}, []);
@@ -60510,6 +60505,17 @@ function App() {
 		return () => window.removeEventListener("aerodrive:window-mode", update);
 	}, []);
 	const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen;
+	const handleToggleInfo = (0, import_react.useCallback)(() => {
+		if (sportActive) {
+			setSportMode(false);
+			return;
+		}
+		setInfoOpen((prev) => {
+			const next = !prev;
+			localStorage.setItem("seat_info_open", String(next));
+			return next;
+		});
+	}, [sportActive]);
 	const weather = useWeather(speedUnit, gpsCoords, nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.outdoorTempC : null);
 	const [activeModelType, setActiveModelType] = (0, import_react.useState)("custom_glb");
 	const [customGlbBuffer, setCustomGlbBuffer] = (0, import_react.useState)(null);
@@ -60852,6 +60858,7 @@ function App() {
 				viewNonce,
 				appMode,
 				infoOpen: infoOpen && !sportActive,
+				sportActive,
 				heading,
 				gpsSpeed,
 				gpsAvailable,
@@ -60866,7 +60873,7 @@ function App() {
 				onToggleUI: handleToggleUI,
 				onLoadStatusChange: handleLoadStatusChange
 			}),
-			infoOpen && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
+			infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
 				lastOilRaw: nativeCanbus.lastOilRaw,
 				isDayMode,
@@ -60940,6 +60947,7 @@ function App() {
 				appMode,
 				onToggleAppMode: handleToggleAppMode,
 				infoOpen,
+				sportActive,
 				onToggleInfo: handleToggleInfo,
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,

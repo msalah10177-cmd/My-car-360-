@@ -167,7 +167,9 @@ assert.strictEqual(panel.props.children[1], false, "sport tab is hidden in split
 assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
 assert.match(source, /const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen/);
 assert.match(source, /infoOpen: infoOpen && !sportActive/);
+assert.match(source, /infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal.*VehicleInfoPanel/);
 assert.match(source, /sportActive && !loading && !controlsVisible && !showModelPickerModal.*SportCluster/);
+assert.match(css, /\.sport-cluster\s*\{[^}]*right:\s*8%/s);
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);
 assert([97, 98, 99, 100, 101, 107, 108, 109, 110, 111, 170].every(code => infoCodes.includes(code)));
@@ -209,6 +211,12 @@ context.setInfoCameraOffset(camera, 2000, 1200, false);
 const fullZoom = camera.zoom;
 context.setInfoCameraOffset(camera, 600, 1200, false, true);
 assert.strictEqual(fullZoom, 1.08, "full-screen is slightly closer than the original");
+context.setInfoCameraOffset(camera, 1000, 500, false, false, true);
+assert.deepStrictEqual(calls.at(-1), [1000, 500, 160, 0, 1000, 500], "sport shifts the car left");
+context.setInfoCameraOffset(camera, 500, 1000, false, true, true);
+assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, 60, 500, 1000], "split framing is unchanged");
+assert.match(source, /setInfoCameraOffset\(cameraRef\.current, newWidth, newHeight, infoOpenRef\.current, window\.__aeroFullScreen === false, sportActiveRef\.current\)/);
+assert.match(source, /\}, \[infoOpen, sportActive\]\)/);
 
 let menuOpen = true;
 let selectedView;
@@ -257,11 +265,16 @@ assert.strictEqual(menuOpen, false);
 
 const stateStart = source.indexOf('\tconst [infoOpen, setInfoOpen]');
 const stateEnd = source.indexOf("\n\tconst handleCarPlayShortcut", stateStart);
-assert(stateStart >= 0 && stateEnd > stateStart);
-function createModeState(saved) {
+const toggleStart = source.indexOf("\tconst handleToggleInfo =");
+const toggleEnd = source.indexOf("\n\tconst weather =", toggleStart);
+assert(stateStart >= 0 && stateEnd > stateStart && toggleStart >= 0 && toggleEnd > toggleStart);
+function createModeState(saved, sportActive = false) {
   const values = { ...saved };
   const states = [];
+  let sportMode = sportActive;
   const stateContext = {
+    sportActive,
+    setSportMode: value => { sportMode = value; },
     localStorage: {
       getItem: key => values[key] ?? null,
       setItem: (key, value) => { values[key] = value; }
@@ -278,9 +291,14 @@ function createModeState(saved) {
     }
   };
   vm.createContext(stateContext);
-  vm.runInContext(`(function () { ${source.slice(stateStart, stateEnd)}; this.actions = { handleToggleInfo, handleToggleAppMode, handleSelectAppMode }; }).call(this);`, stateContext);
-  return { values, states, actions: stateContext.actions };
+  vm.runInContext(`(function () { ${source.slice(stateStart, stateEnd)} ${source.slice(toggleStart, toggleEnd)}; this.actions = { handleToggleInfo, handleToggleAppMode, handleSelectAppMode }; }).call(this);`, stateContext);
+  return { values, states, actions: stateContext.actions, getSportMode: () => sportMode };
 }
+const sportState = createModeState({ seat_info_open: "true" }, true);
+sportState.actions.handleToggleInfo();
+assert.strictEqual(sportState.getSportMode(), false, "Info exits sport");
+assert.strictEqual(sportState.states[0].value, true, "Info remains open in Trip");
+assert.strictEqual(sportState.values.seat_info_open, "true");
 for (const initialMode of ["road", "showroom"]) {
   const state = createModeState({ aerodrive_app_mode: initialMode });
   state.actions.handleToggleInfo();
