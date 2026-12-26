@@ -55590,7 +55590,7 @@ function getTargetModelPosX(_mode, _view, _aspect = 1) {
 }
 function setInfoCameraOffset(camera, width, height, infoOpen, split = false, sportActive = false) {
 	camera.zoom = split ? 1 : 1.08;
-	const x = sportActive && !split ? width * .16 : infoOpen && width >= height ? width * .24 : 0;
+	const x = (infoOpen || sportActive && !split) && width >= height ? width * .24 : 0;
 	const y = split ? height * .06 : 0;
 	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
