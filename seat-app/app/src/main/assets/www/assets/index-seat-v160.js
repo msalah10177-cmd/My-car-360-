@@ -59818,10 +59818,9 @@ var SportGauge = import_react.memo(({ value, maximum, unit, rangeKm, isDayMode, 
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", title: "Estimated range relative to 640 km, not a fuel-level reading", children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", title: "Estimated range, not a fuel-level reading", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "RANGE --" : `RANGE ${Math.round(rangeKm)} KM` }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-track", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-fill", style: { width: `${(rangeFraction ?? 0) * 100}%` } }) }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "EST. / 640 KM" })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-track", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-fill", style: { width: `${(rangeFraction ?? 0) * 100}%` } }) })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": "Door, hood, or trunk open", title: "Door, hood, or trunk open", children:
@@ -60887,7 +60886,7 @@ function App() {
 			sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportCluster, {
 				gpsSpeed, gpsAvailable, speedUnit, isDayMode,
 				accent: ambientWallpaper?.enabled ? ambientWallpaper.color : customColorHex || currentTheme.accentTextColor,
-				rangeKm: knownFuelRange,
+				rangeKm: knownFuelRange ?? (isLowFuelAlert && Number.isFinite(fuelRemainingKm) ? fuelRemainingKm : null),
 				doorAlert: nativeCanbus.anyDoorOpen,
 				fuelAlert: activeFuelWarning,
 				oilAlert: isServiceAlert && !serviceAnimationDismissed,
@@ -60959,7 +60958,7 @@ function App() {
 					serviceReading,
 					onDismissService: handleDismissServiceAnimation
 				}),
-				fuelHud: !controlsVisible && !quickMenuOpen && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
+				fuelHud: !sportActive && !controlsVisible && !quickMenuOpen && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NativeCanbusHud, {
 					snapshot: nativeCanbus.snapshot,
 					isDayMode,
 					fallbackFuelRangeKm: fuelRemainingKm,

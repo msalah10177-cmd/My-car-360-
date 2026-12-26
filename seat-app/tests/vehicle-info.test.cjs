@@ -137,6 +137,9 @@ const cluster = context.SportCluster({ gpsSpeed: 120, speedUnit: "kmh", rangeKm:
 assert.strictEqual(cluster.props.children.props.value, 120);
 const gauge = context.SportGauge(cluster.props.children.props);
 assert.strictEqual(gauge.props["aria-label"], "Speed 120 KM/H");
+assert.strictEqual(gauge.props.children[2].props.children[0].props.children, "RANGE 320 KM");
+assert.strictEqual(gauge.props.children[2].props.children.length, 2, "the range shows no 640 km estimate label");
+assert.strictEqual(gauge.props.children[2].props.children[1].props.children.props.style.width, "50%");
 const needle = gauge.props.children[0].props.children.find(child => child.props?.className === "sport-gauge-needle");
 assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
 assert.strictEqual(context.sportRangeFraction(320), .5);
@@ -169,6 +172,8 @@ assert.match(source, /const sportActive = infoOpen && sportMode && sportEnabled 
 assert.match(source, /infoOpen: infoOpen && !sportActive/);
 assert.match(source, /infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal.*VehicleInfoPanel/);
 assert.match(source, /sportActive && !loading && !controlsVisible && !showModelPickerModal.*SportCluster/);
+assert.match(source, /fuelHud: !sportActive && !controlsVisible && !quickMenuOpen && !showModelPickerModal.*NativeCanbusHud/, "the separate range widget is hidden in sport only");
+assert.match(source, /rangeKm: knownFuelRange \?\? \(isLowFuelAlert && Number\.isFinite\(fuelRemainingKm\) \? fuelRemainingKm : null\)/, "the sport gauge retains the low-fuel fallback");
 assert.match(css, /\.sport-cluster\s*\{[^}]*right:\s*8%/s);
 const nativeSource = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/FytCanbusManager.kt"), "utf8");
 const infoCodes = nativeSource.match(/INFO_CODES = listOf\(([^)]+)\)/)[1].split(",").map(Number);

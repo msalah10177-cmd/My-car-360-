@@ -130,7 +130,6 @@
 }
 .sport-range-track { height: 5px; background: #707781; border-radius: 5px; overflow: hidden; }
 .sport-range-fill { height: 100%; background: var(--sport-accent); transition: width 350ms ease-out; }
-.sport-range small { font-size: .75em; }
 .sport-warnings {
   position: absolute;
   top: 69%;

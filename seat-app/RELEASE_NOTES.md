@@ -1,7 +1,7 @@
 # SEAT v1.0.91
 
 - Makes the split-screen ambient interior fill the window without the upper and lower borders. It crops the image without stretching; narrow windows may crop the sides. Full-screen artwork is unchanged.
-- Moves the car and speed gauge left in full-screen Car sport, hides the Car info panel, and returns to Trip when the dock's Info button is pressed.
+- Moves the car and speed gauge left in full-screen Car sport, hides the Car info panel and separate range widget, and returns to Trip when the dock's Info button is pressed. The range remains inside the gauge without the 640 km label.
 
 Check the image framing, lighting alignment, zone buttons and sport layout on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
