@@ -74,37 +74,19 @@
 .sport-gauge {
   position: relative;
   width: min(30vw, 48vh, 320px);
-  aspect-ratio: 1;
-  border-radius: 50%;
+  aspect-ratio: 1236 / 1272;
   color: #f8fafc;
 }
-.sport-gauge svg {
+.sport-gauge > svg {
   width: 100%;
   height: 100%;
 }
-.sport-gauge-day { color: #17212b; }
-.sport-gauge-rim { fill: #161a20; stroke: #8d929c; stroke-width: 2; }
-.sport-gauge-ring { fill: #080a0d; stroke: var(--sport-accent); stroke-width: 3; }
-.sport-gauge-face { fill: #101217; }
-.sport-gauge-day .sport-gauge-face { fill: #f2f3f4; }
-.sport-gauge-tick { stroke: currentColor; stroke-width: 1.8; }
-.sport-gauge-number, .sport-gauge-unit {
-  fill: currentColor;
-  text-anchor: middle;
-  dominant-baseline: middle;
-  font-weight: 800;
-  font-style: italic;
-  font-size: 8px;
-}
-.sport-gauge-unit { font-size: 6px; }
 .sport-gauge-needle {
-  fill: var(--sport-accent);
-  stroke: white;
-  stroke-width: .5;
-  transform-origin: 100px 100px;
+  transform-box: view-box;
+  transform-origin: 50.08% 47.17%;
   transition: transform 160ms ease-out;
 }
-.sport-gauge-hub { fill: #171a20; stroke: var(--sport-accent); stroke-width: 1.5; }
+.sport-gauge-fuel-segment { transition: opacity 350ms ease-out; }
 .sport-gauge-readout {
   position: absolute;
   top: 55%;
@@ -122,14 +104,14 @@
 .sport-range {
   position: absolute;
   top: 78%;
-  left: 29%;
-  width: 42%;
+  left: 24%;
+  width: 52%;
+  display: grid;
   text-align: center;
-  font-size: clamp(6px, .7vw, 9px);
+  font-size: clamp(8px, .8vw, 10px);
   font-weight: 800;
+  line-height: 1.1;
 }
-.sport-range-track { height: 5px; background: #707781; border-radius: 5px; overflow: hidden; }
-.sport-range-fill { height: 100%; background: var(--sport-accent); transition: width 350ms ease-out; }
 .sport-warnings {
   position: absolute;
   top: 69%;
@@ -145,9 +127,8 @@
 .sport-warnings button { color: inherit; pointer-events: auto; }
 .sport-warnings svg { display: block; width: clamp(12px, 1.4vw, 18px); height: clamp(12px, 1.4vw, 18px); margin: auto; }
 .sport-warnings button { display: inline-block; }
-.sport-gauge-day .sport-warnings { color: #92400e; }
 @media (prefers-reduced-motion: reduce) {
-  .sport-gauge-needle, .sport-range-fill { transition: none; }
+  .sport-gauge-needle, .sport-gauge-fuel-segment { transition: none; }
 }
 
 .vehicle-info-views-open {
