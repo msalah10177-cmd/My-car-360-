@@ -55317,6 +55317,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 	window.addEventListener("pointerdown", handleUserInteractionWake, { passive: true });
 	window.addEventListener("touchstart", handleUserInteractionWake, { passive: true });
 	window.addEventListener("aerodrive:scene-activity", evaluate);
+	window.addEventListener("aerodrive:screen-wake", handleResumeOrShow);
 	const initialState = computeState();
 	currentSuspendedState = initialState.suspended;
 	currentReason = initialState.reason;
@@ -55345,6 +55346,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 			window.removeEventListener("pointerdown", handleUserInteractionWake);
 			window.removeEventListener("touchstart", handleUserInteractionWake);
 			window.removeEventListener("aerodrive:scene-activity", evaluate);
+			window.removeEventListener("aerodrive:screen-wake", handleResumeOrShow);
 			syncBodyClass(false);
 		}
 	};
@@ -56057,11 +56059,18 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			}
 		});
 		suspensionControllerRef = suspensionController;
+		const handleScreenWake = () => {
+			if (isDisposed || isSuspendedRef.current) return;
+			stopRenderLoop();
+			startRenderLoop();
+		};
+		window.addEventListener("aerodrive:screen-wake", handleScreenWake);
 		isSuspendedRef.current = suspensionController.isSuspended();
 		if (!isSuspendedRef.current) startRenderLoop();
 		else renderer.domElement.style.visibility = "hidden";
 		return () => {
 			isDisposed = true;
+			window.removeEventListener("aerodrive:screen-wake", handleScreenWake);
 			wakeRenderLoopRef.current = null;
 			stopRenderLoop();
 			sceneSnapshotRef.current = captureSceneSnapshot(camera, controls, currentModelGroupRef.current, ambientSavedCamera);
@@ -58424,11 +58433,14 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
-							vehicleService && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
-								onClick: () => window.AeroDriveNative.openCanbusDiagnostics(),
+								onClick: () => {
+									if (typeof window.AeroDriveNative?.openCanbusDiagnostics === "function") window.AeroDriveNative.openCanbusDiagnostics();
+									else window.alert("CANBus diagnostics are available in the SEAT Android app.");
+								},
 								className: "w-full p-2 rounded-lg bg-zinc-900 border border-white/10 text-xs text-white cursor-pointer",
-								children: "CANBus diagnostics"
+								children: "CANBus diagnostics — capture and save report"
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",

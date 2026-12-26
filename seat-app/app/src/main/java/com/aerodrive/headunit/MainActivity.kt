@@ -21,10 +21,13 @@ import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -95,10 +98,18 @@ class MainActivity : ComponentActivity() {
     private var pendingCanbusReport: String? = null
     private var isWebReady: Boolean = false
     private var sceneActive = false
+    private var activityStarted = false
     private var reverseActive = false
     private var floatingReturnButton: View? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
+    private val screenWakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
+                recoverVisibleWebView()
+            }
+        }
+    }
     private var bleScanner: BluetoothLeScanner? = null
     private var bleScanCallback: ScanCallback? = null
     @Volatile
@@ -743,6 +754,7 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
+        registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
         applyImmersiveFullscreen()
         canbusManager.start()
         webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
@@ -758,6 +770,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        activityStarted = true
         setSceneActive(true)
     }
 
@@ -770,7 +783,7 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(retryAmbientConnection)
         removeFloatingReturnButton()
         applyImmersiveFullscreen()
-        webView.onResume()
+        recoverVisibleWebView()
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
         }
@@ -782,6 +795,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        activityStarted = false
         canbusManager.stopDiagnostics()
         setSceneActive(false)
         super.onStop()
@@ -870,6 +884,17 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun recoverVisibleWebView() {
+        if (!::webView.isInitialized || !sceneActive) return
+        webView.onResume()
+        webView.invalidate()
+        if (isWebReady) {
+            dispatchSceneActive()
+            dispatchWindowMode()
+            webView.evaluateJavascript("window.dispatchEvent(new Event('aerodrive:screen-wake'));", null)
+        }
+    }
+
     private fun windowWidthFraction(width: Int): Float {
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -879,13 +904,14 @@ class MainActivity : ComponentActivity() {
 
     private fun isFullScreenWindow(): Boolean? {
         if (!::appLayout.isInitialized) return null
+        if (appLayout.width <= 0 || appLayout.height <= 0) return null
+        if (appLayout.width <= appLayout.height || isInMultiWindowMode) return false
         val display = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return null
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         display.getRealMetrics(metrics)
         if (metrics.widthPixels <= 0 || metrics.heightPixels <= 0 || appLayout.width <= 0 || appLayout.height <= 0) return null
-        return !isInMultiWindowMode && appLayout.width >= metrics.widthPixels * 0.9f &&
-            appLayout.height >= metrics.heightPixels * 0.9f
+        return AmbientPreviewLayout.isFullScreen(appLayout.width, appLayout.height, metrics.widthPixels, metrics.heightPixels, isInMultiWindowMode)
     }
 
     private fun dispatchWindowMode() {
@@ -898,6 +924,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(screenWakeReceiver)
         closeAmbientControls(animate = false)
         bleMainHandler.removeCallbacks(ambientPreviewRefresh)
         bleMainHandler.removeCallbacks(ambientPreviewStatusTimeout)
@@ -1376,35 +1403,38 @@ class MainActivity : ComponentActivity() {
         closeButton.bringToFront()
         var previousWidth = -1
         var previousHeight = -1
+        var previousFull: Boolean? = null
         root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
             val width = right - left
             val height = bottom - top
-            if (width > 0 && height > 0) preview.setSplitArtwork(isFullScreenWindow() == false)
-            if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight)) {
+            val full = isFullScreenWindow()
+            if (width > 0 && height > 0) preview.setSplitArtwork(full == false)
+            if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight || full != previousFull)) {
                 previousWidth = width
                 previousHeight = height
+                previousFull = full
                 val panelBottom = AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))
-                val full = isFullScreenWindow() == true
-                colorTrack.setSize(0, dp(if (full) 12 else 6))
+                val isFull = full == true
+                colorTrack.setSize(0, dp(if (isFull) 12 else 6))
                 colorSlider.layoutParams = (colorSlider.layoutParams as LinearLayout.LayoutParams).apply {
-                    this.height = dp(if (full) 36 else 24)
+                    this.height = dp(if (isFull) 36 else 24)
                 }
-                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (full) 200 else 160))
+                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (isFull) 200 else 160))
                 val panelWidth = (width - dp(16)).coerceAtLeast(0)
                 for (i in 0 until toggles.childCount) {
                     val child = toggles.getChildAt(i)
-                    child.layoutParams = (child.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (full) 50 else 40) }
+                    child.layoutParams = (child.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (isFull) 50 else 40) }
                 }
                 swatchRows.forEach { row ->
                     for (i in 0 until row.childCount) {
                         val cell = row.getChildAt(i)
-                        cell.layoutParams = (cell.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (full) 34 else 28) }
+                        cell.layoutParams = (cell.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (isFull) 34 else 28) }
                     }
                 }
                 swatchDots.forEach { dot ->
                     dot.layoutParams = (dot.layoutParams as FrameLayout.LayoutParams).apply {
-                        this.width = dp(if (full) 24 else 18)
-                        this.height = dp(if (full) 24 else 18)
+                        this.width = dp(if (isFull) 24 else 18)
+                        this.height = dp(if (isFull) 24 else 18)
                     }
                 }
                 controls.measure(

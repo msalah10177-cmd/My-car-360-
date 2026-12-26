@@ -1,6 +1,10 @@
 package com.aerodrive.headunit;
 
 final class AmbientPreviewLayout {
+    static boolean isFullScreen(int width, int height, int displayWidth, int displayHeight, boolean multiWindow) {
+        return !multiWindow && width > height && width >= displayWidth * .9f && height >= displayHeight * .9f;
+    }
+
     static int panelHeight(int height, int margin, int maxHeight) {
         return Math.max(0, Math.min(maxHeight, Math.min(height * 35 / 100, height - 2 * margin)));
     }

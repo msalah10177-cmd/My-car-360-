@@ -39,8 +39,10 @@ const controller = context.createRenderSuspensionController(
 );
 const update = () => listeners.get("aerodrive:scene-activity")();
 assert.strictEqual(controller.isSuspended(), false);
+assert(listeners.has("aerodrive:screen-wake"));
 context.window.__aeroReverseActive = true;
 update();
+listeners.get("aerodrive:screen-wake")();
 assert.strictEqual(controller.getReason(), "reverse");
 assert.strictEqual(bodySuspended, false);
 context.window.__aeroSceneActive = false;
@@ -55,6 +57,7 @@ assert.strictEqual(controller.isSuspended(), false);
 assert.deepStrictEqual(changes, [[true, "reverse"], [true, "background"], [false, "active"]]);
 controller.dispose();
 assert.strictEqual(listeners.has("aerodrive:scene-activity"), false);
+assert.strictEqual(listeners.has("aerodrive:screen-wake"), false);
 
 context.window.__aeroReverseActive = true;
 const initiallyReversing = context.createRenderSuspensionController(
@@ -99,4 +102,20 @@ assert.strictEqual(canvas.style.visibility, "visible");
 assert.strictEqual(rendererContext.isSuspendedRef.current, false);
 assert.strictEqual(renders, 0, "resume schedules the next frame instead of drawing twice");
 assert.strictEqual(starts, 1);
+const wakeStart = source.indexOf("const handleScreenWake = () =>", callbackEnd);
+const wakeEnd = source.indexOf('\n\t\twindow.addEventListener("aerodrive:screen-wake", handleScreenWake);', wakeStart);
+assert(wakeStart > callbackEnd && wakeEnd > wakeStart);
+rendererContext.isDisposed = false;
+vm.runInContext(source.slice(wakeStart, wakeEnd) + "\nthis.wake = handleScreenWake;", rendererContext);
+rendererContext.wake();
+assert.strictEqual(stops, 2, "wake cancels a stale frame");
+assert.strictEqual(starts, 2, "wake schedules a fresh frame");
+rendererContext.isSuspendedRef.current = true;
+rendererContext.wake();
+assert.strictEqual(starts, 2, "wake must not bypass suspension");
+const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+assert(activity.includes("intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive") &&
+  activity.includes("registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))") &&
+  activity.includes("unregisterReceiver(screenWakeReceiver)") &&
+  activity.includes("window.dispatchEvent(new Event('aerodrive:screen-wake'))"), "screen wake is handled only while the scene is active");
 console.log("Renderer suspension checks passed");

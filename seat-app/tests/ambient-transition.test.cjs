@@ -22,11 +22,11 @@ assert(interior.includes('assets.open("ambient-interior-portrait.png")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
   interior.includes("canvas.drawPath(path, lightPaint)") &&
-  activity.includes("preview.setSplitArtwork(isFullScreenWindow() == false)") &&
+  activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "split artwork and its lighting are independent of full-screen artwork and zone selectors follow the image");
-assert(activity.includes("colorTrack.setSize(0, dp(if (full) 12 else 6))") &&
-  activity.includes("this.height = dp(if (full) 36 else 24)"),
+assert(activity.includes("colorTrack.setSize(0, dp(if (isFull) 12 else 6))") &&
+  activity.includes("this.height = dp(if (isFull) 36 else 24)"),
   "only full screen enlarges the hue slider");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
 assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
@@ -36,7 +36,7 @@ assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&
   activity.includes("root.height - panelBottom - panelHeight - dp(40)"), "zone selectors remain above the raised bar and both floor selectors control zone 2");
 assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))") &&
-  activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (full) 200 else 160))") &&
+  activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (isFull) 200 else 160))") &&
   activity.includes("AmbientPreviewLayout.contentScale(panelHeight, contentHeight)") &&
   activity.includes("this.height = contentHeight") &&
   activity.includes("controls.scaleX = scale") && activity.includes("controls.scaleY = scale") &&
