@@ -67,17 +67,9 @@
   position: absolute;
   z-index: 24;
   top: 50%;
-  right: 2%;
+  right: 8%;
   transform: translateY(-50%);
   pointer-events: none;
-}
-.vehicle-info.vehicle-info-sport {
-  top: max(20%, 120px);
-  bottom: auto;
-  right: 50%;
-  width: auto;
-  transform: translateX(50%);
-  align-items: center;
 }
 .sport-gauge {
   position: relative;
