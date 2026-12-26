@@ -3,6 +3,7 @@
 - Bundles the supplied Ibiza GLB unchanged, without merging meshes. It loads automatically when no model is saved and can be selected in model settings; an existing saved car remains selected.
 - The app uses its existing model rendering, wheel and alarm processing. No additional model-specific FPS improvement is claimed; verify appearance, wheels and alarm highlighting on the head unit.
 - Adds opt-in CANBus diagnostics in Headunit settings. While parked, mark each test, then save a text report through Android's file picker for upload. It records raw FYT update codes 0–255 and 1000–1100 for up to three minutes; values are not identified signals and may be throttled or unavailable. String values are omitted, but review the report for sensitive information before sharing. It does not send vehicle commands and may temporarily affect performance.
+- Uses a portrait adaptation of the supplied photo in split-screen ambient view, filling the window without stretching. Other window proportions may crop the image. Full-screen artwork is unchanged. Check lighting alignment and framing on the head unit.
 
 An uninstall or clearing app data removes saved choices, but the bundled Ibiza remains available after reinstalling. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
