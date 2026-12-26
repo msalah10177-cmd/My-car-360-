@@ -1,4 +1,11 @@
-# SEAT v1.0.95
+# SEAT v1.0.96
+
+- Removes the black sport-gauge background and colors the formerly red artwork, needle and range segments to match the selected wallpaper or linked ambient color.
+- Removes CANBus diagnostic capture and its settings controls. Normal CANBus vehicle readings remain available.
+
+Verify gauge contrast, colors, readings and warnings on the head unit. The long-sleep wake hang's cause remains unconfirmed. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.95
 
 - Uses the supplied red sport-gauge artwork with an animated speed needle. The printed scale remains in km/h when the digital readout is switched to mph.
 - Animates the gauge's fuel-shaped segments from estimated range relative to 640 km, not a fuel-level sensor. The gauge shows the remaining range and leaves the segments unlit when range is unavailable.
@@ -8,14 +15,12 @@ Verify the gauge, readings, warnings and long-sleep wake recovery on the head un
 ## Previous: v1.0.94
 
 - Treats a narrow portrait-shaped app window as split-screen even if the head unit reports window-sized display metrics. The portrait ambient artwork fills the target window without stretching; check door lighting alignment on the head unit.
-- Makes CANBus diagnostics visible at the top of Settings → Headunit. Capture and save a report only while safely parked.
 - Resumes the visible WebView and reschedules its renderer on screen wake or app resume without reloading. The cause of the reported long-sleep hang is not confirmed; verify this recovery on the head unit.
 
 ## Previous: v1.0.93
 
 - Bundles the supplied Ibiza GLB unchanged, without merging meshes. It loads automatically when no model is saved and can be selected in model settings; an existing saved car remains selected.
 - The app uses its existing model rendering, wheel and alarm processing. No additional model-specific FPS improvement is claimed; verify appearance, wheels and alarm highlighting on the head unit.
-- Adds opt-in CANBus diagnostics in Headunit settings. While parked, mark each test, then save a text report through Android's file picker for upload. It records raw FYT update codes 0–255 and 1000–1100 for up to three minutes; values are not identified signals and may be throttled or unavailable. String values are omitted, but review the report for sensitive information before sharing. It does not send vehicle commands and may temporarily affect performance.
 - Uses a portrait adaptation of the supplied photo in split-screen ambient view, filling the window without stretching. Other window proportions may crop the image. Full-screen artwork is unchanged. Check lighting alignment and framing on the head unit.
 
 An uninstall or clearing app data removes saved choices, but the bundled Ibiza remains available after reinstalling. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
