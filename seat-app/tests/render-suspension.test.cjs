@@ -97,6 +97,6 @@ assert.strictEqual(renders, 0);
 rendererCallback(false, "active");
 assert.strictEqual(canvas.style.visibility, "visible");
 assert.strictEqual(rendererContext.isSuspendedRef.current, false);
-assert.strictEqual(renders, 1);
+assert.strictEqual(renders, 0, "resume schedules the next frame instead of drawing twice");
 assert.strictEqual(starts, 1);
 console.log("Renderer suspension checks passed");

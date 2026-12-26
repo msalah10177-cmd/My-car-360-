@@ -1,4 +1,11 @@
-# SEAT v1.0.91
+# SEAT v1.0.92
+
+- Combines simultaneous scene updates into scheduled frames instead of drawing extra frames immediately. Streamlines repeated wheel and door-alert work without changing graphics settings or merging model parts.
+- Live speed, warnings, animations and model quality are retained. The effect on FPS depends on the head unit and model and has not been measured on the device.
+
+Check model rendering, wheel movement, alerts, split-screen and FPS on the head unit. Verify speed against the vehicle display with a passenger. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.91
 
 - Makes the split-screen ambient interior fill the window without the upper and lower borders. It crops the image without stretching; narrow windows may crop the sides. Full-screen artwork is unchanged.
 - Uses the Car info framing for the car in full-screen Car sport and moves the speed gauge left; hides the Car info panel and separate range widget; and returns to Trip when the dock's Info button is pressed. The range remains inside the gauge without the 640 km label.
