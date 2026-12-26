@@ -5,6 +5,8 @@ const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+const ambientControls = activity.slice(activity.indexOf("private fun showAmbientLightControls()"), activity.indexOf("private fun closeAmbientControls("));
+assert(ambientControls.length > 0);
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
 assert(interior.includes("AmbientPreviewLayout.bounds(width, height, imageWidth, imageHeight, true)") &&
   interior.includes("Rect(0, 320, 1536, 1280)") &&
@@ -35,7 +37,7 @@ assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56)
   activity.includes("controls.scaleX = scale") && activity.includes("controls.scaleY = scale") &&
   activity.includes("this.width = panelWidth") &&
   activity.includes("this.height = panelHeight") &&
-  !activity.includes("ScrollView(this)") &&
+  !ambientControls.includes("ScrollView(this)") &&
   !activity.includes("zoneChoiceButtons") && !activity.includes('text = "Change controller"'),
   "raised bottom bar scales its controls to fit without scrolling");
 assert(activity.includes("syncPreviewFromPreferences()") &&

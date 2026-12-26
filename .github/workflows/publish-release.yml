@@ -37,6 +37,7 @@ jobs:
           node tests/ambient-warning.test.cjs
           node tests/scene-lifecycle.test.cjs
           node tests/bundled-ibiza.test.cjs
+          node tests/canbus-diagnostics.test.cjs
           node tests/render-suspension.test.cjs
           node tests/render-performance.test.cjs
           node tests/door-alert-position.test.cjs
@@ -44,9 +45,10 @@ jobs:
           node tests/launcher-gesture.test.cjs
           node tests/vehicle-info.test.cjs
           mkdir -p "$RUNNER_TEMP/ambient-warning-test"
-          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java app/src/main/java/com/aerodrive/headunit/SnapshotTiming.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java
+          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/AmbientWarningGate.java app/src/main/java/com/aerodrive/headunit/AmbientControllerStatus.java app/src/main/java/com/aerodrive/headunit/OilServiceReading.java app/src/main/java/com/aerodrive/headunit/VehicleSpeedReading.java app/src/main/java/com/aerodrive/headunit/SnapshotTiming.java app/src/main/java/com/aerodrive/headunit/AmbientPreviewLayout.java app/src/main/java/com/aerodrive/headunit/CanbusDiagnosticRecorder.java tests/AmbientWarningGateTest.java tests/AmbientPreviewLayoutTest.java tests/CanbusDiagnosticRecorderTest.java
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientWarningGateTest
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientPreviewLayoutTest
+          java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.CanbusDiagnosticRecorderTest
 
       - name: Build debug APK
         working-directory: seat-app
