@@ -59809,47 +59809,43 @@ function formatFactoryService(raw) {
 function sportRangeFraction(rangeKm) {
 	return Number.isFinite(rangeKm) && rangeKm >= 0 ? Math.min(1, rangeKm / 640) : null;
 }
-var SportGauge = import_react.memo(({ value, maximum, unit, rangeKm, isDayMode, accent, doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
-	const angle = -135 + Math.min(maximum, Math.max(0, value ?? 0)) / maximum * 270;
-	const tickCount = maximum / 10;
-	const ticks = Array.from({ length: tickCount + 1 }, (_, i) => {
-		const rotation = -135 + i * 270 / tickCount;
-		const major = i % 2 === 0;
-		const radians = rotation * Math.PI / 180;
-		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("line", { x1: 100, y1: 12, x2: 100, y2: major ? 21 : 17, transform: `rotate(${rotation} 100 100)`, className: "sport-gauge-tick" }),
-			major && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", { x: 100 + Math.sin(radians) * 68, y: 100 - Math.cos(radians) * 68, className: "sport-gauge-number", children: i * 10 })
-		] }, i);
-	});
+function sportGaugeAngleKmh(speed) {
+	const marks = [[0, -135], [20, -112], [40, -89], [60, -64], [80, -39.4], [120, 0], [150, 33], [180, 62], [210, 83], [240, 96]];
+	const kmh = Math.max(0, Math.min(240, speed));
+	for (let i = 1; i < marks.length; i++) {
+		const [upperSpeed, upperAngle] = marks[i];
+		if (kmh <= upperSpeed) {
+			const [lowerSpeed, lowerAngle] = marks[i - 1];
+			return lowerAngle + (upperAngle - lowerAngle) * (kmh - lowerSpeed) / (upperSpeed - lowerSpeed);
+		}
+	}
+	return 96;
+}
+var SportGauge = import_react.memo(({ value, unit, rangeKm, doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
+	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `sport-gauge ${isDayMode ? "sport-gauge-day" : "sport-gauge-night"}`,
-		style: { "--sport-accent": accent || "#ff2525" },
+		className: "sport-gauge",
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 200 200", "aria-hidden": "true", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pattern", {
-					id: "sport-honeycomb", width: 7, height: 6, patternUnits: "userSpaceOnUse",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M1 0h3l2 3-2 3H1L-1 3Z", fill: "none", stroke: "currentColor", strokeWidth: ".5" })
-				}) }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 98, className: "sport-gauge-rim" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 94, className: "sport-gauge-ring" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 90, className: "sport-gauge-face" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 55, fill: "url(#sport-honeycomb)", opacity: ".15" }),
-				...ticks,
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", { x: 100, y: 51, className: "sport-gauge-unit", children: unit }),
-				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "sport-gauge-needle", d: "M 96 103 L 99 30 L 101 30 L 104 103 Z", style: { transform: `rotate(${angle}deg)` } }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 100, cy: 100, r: 9, className: "sport-gauge-hub" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/seat-logo.svg", x: 94, y: 95, width: 12, height: 10 })
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272 }),
+				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
+					className: "sport-gauge-fuel-segment",
+					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272 })
+				}, index)),
+				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` } })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", title: "Estimated range, not a fuel-level reading", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "RANGE --" : `RANGE ${Math.round(rangeKm)} KM` }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-track", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range-fill", style: { width: `${(rangeFraction ?? 0) * 100}%` } }) })
-			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range", title: "Range segments are estimated relative to 640 km, not a fuel-level reading", children:
+				rangeFraction == null ? "RANGE --" : `RANGE ${Math.round(rangeKm)} KM`
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": "Door, hood, or trunk open", title: "Door, hood, or trunk open", children:
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
@@ -59866,7 +59862,7 @@ var SportGauge = import_react.memo(({ value, maximum, unit, rangeKm, isDayMode, 
 var SportCluster = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit, ...gaugeProps }) => {
 	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-cluster", children:
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGauge, { ...gaugeProps, value: speed, maximum: speedUnit === "mph" ? 160 : 240, unit: speedUnit === "mph" ? "MPH" : "KM/H" })
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGauge, { ...gaugeProps, value: speed, unit: speedUnit === "mph" ? "MPH" : "KM/H" })
 	});
 });
 var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm, sportMode = false, onSportMode, sportEnabled = true }) => {

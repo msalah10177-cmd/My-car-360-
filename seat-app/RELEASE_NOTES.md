@@ -1,4 +1,11 @@
-# SEAT v1.0.94
+# SEAT v1.0.95
+
+- Uses the supplied red sport-gauge artwork with an animated speed needle. The printed scale remains in km/h when the digital readout is switched to mph.
+- Animates the gauge's fuel-shaped segments from estimated range relative to 640 km, not a fuel-level sensor. The gauge shows the remaining range and leaves the segments unlit when range is unavailable.
+
+Verify the gauge, readings, warnings and long-sleep wake recovery on the head unit. The wake-up hang's cause is not confirmed.
+
+## Previous: v1.0.94
 
 - Treats a narrow portrait-shaped app window as split-screen even if the head unit reports window-sized display metrics. The portrait ambient artwork fills the target window without stretching; check door lighting alignment on the head unit.
 - Makes CANBus diagnostics visible at the top of Settings → Headunit. Capture and save a report only while safely parked.
