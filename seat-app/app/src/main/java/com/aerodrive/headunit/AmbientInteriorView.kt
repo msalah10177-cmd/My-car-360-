@@ -16,9 +16,9 @@ import android.view.View
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
-    private val splitBase by lazy { context.assets.open("ambient-interior.jpg").use { BitmapFactory.decodeStream(it) } }
+    private val splitBase by lazy { context.assets.open("ambient-interior-portrait.png").use { BitmapFactory.decodeStream(it) } }
     private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
-    private val splitSource = Rect(0, 320, 1536, 1280)
+    private val splitSource = Rect(0, 0, 984, 1598)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -26,13 +26,13 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         strokeJoin = Paint.Join.ROUND
     }
     private val doorLights = Path().apply {
-        moveTo(190f, 809f); cubicTo(260f, 781f, 341f, 747f, 411f, 735f)
-        moveTo(716f, 691f); cubicTo(830f, 690f, 964f, 694f, 1082f, 686f)
-        moveTo(1122f, 730f); cubicTo(1194f, 744f, 1277f, 779f, 1345f, 807f)
+        moveTo(100f, 750f); cubicTo(140f, 730f, 190f, 712f, 230f, 704f)
+        moveTo(440f, 669f); cubicTo(520f, 670f, 630f, 670f, 710f, 668f)
+        moveTo(754f, 704f); cubicTo(794f, 712f, 844f, 730f, 884f, 750f)
     }
     private val floorLights = Path().apply {
-        moveTo(537f, 883f); cubicTo(579f, 895f, 628f, 899f, 683f, 892f)
-        moveTo(849f, 893f); cubicTo(906f, 899f, 956f, 895f, 998f, 882f)
+        moveTo(336f, 791f); cubicTo(365f, 797f, 398f, 798f, 430f, 793f)
+        moveTo(554f, 793f); cubicTo(586f, 798f, 619f, 797f, 648f, 791f)
     }
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
@@ -122,10 +122,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
 
     fun imageBounds(): RectF {
-        val base = if (isSplitArtwork) splitBase else nightBase
-        val imageWidth = if (isSplitArtwork) splitSource.width() else base.width
-        val imageHeight = if (isSplitArtwork) splitSource.height() else base.height
-        val bounds = AmbientPreviewLayout.bounds(width, height, imageWidth, imageHeight, true)
+        val bounds = if (isSplitArtwork) AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), true)
+            else AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
     }
 
@@ -163,10 +161,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             val path = if (zone == 0) doorLights else floorLights
             val intensity = warningChannel?.let { it / 255f } ?: (intensities[zone] * breathingFactor)
             lightPaint.color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
-            lightPaint.strokeWidth = 18f
+            lightPaint.strokeWidth = 12f
             lightPaint.alpha = (intensity * 45).toInt().coerceIn(0, 255)
             canvas.drawPath(path, lightPaint)
-            lightPaint.strokeWidth = 4f
+            lightPaint.strokeWidth = 3f
             lightPaint.alpha = (intensity * 210).toInt().coerceIn(0, 255)
             canvas.drawPath(path, lightPaint)
         }

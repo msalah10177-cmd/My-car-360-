@@ -6,9 +6,9 @@ public class AmbientPreviewLayoutTest {
         checkCover(700, 1200);
         checkCover(1200, 600);
         checkCover(830, 1200);
-        checkSplitCover(640, 720);
-        checkSplitCover(1280, 720);
-        checkSplitCover(400, 900);
+        checkSplitFill(740, 1200);
+        checkSplitFill(700, 1200);
+        checkSplitFill(830, 1200);
         checkPanel(1200, 8, 160, 160);
         checkPanel(500, 8, 160, 160);
         checkPanel(300, 8, 160, 105);
@@ -59,16 +59,18 @@ public class AmbientPreviewLayoutTest {
             throw new AssertionError("Preview must preserve its aspect ratio");
     }
 
-    private static void checkSplitCover(int width, int height) {
-        float[] bounds = AmbientPreviewLayout.bounds(width, height, 1536, 960, true);
+    private static void checkSplitFill(int width, int height) {
+        float[] bounds = AmbientPreviewLayout.bounds(width, height, 984, 1598, true);
         if (bounds[0] > .01f || bounds[1] > .01f || bounds[2] < width - .01f || bounds[3] < height - .01f)
-            throw new AssertionError("Cropped split image must fill the window without borders");
-        if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 1.6f) > .0001f)
-            throw new AssertionError("Cropped split image must not stretch");
-        float doorY = bounds[1] + (707f - 320f) / 960f * (bounds[3] - bounds[1]);
-        float selectorY = bounds[1] + .403f * (bounds[3] - bounds[1]);
-        if (Math.abs(doorY - selectorY) > 1f)
-            throw new AssertionError("Zone selector must track the cropped artwork");
+            throw new AssertionError("Split image must fill the window");
+        if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 984f / 1598f) > .0001f)
+            throw new AssertionError("Split image must retain its proportions");
+        float leftDoorX = bounds[0] + 100f / 984f * (bounds[2] - bounds[0]);
+        float rightDoorX = bounds[0] + 884f / 984f * (bounds[2] - bounds[0]);
+        float dashboardY = bounds[1] + 669f / 1598f * (bounds[3] - bounds[1]);
+        float selectorY = bounds[1] + .419f * (bounds[3] - bounds[1]);
+        if (leftDoorX <= 0 || rightDoorX >= width || Math.abs(dashboardY - selectorY) > 1f)
+            throw new AssertionError("Doors and dashboard must remain visible and selectors track the image");
     }
 
     private static void checkFit(int width, int height) {

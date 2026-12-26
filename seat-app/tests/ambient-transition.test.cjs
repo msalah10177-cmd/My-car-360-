@@ -8,12 +8,17 @@ const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 const ambientControls = activity.slice(activity.indexOf("private fun showAmbientLightControls()"), activity.indexOf("private fun closeAmbientControls("));
 assert(ambientControls.length > 0);
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, imageWidth, imageHeight, true)") &&
-  interior.includes("Rect(0, 320, 1536, 1280)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), true)") &&
+  interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
+  interior.includes("Rect(0, 0, 984, 1598)") &&
   interior.includes("canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)") &&
+  interior.includes("canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())") &&
   interior.includes("canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())"),
-  "split fills the window with the cropped interior and aligns lighting to its source");
-assert(interior.includes('assets.open("ambient-interior.jpg")') &&
+  "split covers the panel proportionally and aligns lighting to its source without changing full-screen framing");
+const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-interior-portrait.png"));
+assert.strictEqual(splitImage.readUInt32BE(16), 984);
+assert.strictEqual(splitImage.readUInt32BE(20), 1598);
+assert(interior.includes('assets.open("ambient-interior-portrait.png")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
   interior.includes("canvas.drawPath(path, lightPaint)") &&
