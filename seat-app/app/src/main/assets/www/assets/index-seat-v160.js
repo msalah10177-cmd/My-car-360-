@@ -55102,15 +55102,8 @@ function createRenderSuspensionController(targetElement, onChange) {
 	let isLifecycleFrozen = false;
 	let isElementIntersecting = true;
 	let isElementZeroSize = false;
-	let isGpuContended = false;
 	let currentSuspendedState = false;
 	let currentReason = "active";
-	const createdAtMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-	let consecutiveSlowFrames = 0;
-	let gpuProbeTimerId = null;
-	let gpuProbeRafId1 = 0;
-	let gpuProbeRafId2 = 0;
-	let consecutiveHealthyProbes = 0;
 	const computeState = () => {
 		if (window.__aeroReverseActive === true) return {
 			suspended: true,
@@ -55119,10 +55112,6 @@ function createRenderSuspensionController(targetElement, onChange) {
 		if (window.__aeroSceneActive === false) return {
 			suspended: true,
 			reason: "background"
-		};
-		if (isGpuContended) return {
-			suspended: true,
-			reason: "gpu_contention"
 		};
 		if (!isElementIntersecting || isElementZeroSize) return {
 			suspended: true,
@@ -55135,21 +55124,6 @@ function createRenderSuspensionController(targetElement, onChange) {
 	};
 	const syncBodyClass = (suspended) => {
 		if (typeof document !== "undefined" && document.body) document.body.classList.toggle("render-suspended", suspended);
-	};
-	const stopGpuRecoveryProbe = () => {
-		if (gpuProbeTimerId !== null) {
-			window.clearTimeout(gpuProbeTimerId);
-			gpuProbeTimerId = null;
-		}
-		if (gpuProbeRafId1 !== 0) {
-			cancelAnimationFrame(gpuProbeRafId1);
-			gpuProbeRafId1 = 0;
-		}
-		if (gpuProbeRafId2 !== 0) {
-			cancelAnimationFrame(gpuProbeRafId2);
-			gpuProbeRafId2 = 0;
-		}
-		consecutiveHealthyProbes = 0;
 	};
 	const evaluate = () => {
 		if (targetElement) {
@@ -55165,57 +55139,10 @@ function createRenderSuspensionController(targetElement, onChange) {
 			onChange(currentSuspendedState, currentReason);
 		}
 	};
-	const scheduleGpuRecoveryProbe = () => {
-		stopGpuRecoveryProbe();
-		if (!isGpuContended) return;
-		const runProbe = () => {
-			gpuProbeTimerId = null;
-			if (!isGpuContended || isPageHidden) return;
-			gpuProbeRafId1 = requestAnimationFrame((t1) => {
-				gpuProbeRafId1 = 0;
-				gpuProbeRafId2 = requestAnimationFrame((t2) => {
-					gpuProbeRafId2 = 0;
-					if (!isGpuContended) return;
-					const vsyncGapMs = t2 - t1;
-					if (vsyncGapMs > 0 && vsyncGapMs < 46) {
-						consecutiveHealthyProbes++;
-						if (consecutiveHealthyProbes >= 2) {
-							isGpuContended = false;
-							consecutiveSlowFrames = 0;
-							stopGpuRecoveryProbe();
-							evaluate();
-							return;
-						}
-						gpuProbeTimerId = window.setTimeout(runProbe, 350);
-					} else {
-						consecutiveHealthyProbes = 0;
-						gpuProbeTimerId = window.setTimeout(runProbe, 750);
-					}
-				});
-			});
-		};
-		gpuProbeTimerId = window.setTimeout(runProbe, 1200);
-	};
-	const reportFrameMetrics = (frameGapMs, renderDurationMs) => {
-		if (currentSuspendedState) return;
-		if ((typeof performance !== "undefined" ? performance.now() : Date.now()) - createdAtMs < 3500) return;
-		if (frameGapMs > 125 || renderDurationMs > 45) {
-			consecutiveSlowFrames++;
-			if (consecutiveSlowFrames >= 5) {
-				isGpuContended = true;
-				consecutiveSlowFrames = 0;
-				evaluate();
-				scheduleGpuRecoveryProbe();
-			}
-		} else if (consecutiveSlowFrames > 0) consecutiveSlowFrames = Math.max(0, consecutiveSlowFrames - 1);
-	};
 	const handleVisibilityChange = () => {
 		isPageHidden = isDocHidden();
 		if (!isPageHidden) {
 			isLifecycleFrozen = false;
-			isGpuContended = false;
-			consecutiveSlowFrames = 0;
-			stopGpuRecoveryProbe();
 		}
 		evaluate();
 	};
@@ -55235,19 +55162,13 @@ function createRenderSuspensionController(targetElement, onChange) {
 		lastPolledHasFocus = true;
 		isWindowBlurred = false;
 		isLifecycleFrozen = false;
-		isGpuContended = false;
-		consecutiveSlowFrames = 0;
-		stopGpuRecoveryProbe();
 		isPageHidden = isDocHidden();
 		evaluate();
 	};
 	const handleUserInteractionWake = () => {
-		if (isWindowBlurred || isLifecycleFrozen || isGpuContended) {
+		if (isWindowBlurred || isLifecycleFrozen) {
 			isWindowBlurred = false;
 			isLifecycleFrozen = false;
-			isGpuContended = false;
-			consecutiveSlowFrames = 0;
-			stopGpuRecoveryProbe();
 			isPageHidden = isDocHidden();
 			evaluate();
 		}
@@ -55258,10 +55179,12 @@ function createRenderSuspensionController(targetElement, onChange) {
 	};
 	const handleResumeOrShow = () => {
 		isLifecycleFrozen = false;
-		isGpuContended = false;
-		consecutiveSlowFrames = 0;
-		stopGpuRecoveryProbe();
 		isPageHidden = isDocHidden();
+		if (targetElement && typeof targetElement.getBoundingClientRect === "function") {
+			const rect = targetElement.getBoundingClientRect();
+			isElementIntersecting = rect.right > 0 && rect.bottom > 0 &&
+				rect.left < window.innerWidth && rect.top < window.innerHeight;
+		}
 		if (hasDocFocus()) {
 			lastPolledHasFocus = true;
 			isWindowBlurred = false;
@@ -55282,9 +55205,6 @@ function createRenderSuspensionController(targetElement, onChange) {
 			else {
 				isWindowBlurred = false;
 				isLifecycleFrozen = false;
-				isGpuContended = false;
-				consecutiveSlowFrames = 0;
-				stopGpuRecoveryProbe();
 			}
 			evaluate();
 		}
@@ -55325,9 +55245,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 	return {
 		isSuspended: () => currentSuspendedState,
 		getReason: () => currentReason,
-		reportFrameMetrics,
 		dispose: () => {
-			stopGpuRecoveryProbe();
 			if (focusWatchdogIntervalId !== null) window.clearInterval(focusWatchdogIntervalId);
 			if (intersectionObserver) {
 				intersectionObserver.disconnect();
@@ -55621,7 +55539,7 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	controls.target.fromArray(view.target);
 }
 var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, sportActive = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
-	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit) ?? 0;
+	const initialSpeed = selectDisplaySpeed(null, gpsSpeed, gpsAvailable, speedUnit) ?? 0;
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
 	graphicsQualityRef.current = graphicsQuality;
@@ -55635,7 +55553,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const wheelControllerRef = (0, import_react.useRef)(null);
 	const carLightsControllerRef = (0, import_react.useRef)(null);
 	const carMaintenanceControllerRef = (0, import_react.useRef)(null);
-	const prevSpeedKmhRef = (0, import_react.useRef)(speedUnit === "mph" ? (speed ?? 0) * 1.60934 : speed ?? 0);
+	const prevSpeedKmhRef = (0, import_react.useRef)(speedUnit === "mph" ? initialSpeed * 1.60934 : initialSpeed);
 	const brakeHoldUntilRef = (0, import_react.useRef)(0);
 	const gridHelperRef = (0, import_react.useRef)(null);
 	const shadowDiscRef = (0, import_react.useRef)(null);
@@ -55650,7 +55568,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const infoOpenRef = (0, import_react.useRef)(infoOpen);
 	const sportActiveRef = (0, import_react.useRef)(sportActive);
 	const headingRef = (0, import_react.useRef)(heading);
-	const speedRef = (0, import_react.useRef)(speed);
+	const speedRef = (0, import_react.useRef)(initialSpeed);
 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
 	const isDayModeRef = (0, import_react.useRef)(isDayMode);
 	const lowFuelAlertRef = (0, import_react.useRef)(lowFuelAlert);
@@ -55665,15 +55583,15 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	infoOpenRef.current = infoOpen;
 	sportActiveRef.current = sportActive;
 	headingRef.current = heading;
-	speedRef.current = speed;
 	speedUnitRef.current = speedUnit;
 	isDayModeRef.current = isDayMode;
 	lowFuelAlertRef.current = lowFuelAlert;
 	serviceAlertRef.current = serviceAlert;
 	doorStatesRef.current = doorStates;
 	activeViewRef.current = activeView;
+	useSceneVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit, speedRef, prevSpeedKmhRef, brakeHoldUntilRef, wakeRenderLoopRef);
 	const initialAspect = typeof window !== "undefined" && window.innerHeight > 0 ? window.innerWidth / window.innerHeight : 1.77;
-	const initialCamConfig = getTargetCameraConfig(appMode, activeView, initialAspect, speedUnit === "mph" ? speed * 1.60934 : speed);
+	const initialCamConfig = getTargetCameraConfig(appMode, activeView, initialAspect, speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current);
 	const targetCameraPosRef = (0, import_react.useRef)(initialCamConfig.pos.clone());
 	const targetLookAtRef = (0, import_react.useRef)(initialCamConfig.lookAt.clone());
 	const targetModelRotationYRef = (0, import_react.useRef)(0);
@@ -55780,7 +55698,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let isLoopRunning = false;
 		let isDisposed = false;
 		let lastTime = performance.now();
-		let prevRafTime = performance.now();
 		let frameCount = 0;
 		let lastFpsUpdate = performance.now();
 		const WELCOME_START_Z = -14;
@@ -55797,7 +55714,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			isLoopRunning = true;
 			const now = performance.now();
 			lastTime = now;
-			prevRafTime = now;
 			lastFpsUpdate = now;
 			frameCount = 0;
 			animationFrameId = requestAnimationFrame(animate);
@@ -56021,11 +55937,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				hasActiveAnimation = true;
 				controls.update();
 			}
-			const renderStartMs = performance.now();
 			renderer.render(scene, camera);
-			const renderDurationMs = performance.now() - renderStartMs;
-			const rawFrameGapMs = currentTime - prevRafTime;
-			prevRafTime = currentTime;
 			frameCount++;
 			const elapsedFpsMs = currentTime - lastFpsUpdate;
 			if (elapsedFpsMs >= 1e3) {
@@ -56034,7 +55946,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				frameCount = 0;
 				lastFpsUpdate = currentTime;
 			}
-			if (suspensionControllerRef) suspensionControllerRef.reportFrameMetrics(rawFrameGapMs, renderDurationMs);
 			if (!isSuspendedRef.current && hasActiveAnimation) animationFrameId = requestAnimationFrame(animate);
 			else {
 				animationFrameId = 0;
@@ -56049,12 +55960,11 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				try {
 					renderer.getContext().flush();
 				} catch {}
-				if (reason === "reverse" || reason === "background" || reason === "hidden" || reason === "lifecycle" || reason === "gpu_contention" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
+				if (reason === "reverse" || reason === "background" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
 			} else {
 				renderer.domElement.style.visibility = "visible";
 				const resumeNow = performance.now();
 				lastTime = resumeNow;
-				prevRafTime = resumeNow;
 				startRenderLoop();
 			}
 		});
@@ -56065,12 +55975,14 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			startRenderLoop();
 		};
 		window.addEventListener("aerodrive:screen-wake", handleScreenWake);
+		renderer.domElement.addEventListener("webglcontextrestored", handleScreenWake);
 		isSuspendedRef.current = suspensionController.isSuspended();
 		if (!isSuspendedRef.current) startRenderLoop();
 		else renderer.domElement.style.visibility = "hidden";
 		return () => {
 			isDisposed = true;
 			window.removeEventListener("aerodrive:screen-wake", handleScreenWake);
+			renderer.domElement.removeEventListener("webglcontextrestored", handleScreenWake);
 			wakeRenderLoopRef.current = null;
 			stopRenderLoop();
 			sceneSnapshotRef.current = captureSceneSnapshot(camera, controls, currentModelGroupRef.current, ambientSavedCamera);
@@ -56128,19 +56040,13 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		};
 	}, []);
 	(0, import_react.useEffect)(() => {
-		const curSpeedKmh = speedUnit === "mph" ? (speed ?? 0) * 1.60934 : speed ?? 0;
-		const prevSpeedKmh = prevSpeedKmhRef.current;
-		prevSpeedKmhRef.current = curSpeedKmh;
+		const curSpeedKmh = speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current;
 		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-		if (curSpeedKmh < prevSpeedKmh - .15) {
-			brakeHoldUntilRef.current = nowMs + 1300;
-		}
 		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05);
 		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
 		wakeRenderLoopRef.current?.();
 	}, [
 		autoRotate,
-		speed,
 		speedUnit,
 		appMode,
 		heading,
@@ -57530,8 +57436,11 @@ function VehicleAlerts({ anyDoorOpen, serviceAlert, serviceReading, onDismissSer
 		]
 	});
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+var HudSpeedValue = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) => {
 	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
+	return speed == null ? "--" : Math.round(speed);
+});
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
@@ -57632,7 +57541,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				className: "pointer-events-auto flex items-baseline justify-center cursor-pointer group px-2.5 py-0.5 rounded-xl transition-transform active:scale-95",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 					className: `text-3xl sm:text-4xl md:text-5xl font-black font-digital leading-none tracking-tighter ${mainTextColor}`,
-					children: speed == null ? "--" : Math.round(speed)
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HudSpeedValue, { gpsSpeed, gpsAvailable, speedUnit })
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "ml-1.5 flex flex-col items-start self-center",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -59381,6 +59290,40 @@ function nonSpeedSnapshotSignature(snapshot) {
 	const { vehicleSpeedKmh, ...other } = snapshot;
 	return JSON.stringify(other);
 }
+function useSceneVehicleSpeed(gpsSpeed, gpsAvailable, unit, speedRef, prevSpeedKmhRef, brakeHoldUntilRef, wakeRenderLoopRef) {
+	const vehicleSpeedRef = (0, import_react.useRef)(null);
+	const inputsRef = (0, import_react.useRef)(null);
+	inputsRef.current = { gpsSpeed, gpsAvailable, unit };
+	const applyRef = (0, import_react.useRef)(null);
+	applyRef.current = () => {
+		const inputs = inputsRef.current;
+		const speed = selectDisplaySpeed(vehicleSpeedRef.current, inputs.gpsSpeed, inputs.gpsAvailable, inputs.unit) ?? 0;
+		const kmh = inputs.unit === "mph" ? speed * 1.60934 : speed;
+		const previous = prevSpeedKmhRef.current;
+		const changed = speed !== speedRef.current || Math.abs(kmh - previous) > .001;
+		speedRef.current = speed;
+		prevSpeedKmhRef.current = kmh;
+		if (kmh < previous - .15) brakeHoldUntilRef.current = performance.now() + 1300;
+		if (changed) wakeRenderLoopRef.current?.();
+	};
+	(0, import_react.useEffect)(() => {
+		const update = (payload) => {
+			const speed = payload?.syuBound ? payload.vehicleSpeedKmh : null;
+			vehicleSpeedRef.current = Number.isFinite(speed) && speed >= 0 && speed <= 350 ? speed : null;
+			applyRef.current();
+		};
+		const handler = (event) => update(event.detail);
+		window.addEventListener("aerodrive:native-canbus", handler);
+		try {
+			const raw = window.AeroDriveNative?.getCanbusJson?.();
+			if (raw) update(JSON.parse(raw));
+		} catch (error) {
+			console.warn("Unable to read initial vehicle speed", error);
+		}
+		return () => window.removeEventListener("aerodrive:native-canbus", handler);
+	}, []);
+	(0, import_react.useEffect)(() => { applyRef.current(); }, [gpsSpeed, gpsAvailable, unit]);
+}
 function useVehicleSpeed(gpsSpeed, gpsAvailable, unit) {
 	const [vehicleSpeed, setVehicleSpeed] = (0, import_react.useState)(null);
 	(0, import_react.useEffect)(() => {
@@ -59812,15 +59755,10 @@ function sportGaugeAngleKmh(speed) {
 	}
 	return 96;
 }
-var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
-	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
+var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `sport-gauge${isDayMode ? " sport-gauge-day" : ""}`,
-		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel", "needle"].map((part) =>
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: `/assets/sport-gauge-${part}-accent.png`, width: 1236, height: 1272 })
@@ -59837,7 +59775,18 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-fuel-accent)" })
 					] })
-				}, index)),
+				}, index))
+	] });
+});
+var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
+	const rangeFraction = sportRangeFraction(rangeKm);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `sport-gauge${isDayMode ? " sport-gauge-day" : ""}`,
+		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGaugeFace, { rangeKm, isDayMode, accent }),
 				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272 }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-needle-accent)" })

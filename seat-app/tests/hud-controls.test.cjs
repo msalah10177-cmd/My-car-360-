@@ -58,6 +58,9 @@ const hud = context.ClockHUD({
   onToggleInfo: () => infoToggles++,
   onToggleSettings: () => settings++
 });
+assert.strictEqual(context.HudSpeedValue({ gpsSpeed: 43.6, gpsAvailable: true, speedUnit: "kmh" }), 44);
+assert.strictEqual(context.HudSpeedValue({ gpsSpeed: null, gpsAvailable: false, speedUnit: "kmh" }), "--");
+assert(!source.slice(source.indexOf("var ClockHUD ="), end).includes("useVehicleSpeed("), "speed updates should not rerender the whole dashboard");
 const dock = hud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
 assert(dock);
 assert.strictEqual(dock.props.children.length, 6);

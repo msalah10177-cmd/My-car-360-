@@ -67,6 +67,32 @@ assert.strictEqual(initiallyReversing.getReason(), "reverse");
 assert.strictEqual(bodySuspended, false);
 initiallyReversing.dispose();
 
+context.window.__aeroReverseActive = false;
+context.window.innerWidth = 800;
+context.window.innerHeight = 480;
+let observeIntersection;
+context.IntersectionObserver = class {
+  constructor(callback) { observeIntersection = callback; }
+  observe() {}
+  disconnect() {}
+};
+const rect = { left: 0, top: 0, right: 800, bottom: 480 };
+const wakeChanges = [];
+const wakeController = context.createRenderSuspensionController(
+  { clientWidth: 800, clientHeight: 480, getBoundingClientRect: () => rect },
+  (suspended, reason) => wakeChanges.push([suspended, reason])
+);
+observeIntersection([{ isIntersecting: false, intersectionRatio: 0, boundingClientRect: { width: 800, height: 480 } }]);
+assert.strictEqual(wakeController.getReason(), "occluded");
+listeners.get("aerodrive:screen-wake")();
+assert.strictEqual(wakeController.getReason(), "active", "wake rechecks stale intersection state");
+assert.deepStrictEqual(wakeChanges, [[true, "occluded"], [false, "active"]]);
+context.window.__aeroReverseActive = true;
+listeners.get("aerodrive:screen-wake")();
+assert.strictEqual(wakeController.getReason(), "reverse", "wake must not bypass reverse suspension");
+wakeController.dispose();
+assert(!source.includes('reason: "gpu_contention"'), "slow frames must not suspend an otherwise visible scene");
+
 const callbackStart = source.indexOf("const suspensionController = createRenderSuspensionController(container,");
 const callbackEnd = source.indexOf("\n\t\tsuspensionControllerRef = suspensionController;", callbackStart);
 assert(callbackStart >= 0 && callbackEnd > callbackStart);
@@ -117,5 +143,7 @@ const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 assert(activity.includes("intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive") &&
   activity.includes("registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))") &&
   activity.includes("unregisterReceiver(screenWakeReceiver)") &&
-  activity.includes("window.dispatchEvent(new Event('aerodrive:screen-wake'))"), "screen wake is handled only while the scene is active");
+  activity.includes("window.dispatchEvent(new Event('aerodrive:screen-wake'))") &&
+  activity.includes("if (activityStarted && sceneActive && isWebReady) recoverVisibleWebView()"), "visible activity and screen wake trigger recovery");
+assert(source.includes('renderer.domElement.addEventListener("webglcontextrestored", handleScreenWake)'));
 console.log("Renderer suspension checks passed");

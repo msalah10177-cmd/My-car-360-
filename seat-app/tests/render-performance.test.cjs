@@ -71,7 +71,6 @@ const context = {
   isLoopRunning: true,
   animationFrameId: 1,
   lastTime: 0,
-  prevRafTime: 0,
   lastFpsUpdate: 0,
   frameCount: 0,
   isWelcomeIntroRef: ref(false),
@@ -118,7 +117,7 @@ assert(effectStart >= 0 && effectEnd > effectStart);
 let wakes = 0;
 const updateContext = {
   import_react: { useEffect: effect => effect() },
-  speed: 30, speedUnit: "kmh", prevSpeedKmhRef: ref(30),
+  speedRef: ref(30), speedUnit: "kmh", prevSpeedKmhRef: ref(30),
   performance: { now: () => 100 }, brakeHoldUntilRef: ref(0),
   carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref(null),
   doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
@@ -163,7 +162,7 @@ vm.runInContext(source.slice(effectsStart, effectsEnd), effectContext);
 assert.strictEqual(queuedFrames, 1, "simultaneous graphics, background, grid and day changes share one frame");
 assert.strictEqual(effectContext.gridHelperRef.current.visible, true);
 assert.match(source, /rendererRef\.current\.setSize\(newWidth, newHeight\);\s*startRenderLoop\(\)/, "resize schedules a frame");
-assert.match(source, /renderer\.domElement\.style\.visibility = "visible";[\s\S]*?prevRafTime = resumeNow;\s*startRenderLoop\(\)/, "resume schedules a frame");
+assert.match(source, /renderer\.domElement\.style\.visibility = "visible";[\s\S]*?lastTime = resumeNow;\s*startRenderLoop\(\)/, "resume schedules a frame");
 
 const wheelStart = source.indexOf("\tlet wheelAngle = 0;", source.indexOf("function createWheelSpinController("));
 const wheelEnd = source.indexOf("\n}\nvar FRONT_DRL_ONLY_RE", wheelStart);
