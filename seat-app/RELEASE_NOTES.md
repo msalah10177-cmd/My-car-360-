@@ -1,10 +1,10 @@
-# Unreleased
+# SEAT v1.0.112
 
 - Restores the wide full-screen ambient interior and aligns the left dashboard strip under the vent.
 - Removes the added front projector lenses and dims the stationary triangle LEDs while keeping them visible.
 - Displays the speed-derived P/D indicator in contrasting light or dark text for the gauge's day/night face.
 
-Check the artwork and light appearance on the head unit.
+Check the artwork and light appearance on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
 ## Previous: v1.0.111
 
