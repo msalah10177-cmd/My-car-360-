@@ -1,4 +1,12 @@
-# SEAT v1.0.106
+# SEAT v1.0.107
+
+- Uses the dark bronze wallpaper for orange and yellow ambient matching at night, and the golden wallpaper in the day.
+- Preserves ambient adjustments in progress when switching between split and full screen. Both layouts use the same saved settings and controller status.
+- Makes the small wallpaper-colored dot at the outer end of the sport-gauge needle more visible; it follows the needle toward the speed markings.
+
+Check the gauge, ambient settings and wallpaper in both layouts on the head unit. Controller-reported settings can differ from commands and require hardware verification. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.106
 
 - Uses the golden wallpaper for orange and yellow ambient-light matching at night as well as during the day, without changing the scheduled day/night mode.
 

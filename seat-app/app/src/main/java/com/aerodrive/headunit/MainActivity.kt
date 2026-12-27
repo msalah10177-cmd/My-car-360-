@@ -1361,10 +1361,6 @@ class MainActivity : ComponentActivity() {
                     bottomMargin = panelBottom
                 }
                 ambientEditRevision++
-                syncPreviewFromPreferences()
-                brightness.progress = levels[selectedZone]
-                syncColorSlider()
-                updatePowerToggle?.invoke(previewPowerOn)
             }
             if (root.width > 0 && root.height > 0) {
                 updateZoneButtons()
