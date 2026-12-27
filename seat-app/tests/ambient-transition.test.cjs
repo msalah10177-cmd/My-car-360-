@@ -6,46 +6,36 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)") &&
-  interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, source.width(), source.height(), !isSplitArtwork)") &&
   interior.includes("Rect(0, 0, splitBase.width, splitBase.height)") &&
-  interior.includes("canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)") &&
-  interior.includes("canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())") &&
-  interior.includes("canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())"),
-  "split preserves the entire artwork and aligns lighting to its source without changing full-screen framing");
+  interior.includes("Rect(0, 368, splitBase.width, 944)") &&
+  interior.includes("canvas.drawBitmap(splitBase, source, bounds, paint)") &&
+  interior.includes("canvas.scale(bounds.width() / source.width(), bounds.height() / source.height())") &&
+  interior.includes("canvas.translate(-source.left.toFloat(), -source.top.toFloat())"),
+  "split shows the entire artwork, full screen crops it, and lighting aligns to the shown source");
 assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
   interior.includes("if (dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
-  interior.includes('assets.open("ambient-base.png")') &&
-  interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
   interior.includes("canvas.drawPath(doorLights, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
-  "split artwork and its lighting are independent of full-screen artwork and zone selectors follow the image");
+  "both layouts share artwork and lighting, and zone selectors follow the image");
 assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
   interior.includes("setSaturation(0f)") &&
   interior.includes("if (zone == 0)") &&
-  interior.includes("drawReflection(canvas, 514f, 792f, 65f, 72f)") &&
+  interior.includes("canvas.clipOutPath(splitSteeringWheel)") &&
+  interior.includes("canvas.clipOutPath(splitGearKnob)") &&
   !interior.includes("floorLights"),
-  "split artwork neutralizes baked red strips and renders dashboard and floor/console lighting by zone");
-assert(interior.includes("reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection") &&
+  "artwork neutralizes baked red strips and floor/console glow stays off the wheel and gear");
+assert(interior.includes("reflectionPaint.shader = floorReflection") &&
   interior.includes("intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT)") &&
-  interior.includes("paint.alpha = (paint.alpha * (if (zone == 1) .65f else .35f)).toInt()") &&
   interior.includes("intensities[zone] * breathingFactor") &&
-  (interior.match(/AmbientPreviewLayout\.lightingIntensity\(intensity, zone == 1\)/g) || []).length === 2 &&
-  interior.includes("bounds.left + bounds.width() * .35f") &&
-  interior.includes("bounds.left + bounds.width() * .65f"),
-  "floor reflections are brighter in both layouts and still follow zone intensity");
-assert(interior.includes("canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)") &&
-  interior.includes("canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)") &&
-  interior.includes("canvas.clipOutRect(floor)") && interior.includes("else canvas.clipRect(floor)"),
-  "full-screen door-pocket glows are excluded without hiding the footwell lights");
-assert(interior.includes("canvas.clipPath(neutralFullLightArea)") &&
-  interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
+  interior.includes("AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)"),
+  "floor reflections follow zone intensity");
+assert(interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
   interior.includes("paint.colorFilter = neutralPaint.colorFilter") &&
-  interior.indexOf("canvas.clipPath(neutralFullLightArea)") < interior.indexOf("for (zone in 0..1)", interior.indexOf("override fun onDraw")) &&
   interior.indexOf("canvas.clipPath(neutralSplitLightArea)") < interior.indexOf("for (zone in 0..1)", interior.indexOf("canvas.clipPath(neutralSplitLightArea)")),
-  "baked strip colors are neutralized before live lighting in both layouts and mirrored margins");
+  "baked strip colors are neutralized before live lighting and in mirrored margins");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
@@ -89,7 +79,6 @@ assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&
   "controls follow saved settings and recent commands are protected from stale status");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
 assert(activity.includes('contentDescription = "Close ambient controls"') && activity.includes("R.drawable.ambient_car"), "car icon closes the ambient screen");
-assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");
 assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "full-screen ambient preview follows the actual day/night theme");
 assert(interior.includes("Color.rgb(255, 96, 0)") && activity.includes("updateAmbientWarningPreview(255)"), "warning preview shows orange");
 assert(activity.includes("updateAmbientWarningPreview(null)"), "warning overlay is cleared");
