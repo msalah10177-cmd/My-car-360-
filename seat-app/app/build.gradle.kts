@@ -23,8 +23,8 @@ android {
         applicationId = "com.aerodrive.headunit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 211
-        versionName = "1.0.111"
+        versionCode = 212
+        versionName = "1.0.112"
     }
 
     buildFeatures {
