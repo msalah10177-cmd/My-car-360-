@@ -16,12 +16,8 @@ public class AmbientArtworkTest {
             assertRedCount(image, 849, 606, 872, 719, 700, Integer.MAX_VALUE, "gear stitching");
         }
         BufferedImage split = load("ambient-split-interior.png");
-        assertRedCount(split, 95, 640, 137, 680, 0, 10, "split left grip");
-        assertRedCount(split, 880, 640, 930, 680, 0, 10, "split right grip");
-        assertRedCount(split, 460, 606, 600, 681, 0, 10, "split headunit display");
-        assertRedCount(split, 521, 765, 528, 807, 40, Integer.MAX_VALUE, "split left gear knob accent");
-        assertRedCount(split, 533, 765, 540, 807, 40, Integer.MAX_VALUE, "split right gear knob accent");
-        assertRedCount(split, 509, 817, 555, 899, 300, Integer.MAX_VALUE, "split gear stitching");
+        assertRedCount(split, 35, 680, 120, 742, 30, Integer.MAX_VALUE, "split window switches");
+        assertRedCount(split, 730, 810, 780, 910, 100, Integer.MAX_VALUE, "split gear stitching");
         System.out.println("Ambient artwork checks passed");
     }
 

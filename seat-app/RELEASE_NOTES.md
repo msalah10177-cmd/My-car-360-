@@ -1,4 +1,12 @@
-# SEAT v1.0.114
+# SEAT v1.0.115
+
+- Uses a closer AI-generated driver-side split interior with the driver seat, door, mirror, windshield and console. The passenger-side dashboard vent is outside the picture.
+- Keeps the visible driver-door window switches red and aligns the split lighting with the new artwork.
+- Extends the left dashboard strip to the steering wheel without the extra short line and aligns full-screen door strips with their trim.
+
+Check lighting, framing and controls in both modes on the head unit. The split artwork approximates the original interior. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.114
 
 - Extends the left dashboard light toward the cockpit, adds the missing lit trim and gives the gear knob two red accents in both layouts.
 - Softens the floor illumination and moves the low-fuel tank animation higher into the lower car body.
