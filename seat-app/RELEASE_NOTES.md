@@ -1,4 +1,12 @@
-# SEAT v1.0.98
+# SEAT v1.0.99
+
+- Removes the text around the remaining-range number in the sport gauge to reduce overlap with the fuel markings.
+- Refreshes saved wallpaper settings when the app regains focus or changes window mode, and resends ambient-wallpaper settings on wake.
+- Saves up to seven days of hourly weather forecasts when online for offline use within 25 km. Forecasts are not live readings and can expire; when unavailable, the unverified vehicle temperature is used, or `--` if neither is available. The GPS climate guess is no longer used.
+
+Check the gauge and wallpaper when switching between split and full screen on the head unit. Forecasts require an initial internet connection and can be inaccurate. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.98
 
 - Reduces speed-update work by updating the 3D scene without rerendering it through React and isolating the speed readouts from the rest of the dashboard. The sport gauge's static face is reused while the needle moves.
 - Stops automatically hiding the scene after slow frames, which could prevent it from recovering on slower head units. Wake and focus recovery rechecks visibility and restarts the renderer; reverse and background suspension remain in place.

@@ -794,6 +794,7 @@ class MainActivity : ComponentActivity() {
         if (isWebReady) {
             dispatchSceneActive()
             dispatchWindowMode()
+            dispatchAmbientWallpaper()
             webView.evaluateJavascript("window.dispatchEvent(new Event('aerodrive:screen-wake'));", null)
         }
     }
