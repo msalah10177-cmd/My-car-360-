@@ -29,9 +29,12 @@ assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
   !interior.includes("floorLights"),
   "split artwork neutralizes baked red strips and renders dashboard and floor/console lighting by zone");
 assert(interior.includes("reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection") &&
-  interior.includes("intArrayOf(0xF0FFFFFF.toInt(), 0xA0FFFFFF.toInt(), Color.TRANSPARENT)") &&
-  interior.includes("if (zone == 1) {\n                    paint.alpha = (paint.alpha * .65f).toInt()") &&
-  interior.includes("intensities[zone] * breathingFactor"),
+  interior.includes("intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT)") &&
+  interior.includes("paint.alpha = (paint.alpha * (if (zone == 1) .65f else .35f)).toInt()") &&
+  interior.includes("intensities[zone] * breathingFactor") &&
+  (interior.match(/AmbientPreviewLayout\.lightingIntensity\(intensity, zone == 1\)/g) || []).length === 2 &&
+  interior.includes("bounds.left + bounds.width() * .35f") &&
+  interior.includes("bounds.left + bounds.width() * .65f"),
   "floor reflections are brighter in both layouts and still follow zone intensity");
 assert(interior.includes("canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)") &&
   interior.includes("canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)") &&
