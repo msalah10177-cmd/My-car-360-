@@ -1,4 +1,6 @@
-# SEAT v1.0.107
+# SEAT v1.0.108
+
+- Restores each zone's last saved color after an ambient alarm regardless of the Auto brightness setting, while retaining reported brightness, power and mode. Restoration still depends on controller communication and needs head-unit testing.
 
 - Uses the dark bronze wallpaper for orange and yellow ambient matching at night, and the golden wallpaper in the day.
 - Preserves ambient adjustments in progress when switching between split and full screen. Both layouts use the same saved settings and controller status.

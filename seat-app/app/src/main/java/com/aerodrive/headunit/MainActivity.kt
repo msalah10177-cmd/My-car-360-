@@ -1634,8 +1634,12 @@ class MainActivity : ComponentActivity() {
         if (!sceneActive || reverseActive || !ambientNotificationsReady || activeGatt == null ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             !ambientWarningGate.hasPending()) return
+        val restoreStatus = status.withColors(
+            preferences.getInt(AMBIENT_ZONE1_COLOR, status.color1),
+            preferences.getInt(AMBIENT_ZONE2_COLOR, status.color2)
+        )
         val saved = preferences.edit()
-            .putString(AMBIENT_WARNING_STATUS, status.serialize())
+            .putString(AMBIENT_WARNING_STATUS, restoreStatus.serialize())
             .putBoolean(AMBIENT_WARNING_RESTORE, true)
             .commit()
         if (!saved) {

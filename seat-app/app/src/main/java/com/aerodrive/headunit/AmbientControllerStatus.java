@@ -15,6 +15,20 @@ final class AmbientControllerStatus {
         brightness2 = b[11];
     }
 
+    private AmbientControllerStatus(AmbientControllerStatus original, int color1, int color2) {
+        generation = original.generation;
+        mode = original.mode;
+        power = original.power;
+        this.color1 = color1 & 0xFFFFFF;
+        this.color2 = color2 & 0xFFFFFF;
+        brightness1 = original.brightness1;
+        brightness2 = original.brightness2;
+    }
+
+    AmbientControllerStatus withColors(int color1, int color2) {
+        return new AmbientControllerStatus(this, color1, color2);
+    }
+
     static AmbientControllerStatus parse(String payload) {
         if (payload.length() < 30 || (payload.length() & 1) != 0 || !payload.matches("[0-9a-fA-F]+")) return null;
         int[] b = new int[payload.length() / 2];

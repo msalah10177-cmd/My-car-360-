@@ -39,6 +39,14 @@ public class AmbientWarningGateTest {
         check(status.matches(AmbientControllerStatus.parse(status.serialize())) &&
             !status.matches(AmbientControllerStatus.parse("1F0000011122334455660506000000")) &&
             !status.matches(null), "restore must be verified against saved state");
+        AmbientControllerStatus lastSelected = status.withColors(0xFFABCDEF, 0xFF123456);
+        String[] selectedCommands = AmbientControllerStatus.parse(lastSelected.serialize()).restoreCommands();
+        check(selectedCommands[1].equals("10ABCDEF") && selectedCommands[2].equals("09123456") &&
+            selectedCommands[3].equals("010105") && selectedCommands[4].equals("010206") &&
+            selectedCommands[5].equals("0403") && selectedCommands[6].equals("0701"),
+            "restore last selected zone colors while preserving controller brightness, mode and power");
+        check(status.color1 == 0x112233 && status.color2 == 0x445566,
+            "selecting restore colors does not modify the controller snapshot");
         check(AmbientControllerStatus.parse("1F00") == null && AmbientControllerStatus.parse("NOT HEX") == null,
             "reject incomplete or malformed controller status");
         check(OilServiceReading.valid(16777266) && OilServiceReading.valid(1 << 24) &&
