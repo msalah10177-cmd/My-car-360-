@@ -36,16 +36,6 @@
         android:theme="@style/Theme.AeroDrive"
         android:usesCleartextTraffic="true">
 
-        <service
-            android:name=".MusicNotificationListener"
-            android:label="SEAT music artwork"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"

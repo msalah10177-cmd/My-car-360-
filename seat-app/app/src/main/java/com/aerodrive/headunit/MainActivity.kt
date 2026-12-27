@@ -35,9 +35,6 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.hardware.display.DisplayManager
-import android.media.MediaMetadata
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -74,7 +71,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import java.util.ArrayDeque
@@ -103,13 +99,6 @@ class MainActivity : ComponentActivity() {
     private var floatingReturnButton: View? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
-    private val musicArtworkPoll = object : Runnable {
-        override fun run() {
-            if (!activityStarted || !getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_MUSIC_SYNC, false)) return
-            updateMusicArtworkColor()
-            bleMainHandler.postDelayed(this, 5_000L)
-        }
-    }
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
@@ -760,7 +749,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         setSceneActive(true)
-        restartMusicArtworkPolling()
         bleMainHandler.removeCallbacks(ambientSchedule)
         bleMainHandler.post(ambientSchedule)
         bleMainHandler.removeCallbacks(retryAmbientConnection)
@@ -780,7 +768,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         activityStarted = false
-        bleMainHandler.removeCallbacks(musicArtworkPoll)
         setSceneActive(false)
         super.onStop()
     }
@@ -1169,7 +1156,6 @@ class MainActivity : ComponentActivity() {
         val autoBrightness = iconToggle(R.drawable.ambient_auto, "Auto brightness", preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true))
         val matchSwitch = iconToggle(R.drawable.ambient_match, "Match both zones", matchZones)
         val wallpaperSync = iconToggle(R.drawable.ambient_wallpaper, "Match wallpaper", preferences.getBoolean(AMBIENT_WALLPAPER_SYNC, false))
-        val musicSync = iconToggle(android.R.drawable.ic_media_play, "Match playing music artwork", preferences.getBoolean(AMBIENT_MUSIC_SYNC, false))
         val warningSwitch = iconToggle(R.drawable.ambient_warning, "Orange breathing warning", preferences.getBoolean(AMBIENT_WARNING_ENABLED, false))
         val breathingSwitch = iconToggle(R.drawable.ambient_breathe, "Breathe selected color", preferences.getBoolean(AMBIENT_BREATHING, false))
         var applyingBreathing = false
@@ -1185,7 +1171,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         val toggles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, musicSync, warningSwitch, breathingSwitch).forEach {
+        listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach {
             toggles.addView(it, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(3); topMargin = dp(2) })
         }
         powerToggle.setOnCheckedChangeListener { _, checked ->
@@ -1250,27 +1236,6 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putBoolean(AMBIENT_WALLPAPER_SYNC, checked).apply()
             dispatchAmbientWallpaper()
         }
-        musicSync.setOnCheckedChangeListener { _, checked ->
-            preferences.edit().putBoolean(AMBIENT_MUSIC_SYNC, checked).apply()
-            restartMusicArtworkPolling()
-            if (checked && !hasMusicNotificationAccess()) {
-                AlertDialog.Builder(this)
-                    .setTitle("Music artwork access")
-                    .setMessage("SEAT needs notification access to read artwork from the active media session. Android grants access to notifications; SEAT uses it only for music artwork.")
-                    .setPositiveButton("Open settings") { _, _ ->
-                        try {
-                            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                        } catch (error: ActivityNotFoundException) {
-                            Log.w("AeroDrive", "Notification access settings unavailable", error)
-                            musicSync.isChecked = false
-                            Toast.makeText(this, "Notification access settings unavailable", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    .setNegativeButton("Cancel") { _, _ -> musicSync.isChecked = false }
-                    .setOnCancelListener { musicSync.isChecked = false }
-                    .show()
-            }
-        }
         val panel = FrameLayout(this).apply {
             background = glassBackground(4)
             clipChildren = true
@@ -1280,7 +1245,7 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), dp(8), dp(8), dp(56))
         })
         val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
-        val splitZonePositions = listOf(Triple(0, .62f, .419f), Triple(1, .39f, .497f), Triple(1, .61f, .497f))
+        val splitZonePositions = listOf(Triple(0, .72f, .42f), Triple(1, .36f, .55f), Triple(1, .66f, .55f))
         val zoneButtons = zonePositions.map { (zone, _, _) ->
             Button(this).apply {
                 text = "${zone + 1}"
@@ -1546,54 +1511,6 @@ class MainActivity : ComponentActivity() {
         stopAmbientWarning()
         updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
-    }
-
-    private fun hasMusicNotificationAccess(): Boolean =
-        NotificationManagerCompat.getEnabledListenerPackages(this).contains(packageName)
-
-    private fun restartMusicArtworkPolling() {
-        bleMainHandler.removeCallbacks(musicArtworkPoll)
-        if (activityStarted && getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(AMBIENT_MUSIC_SYNC, false)) {
-            bleMainHandler.post(musicArtworkPoll)
-        }
-    }
-
-    private fun updateMusicArtworkColor() {
-        val prefs = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        if (!sceneActive || reverseActive || !ambientNotificationsReady || activeGatt == null ||
-            ambientControllerGeneration == null || ambientSliderEditing || ambientStatusPending ||
-            ambientPreviewStatusPending || ambientWarningRunning || ambientWarningRestoring ||
-            ambientRestoreVerifying || ambientWarningGate.hasAlarm() ||
-            prefs.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
-            !prefs.getBoolean(AMBIENT_PREVIEW_POWER, true) || !hasMusicNotificationAccess()) return
-        try {
-            val manager = getSystemService(MediaSessionManager::class.java) ?: return
-            val component = ComponentName(this, MusicNotificationListener::class.java)
-            val active = manager.getActiveSessions(component).firstOrNull {
-                it.playbackState?.state == PlaybackState.STATE_PLAYING &&
-                    (it.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null ||
-                     it.metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART) != null)
-            } ?: return
-            val metadata = active.metadata ?: return
-            val bitmap = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: return
-            if (bitmap.width <= 0 || bitmap.height <= 0 || bitmap.isRecycled) return
-            val pixels = IntArray(256) { index ->
-                val x = ((index % 16) * bitmap.width / 16).coerceAtMost(bitmap.width - 1)
-                val y = ((index / 16) * bitmap.height / 16).coerceAtMost(bitmap.height - 1)
-                bitmap.getPixel(x, y)
-            }
-            val color = ArtworkColor.dominant(pixels)
-            val zone = prefs.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
-            val match = prefs.getBoolean(AMBIENT_MATCH_ZONES, true)
-            val current = prefs.getInt(if (zone == 0) AMBIENT_ZONE1_COLOR else AMBIENT_ZONE2_COLOR, Color.WHITE)
-            val other = prefs.getInt(if (zone == 0) AMBIENT_ZONE2_COLOR else AMBIENT_ZONE1_COLOR, Color.WHITE)
-            if (current != color || match && other != color) sendAmbientColor(color, zone, match)
-        } catch (error: SecurityException) {
-            Log.w("AeroDrive", "Music artwork access unavailable", error)
-        } catch (error: RuntimeException) {
-            Log.w("AeroDrive", "Unable to read music artwork", error)
-        }
     }
 
     private fun sendAmbientColor(color: Int, zone: Int, match: Boolean) {
@@ -2344,7 +2261,6 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_MATCH_ZONES = "ambient_match_zones"
         const val AMBIENT_AUTO_BRIGHTNESS = "ambient_auto_brightness"
         const val AMBIENT_WALLPAPER_SYNC = "ambient_wallpaper_sync"
-        const val AMBIENT_MUSIC_SYNC = "ambient_music_sync"
         const val AMBIENT_WARNING_ENABLED = "ambient_warning_enabled"
         const val AMBIENT_BREATHING = "ambient_breathing"
         const val AMBIENT_WARNING_RESTORE = "ambient_warning_restore"

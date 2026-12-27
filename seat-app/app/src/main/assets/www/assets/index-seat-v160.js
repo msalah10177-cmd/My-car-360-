@@ -59345,8 +59345,8 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 					className: "sport-gauge-fuel-segment",
 					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-fuel-accent)" })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
 					] })
 				}, index))
 	] });
