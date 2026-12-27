@@ -1,4 +1,12 @@
-# SEAT v1.0.99
+# SEAT v1.0.100
+
+- Removes the bundled Ibiza GLB and its automatic loading. Previously saved vehicles remain available; tap the logo to select a local vehicle or sample when none is saved.
+- Makes the sport-gauge needle black in day mode, shows a fuel icon with remaining kilometres, and separates the moving needle from the static face to reduce repaint work.
+- Moves the rear view slightly upward in split and full screen. When clock seconds are hidden, the dashboard no longer updates its clock every second.
+
+Check the gauge, rear-view clearance and smoothness on the head unit. Actual GPU/CPU load and FPS improvements are not measured or guaranteed. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.99
 
 - Removes the text around the remaining-range number in the sport gauge to reduce overlap with the fuel markings.
 - Refreshes saved wallpaper settings when the app regains focus or changes window mode, and resends ambient-wallpaper settings on wake.

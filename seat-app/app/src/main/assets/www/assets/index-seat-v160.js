@@ -55510,10 +55510,10 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
-function setInfoCameraOffset(camera, width, height, infoOpen, split = false, sportActive = false) {
+function setInfoCameraOffset(camera, width, height, infoOpen, split = false, sportActive = false, activeView = "tilt") {
 	camera.zoom = split ? 1 : 1.08;
 	const x = (infoOpen || sportActive && !split) && width >= height ? width * .24 : 0;
-	const y = split ? height * .06 : 0;
+	const y = height * ((split ? .06 : 0) + (activeView === "back" ? .06 : 0));
 	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
 	camera.updateProjectionMatrix();
@@ -55798,7 +55798,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
-			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false, sportActiveRef.current);
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false, sportActiveRef.current, activeViewRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			startRenderLoop();
@@ -56151,13 +56151,13 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		if (!cameraRef.current || !container) return;
 		const update = () => {
 			if (!cameraRef.current) return;
-			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false, sportActive);
+			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false, sportActive, activeView);
 			wakeRenderLoopRef.current?.();
 		};
 		update();
 		window.addEventListener("aerodrive:window-mode", update);
 		return () => window.removeEventListener("aerodrive:window-mode", update);
-	}, [infoOpen, sportActive]);
+	}, [infoOpen, sportActive, activeView]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;
 		if (isWelcomeIntroRef.current) {
@@ -57440,11 +57440,18 @@ var HudSpeedValue = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit }) =>
 	const speed = useVehicleSpeed(gpsSpeed, gpsAvailable, speedUnit);
 	return speed == null ? "--" : Math.round(speed);
 });
+function nextHudClockTime(previous, now, showSeconds) {
+	const precision = showSeconds ? 1e3 : 6e4;
+	return Math.floor(previous.getTime() / precision) === Math.floor(now.getTime() / precision) ? previous : now;
+}
 var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
-			if (!document.hidden && !document.body.classList.contains("render-suspended")) setCurrentTime(/* @__PURE__ */ new Date());
+			if (!document.hidden && !document.body.classList.contains("render-suspended")) {
+				const now = /* @__PURE__ */ new Date();
+				setCurrentTime((previous) => nextHudClockTime(previous, now, showSeconds));
+			}
 		};
 		refreshClock();
 		const interval = window.setInterval(refreshClock, 1e3);
@@ -57455,7 +57462,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 			window.removeEventListener("focus", refreshClock);
 			document.removeEventListener("visibilitychange", refreshClock);
 		};
-	}, []);
+	}, [showSeconds]);
 	const dayName = DAYS[currentTime.getDay()];
 	const monthName = MONTHS[currentTime.getMonth()];
 	const dateNum = String(currentTime.getDate()).padStart(2, "0");
@@ -58238,15 +58245,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "grid grid-cols-2 gap-2",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => onSelectPresetGLB("ibiza_plates_IBIZA"),
-									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "ibiza_plates_IBIZA.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-emerald-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-xs font-semibold text-white truncate", children: "SEAT Ibiza" }),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-[10px] text-zinc-400 truncate", children: "Built-in GLB" })]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => onSelectPresetGLB("gt_sports_coupe"),
 									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "GT_Sports_Coupe.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
@@ -59726,7 +59724,7 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel", "needle"].map((part) =>
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: `/assets/sport-gauge-${part}-accent.png`, width: 1236, height: 1272 })
 					}, part))
@@ -59753,19 +59751,21 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGaugeFace, { rangeKm, isDayMode, accent }),
-				value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272 }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-needle-accent)" })
-				] })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGaugeFace, { rangeKm, isDayMode, accent })
+			] }),
+			value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-needle-accent", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle-accent.png", width: 1236, height: 1272 }) }) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle-art" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-needle-accent)" })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children:
-				rangeFraction == null ? "--" : Math.round(rangeKm)
-			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
+			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": "Door, hood, or trunk open", title: "Door, hood, or trunk open", children:
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
@@ -60065,7 +60065,7 @@ async function fetchPresetGLB(preset) {
 	const response = await fetch(url);
 	if (!response.ok) throw new Error(`Failed to fetch preset model: ${url} (${response.status})`);
 	const buffer = await response.arrayBuffer();
-	const displayName = preset === "ibiza_plates_IBIZA" ? "ibiza_plates_IBIZA.glb" : preset === "gt_sports_coupe" ? "GT_Sports_Coupe.glb" : "Formula_Concept.glb";
+	const displayName = preset === "gt_sports_coupe" ? "GT_Sports_Coupe.glb" : "Formula_Concept.glb";
 	return {
 		id: CURRENT_MODEL_KEY,
 		name: displayName,
@@ -60533,17 +60533,17 @@ function App() {
 			try {
 				const stored = await getStoredGLBModel();
 				if (!isMounted) return;
-				const model = stored?.buffer ? stored : await fetchPresetGLB("ibiza_plates_IBIZA");
-				if (!isMounted) return;
-				setStoredModelName(model.name);
-				setStoredModelSize(model.size);
-				setCustomGlbBuffer(model.buffer);
-				setActiveModelType("custom_glb");
+				if (stored?.buffer) {
+					setStoredModelName(stored.name);
+					setStoredModelSize(stored.size);
+					setCustomGlbBuffer(stored.buffer);
+					setActiveModelType("custom_glb");
+				} else setLoading(false);
 			} catch (err) {
 				console.error("Error loading stored car GLB:", err);
 				if (isMounted) {
 					setLoading(false);
-					showToast("Could not load vehicle from storage or bundled model", "error");
+					showToast("Could not load vehicle from storage", "error");
 				}
 			}
 		}

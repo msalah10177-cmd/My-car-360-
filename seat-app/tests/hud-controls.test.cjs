@@ -29,6 +29,10 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
+const clockTime = new Date("2026-01-01T10:20:00Z");
+assert.strictEqual(context.nextHudClockTime(clockTime, new Date("2026-01-01T10:20:35Z"), false), clockTime, "hidden seconds do not rerender the dashboard");
+assert.notStrictEqual(context.nextHudClockTime(clockTime, new Date("2026-01-01T10:21:00Z"), false), clockTime, "the minute display still updates");
+assert.notStrictEqual(context.nextHudClockTime(clockTime, new Date("2026-01-01T10:20:01Z"), true), clockTime, "visible seconds still update");
 const tintChannels = color => context.getHudGlassTint(color).match(/\d+/g).map(Number);
 const redTint = tintChannels("#4c1112");
 const blueTint = tintChannels("#102647");
