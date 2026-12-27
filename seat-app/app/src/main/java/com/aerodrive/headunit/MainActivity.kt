@@ -1245,7 +1245,7 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), dp(8), dp(8), dp(56))
         })
         val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
-        val splitZonePositions = listOf(Triple(0, .72f, .42f), Triple(1, .36f, .55f), Triple(1, .66f, .55f))
+        val splitZonePositions = listOf(Triple(0, .88f, .30f), Triple(1, .48f, .53f), Triple(1, .91f, .53f))
         val zoneButtons = zonePositions.map { (zone, _, _) ->
             Button(this).apply {
                 text = "${zone + 1}"

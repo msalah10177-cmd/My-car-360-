@@ -28,12 +28,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val splitBackground by lazy { BitmapShader(splitBase, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR) }
     private val windshield = Path().apply {
         fillType = Path.FillType.EVEN_ODD
-        moveTo(133f, 351f); cubicTo(220f, 346f, 345f, 346f, 423f, 351f)
-        lineTo(602f, 351f); cubicTo(705f, 346f, 815f, 347f, 891f, 351f)
-        lineTo(813f, 501f); cubicTo(805f, 513f, 791f, 513f, 777f, 510f)
-        cubicTo(590f, 498f, 430f, 498f, 245f, 510f)
-        cubicTo(229f, 512f, 218f, 510f, 211f, 497f); close()
-        addRoundRect(RectF(422f, 368f, 600f, 425f), 18f, 18f, Path.Direction.CW)
+        moveTo(157f, 81f); cubicTo(365f, 83f, 800f, 80f, 1024f, 77f)
+        lineTo(1024f, 330f); cubicTo(800f, 325f, 485f, 325f, 282f, 335f)
+        lineTo(220f, 226f); close()
+        addRoundRect(RectF(606f, 124f, 868f, 194f), 24f, 24f, Path.Direction.CW)
     }
     private val windshieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -42,17 +40,15 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         strokeJoin = Paint.Join.ROUND
     }
     private val doorLights = Path().apply {
-        moveTo(0f, 690f); cubicTo(35f, 675f, 75f, 659f, 104f, 650f)
-        moveTo(155f, 600f); lineTo(199f, 600f)
-        moveTo(434f, 600f); cubicTo(580f, 600f, 740f, 600f, 884f, 600f)
-        moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
+        moveTo(0f, 618f); cubicTo(34f, 597f, 69f, 577f, 99f, 561f)
+        moveTo(174f, 464f); lineTo(280f, 464f)
+        moveTo(617f, 463f); lineTo(1024f, 461f)
     }
     private val fullLights = Path().apply {
-        moveTo(0f, 452f); cubicTo(90f, 418f, 180f, 380f, 267f, 355f)
-        moveTo(308f, 311f); lineTo(323f, 311f)
-        moveTo(320f, 306f); lineTo(384f, 306f)
+        moveTo(0f, 450f); cubicTo(90f, 420f, 180f, 386f, 267f, 360f)
+        moveTo(308f, 306f); lineTo(390f, 306f)
         moveTo(728f, 307f); cubicTo(940f, 307f, 1150f, 304f, 1345f, 302f)
-        moveTo(1402f, 355f); cubicTo(1492f, 380f, 1582f, 418f, 1672f, 452f)
+        moveTo(1402f, 360f); cubicTo(1492f, 386f, 1582f, 420f, 1672f, 450f)
     }
     private val fullConsoleRecess = Path().apply {
         moveTo(777f, 523f); lineTo(937f, 523f); lineTo(934f, 578f)
@@ -67,15 +63,14 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         addPath(fullSteeringWheel)
     }
     // Floor glow is clipped out of these so it never washes over the wheel or gear knob (artwork pixels).
-    private val splitSteeringWheel = Path().apply { addOval(RectF(186f, 514f, 440f, 776f), Path.Direction.CW) }
-    private val splitGearKnob = Path().apply { addOval(RectF(514f, 758f, 546f, 815f), Path.Direction.CW) }
+    private val splitSteeringWheel = Path().apply { addOval(RectF(240f, 337f, 625f, 728f), Path.Direction.CW) }
+    private val splitGearKnob = Path().apply { addOval(RectF(727f, 710f, 782f, 802f), Path.Direction.CW) }
     // Seats and console sit in front of the footwells, so the footwell wash is clipped behind them.
     private val footwellForeground = Path().apply {
-        moveTo(112f, 1000f); lineTo(112f, 944f); cubicTo(150f, 890f, 200f, 868f, 264f, 866f)
-        lineTo(430f, 870f); cubicTo(460f, 884f, 468f, 910f, 472f, 944f); lineTo(472f, 1000f); close()
-        moveTo(588f, 1000f); lineTo(588f, 944f); cubicTo(600f, 896f, 620f, 876f, 660f, 870f)
-        lineTo(830f, 868f); cubicTo(870f, 880f, 900f, 910f, 912f, 944f); lineTo(912f, 1000f); close()
-        addRect(472f, 740f, 586f, 1000f, Path.Direction.CW)
+        moveTo(60f, 1536f); lineTo(88f, 1040f); cubicTo(95f, 945f, 157f, 888f, 260f, 885f)
+        lineTo(580f, 885f); cubicTo(650f, 890f, 670f, 935f, 680f, 1000f)
+        lineTo(680f, 1536f); close()
+        addRect(642f, 700f, 853f, 1536f, Path.Direction.CW)
     }
     private val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
@@ -233,11 +228,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 if (isSplitArtwork) {
                     canvas.clipOutPath(splitSteeringWheel)
                     canvas.clipOutPath(splitGearKnob)
-                    drawReflection(canvas, 522f, 780f, 38f, 16f)
+                    drawReflection(canvas, 750f, 742f, 70f, 35f)
                     canvas.clipOutPath(footwellForeground)
                     reflectionPaint.shader = footwellWash
-                    drawFootwellWash(canvas, 345f, 778f, 135f, 115f)
-                    drawFootwellWash(canvas, 695f, 765f, 145f, 125f)
+                    drawFootwellWash(canvas, 485f, 765f, 180f, 125f)
+                    drawFootwellWash(canvas, 935f, 755f, 120f, 130f)
                 } else {
                     canvas.save()
                     canvas.clipPath(fullConsoleRecess)

@@ -22,8 +22,8 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "both layouts share lighting controls, and zone selectors follow the image");
-assert(interior.includes("moveTo(155f, 600f); lineTo(199f, 600f)") &&
-  interior.includes("moveTo(320f, 306f); lineTo(384f, 306f)") &&
+assert(interior.includes("moveTo(174f, 464f); lineTo(280f, 464f)") &&
+  interior.includes("moveTo(308f, 306f); lineTo(390f, 306f)") &&
   interior.includes("canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)") &&
   interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
   interior.includes("canvas.clipPath(fullConsoleRecess)") &&
@@ -46,14 +46,14 @@ assert(interior.includes("addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.
   interior.includes("drawFootwellWash(canvas, 1130f, 545f, 330f, 110f)") &&
   interior.includes("intArrayOf(0x65FFFFFF, 0x4AFFFFFF, 0x18FFFFFF, Color.TRANSPARENT)"),
   "full-screen floor wash reaches across both footwells while protecting the steering wheel");
-assert(interior.includes("moveTo(308f, 311f); lineTo(323f, 311f)"),
-  "the short unlit section below the left vent follows the selected strip color");
+assert(!interior.includes("moveTo(308f, 311f); lineTo(323f, 311f)"),
+  "the left vent uses one continuous strip rather than a second shorter line");
 assert(!interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
   !interior.includes("canvas.clipPath(neutralFullLightArea)") &&
   interior.includes("paint.colorFilter = neutralPaint.colorFilter"),
   "artwork retains its dashboard colors while mirrored margins remain neutral");
-assert(interior.includes("moveTo(0f, 452f); cubicTo(90f, 418f, 180f, 380f, 267f, 355f)") &&
-  interior.includes("moveTo(1402f, 355f); cubicTo(1492f, 380f, 1582f, 418f, 1672f, 452f)"),
+assert(interior.includes("moveTo(0f, 450f); cubicTo(90f, 420f, 180f, 386f, 267f, 360f)") &&
+  interior.includes("moveTo(1402f, 360f); cubicTo(1492f, 386f, 1582f, 420f, 1672f, 450f)"),
   "full-screen door lights follow the existing trim rather than a parallel line");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
