@@ -18,18 +18,21 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes('assets.open("ambient-base-day.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
   interior.includes("if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
-  interior.includes("canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)") &&
+  interior.includes("drawStrip(canvas, if (isSplitArtwork) doorLights else fullLights, color, visibleIntensity)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "both layouts share lighting controls, and zone selectors follow the image");
 assert(interior.includes("moveTo(174f, 464f); lineTo(280f, 464f)") &&
-  interior.includes("moveTo(308f, 306f); lineTo(390f, 306f)") &&
+  interior.includes("moveTo(323f, 306f); lineTo(390f, 306f)") &&
   interior.includes("canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)") &&
   interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
   interior.includes("canvas.clipPath(fullConsoleRecess)") &&
   interior.includes("canvas.clipOutPath(fullGearKnob)") &&
   interior.includes("drawReflection(canvas, 857f, 545f, 75f, 40f)"),
   "each left dashboard strip sits below its vent and full-screen glow avoids foreground objects");
+assert(interior.includes("canvas.clipPath(if (isSplitArtwork) splitWheelGap else fullWheelGap)") &&
+  interior.includes("drawStrip(canvas, if (isSplitArtwork) splitWheelGapLight else fullWheelGapLight, color, visibleIntensity)"),
+  "both wheel-gap extensions use the same zone color and intensity and stay clipped to the opening");
 assert(interior.includes("setSaturation(0f)") &&
   interior.includes("if (zone == 0)") &&
   interior.includes("canvas.clipOutPath(splitSteeringWheel)") &&

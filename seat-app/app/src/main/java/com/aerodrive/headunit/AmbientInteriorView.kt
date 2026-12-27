@@ -46,7 +46,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
     private val fullLights = Path().apply {
         moveTo(0f, 450f); cubicTo(90f, 420f, 180f, 386f, 267f, 360f)
-        moveTo(308f, 306f); lineTo(390f, 306f)
+        moveTo(323f, 306f); lineTo(390f, 306f)
         moveTo(728f, 307f); cubicTo(940f, 307f, 1150f, 304f, 1345f, 302f)
         moveTo(1402f, 360f); cubicTo(1492f, 386f, 1582f, 420f, 1672f, 450f)
     }
@@ -57,6 +57,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
     private val fullGearKnob = Path().apply { addOval(RectF(838f, 526f, 884f, 612f), Path.Direction.CW) }
     private val fullSteeringWheel = Path().apply { addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.CW) }
+    private val fullWheelGap = Path().apply {
+        moveTo(421f, 302f); lineTo(430f, 302f); lineTo(436f, 315f); lineTo(418f, 315f); close()
+    }
+    private val fullWheelGapLight = Path().apply { moveTo(422f, 307f); lineTo(434f, 307f) }
     private val fullFootwellForeground = Path().apply {
         addRect(0f, 650f, 1672f, 941f, Path.Direction.CW)
         addRect(755f, 505f, 955f, 941f, Path.Direction.CW)
@@ -64,6 +68,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
     // Floor glow is clipped out of these so it never washes over the wheel or gear knob (artwork pixels).
     private val splitSteeringWheel = Path().apply { addOval(RectF(240f, 337f, 625f, 728f), Path.Direction.CW) }
+    private val splitWheelGap = Path().apply {
+        moveTo(282f, 479f); lineTo(292f, 478f); lineTo(302f, 492f); lineTo(278f, 492f); close()
+    }
+    private val splitWheelGapLight = Path().apply { moveTo(284f, 483f); lineTo(297f, 486f) }
     private val splitGearKnob = Path().apply { addOval(RectF(727f, 710f, 782f, 802f), Path.Direction.CW) }
     // Seats and console sit in front of the footwells, so the footwell wash is clipped behind them.
     private val footwellForeground = Path().apply {
@@ -212,16 +220,12 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             if (zone == 0) {
                 canvas.save()
                 canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)
-                lightPaint.color = color
-                lightPaint.strokeWidth = 24f
-                lightPaint.alpha = (visibleIntensity * 45).toInt().coerceIn(0, 255)
-                canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)
-                lightPaint.strokeWidth = 10f
-                lightPaint.alpha = (visibleIntensity * 135).toInt().coerceIn(0, 255)
-                canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)
-                lightPaint.strokeWidth = 5f
-                lightPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
-                canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)
+                drawStrip(canvas, if (isSplitArtwork) doorLights else fullLights, color, visibleIntensity)
+                canvas.restore()
+                // The wheel mask covers the opening too; expose only the small dashboard gap.
+                canvas.save()
+                canvas.clipPath(if (isSplitArtwork) splitWheelGap else fullWheelGap)
+                drawStrip(canvas, if (isSplitArtwork) splitWheelGapLight else fullWheelGapLight, color, visibleIntensity)
                 canvas.restore()
             } else {
                 canvas.save()
@@ -248,6 +252,19 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             }
         }
         canvas.restore()
+    }
+
+    private fun drawStrip(canvas: Canvas, path: Path, color: Int, intensity: Float) {
+        lightPaint.color = color
+        lightPaint.strokeWidth = 24f
+        lightPaint.alpha = (intensity * 45).toInt().coerceIn(0, 255)
+        canvas.drawPath(path, lightPaint)
+        lightPaint.strokeWidth = 10f
+        lightPaint.alpha = (intensity * 135).toInt().coerceIn(0, 255)
+        canvas.drawPath(path, lightPaint)
+        lightPaint.strokeWidth = 5f
+        lightPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
+        canvas.drawPath(path, lightPaint)
     }
 
     // A short soft rise under the dash and a long fall toward the floor, so it never reads as a disc.
