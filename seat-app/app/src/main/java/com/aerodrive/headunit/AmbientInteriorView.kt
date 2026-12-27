@@ -190,7 +190,13 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 bounds.left + bounds.width() * .77f, bounds.bottom)
             for (zone in 0..1) {
                 canvas.save()
-                if (zone == 0) canvas.clipOutRect(floor) else canvas.clipRect(floor)
+                if (zone == 0) {
+                    canvas.clipOutRect(floor)
+                    val pocketTop = bounds.top + bounds.height() * .60f
+                    val pocketBottom = bounds.top + bounds.height() * .82f
+                    canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)
+                    canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)
+                } else canvas.clipRect(floor)
                 paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
                 paint.alpha = (warningChannel?.let { it * .5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
                 canvas.drawBitmap(mask, null, bounds, paint)
