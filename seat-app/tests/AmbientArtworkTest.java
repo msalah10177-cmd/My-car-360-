@@ -11,14 +11,24 @@ public class AmbientArtworkTest {
             assertRedCount(image, 235, 375, 295, 418, 0, 10, "door grip");
             assertRedCount(image, 1375, 375, 1435, 418, 0, 10, "door grip");
             assertRedCount(image, 417, 295, 439, 316, 0, 10, "left dashboard highlight");
+            assertDarkPixel(image, 315, 310, 65, "removed short dashboard highlight");
             assertRedCount(image, 849, 531, 856, 590, 70, Integer.MAX_VALUE, "left gear knob accent");
             assertRedCount(image, 865, 531, 873, 590, 70, Integer.MAX_VALUE, "right gear knob accent");
             assertRedCount(image, 849, 606, 872, 719, 700, Integer.MAX_VALUE, "gear stitching");
         }
         BufferedImage split = load("ambient-split-interior.png");
+        assertDarkPixel(split, 5, 607, 65, "removed split door highlight");
+        assertDarkPixel(split, 30, 592, 65, "removed split door highlight");
+        assertDarkPixel(split, 60, 574, 65, "removed split door highlight");
         assertRedCount(split, 35, 680, 120, 742, 30, Integer.MAX_VALUE, "split window switches");
         assertRedCount(split, 730, 810, 780, 910, 100, Integer.MAX_VALUE, "split gear stitching");
         System.out.println("Ambient artwork checks passed");
+    }
+
+    private static void assertDarkPixel(BufferedImage image, int x, int y, int maximum, String description) {
+        int rgb = image.getRGB(x, y);
+        int brightness = (((rgb >> 16) & 255) + ((rgb >> 8) & 255) + (rgb & 255)) / 3;
+        if (brightness > maximum) throw new AssertionError(description + ": brightness " + brightness);
     }
 
     private static BufferedImage load(String name) throws Exception {

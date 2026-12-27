@@ -1,4 +1,11 @@
-# SEAT v1.0.115
+# SEAT v1.0.116
+
+- Extends the ambient dashboard strip into the visible gap behind the steering wheel in full and split views.
+- Removes the extra short full-screen dashboard highlight and the duplicate upper split-door highlight.
+
+Check the strip alignment and appearance in both modes on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.115
 
 - Uses a closer AI-generated driver-side split interior with the driver seat, door, mirror, windshield and console. The passenger-side dashboard vent is outside the picture.
 - Keeps the visible driver-door window switches red and aligns the split lighting with the new artwork.
