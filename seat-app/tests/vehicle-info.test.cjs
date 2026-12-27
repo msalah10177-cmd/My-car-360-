@@ -262,6 +262,10 @@ assert.strictEqual(doorIcon.props["aria-label"], "Open: front right door, rear l
 assert.deepStrictEqual(Array.from(doorIcon.props.children.props.children[1], path => path.props["data-door"]), ["fr", "rl", "trunk"]);
 assert.strictEqual(context.SportGauge({ value: .4, unit: "KM/H" }).props.children[5].props.children, "P");
 assert.strictEqual(context.SportGauge({ value: 12, unit: "KM/H" }).props.children[5].props.children, "D");
+assert.match(css, /\.sport-gauge\s*\{[^}]*color:\s*#f8fafc/s);
+assert.match(css, /\.sport-gauge-day\s*\{\s*color:\s*#141414/);
+assert.doesNotMatch(css, /\.sport-gear-[dp]\s*\{/);
+assert(context.SportGauge({ value: 12, unit: "KM/H", isDayMode: true }).props.className.includes("sport-gauge-day"));
 assert(!context.SportGauge({ value: null, unit: "KM/H" }).props.children[5]);
 assert.strictEqual(warnings[1].props.children.props.children.type, "fuel-icon");
 assert.strictEqual(warnings[2].props.children.props.children.type, "wrench-icon");

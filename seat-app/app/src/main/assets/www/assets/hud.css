@@ -117,8 +117,6 @@
   line-height: 1;
   pointer-events: none;
 }
-.sport-gear-d { color: #22e05a; text-shadow: 0 0 8px #22e05a99; }
-.sport-gear-p { color: #ff3030; text-shadow: 0 0 8px #ff303099; }
 .sport-gauge-readout strong { font-size: clamp(16px, 2.4vw, 28px); }
 .sport-gauge-readout span { font-size: clamp(7px, 1vw, 10px); letter-spacing: .08em; }
 .sport-range {
