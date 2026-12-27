@@ -6,29 +6,31 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), true)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)") &&
   interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
-  interior.includes("Rect(0, 0, 984, 1598)") &&
+  interior.includes("Rect(0, 0, splitBase.width, splitBase.height)") &&
   interior.includes("canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)") &&
   interior.includes("canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())") &&
   interior.includes("canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())"),
-  "split covers the panel proportionally and aligns lighting to its source without changing full-screen framing");
-const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-interior-portrait.png"));
-assert.strictEqual(splitImage.readUInt32BE(16), 984);
-assert.strictEqual(splitImage.readUInt32BE(20), 1598);
-assert(interior.includes('assets.open("ambient-interior-portrait.png")') &&
+  "split preserves the entire artwork and aligns lighting to its source without changing full-screen framing");
+assert(interior.includes('assets.open("ambient-split-interior.png")') &&
+  interior.includes("Shader.TileMode.MIRROR") &&
+  interior.includes("if (dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
   interior.includes("canvas.drawPath(path, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "split artwork and its lighting are independent of full-screen artwork and zone selectors follow the image");
+const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
+assert.strictEqual(splitImage.readUInt32BE(16), 1024);
+assert.strictEqual(splitImage.readUInt32BE(20), 1536);
 assert(activity.includes("colorTrack.setSize(0, dp(if (isFull) 12 else 6))") &&
   activity.includes("this.height = dp(if (isFull) 36 else 24)"),
   "only full screen enlarges the hue slider");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
 assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
-assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, musicSync, warningSwitch, breathingSwitch).forEach") &&
+assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach") &&
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&

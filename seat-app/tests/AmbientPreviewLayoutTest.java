@@ -65,17 +65,14 @@ public class AmbientPreviewLayoutTest {
     }
 
     private static void checkSplitFill(int width, int height) {
-        float[] bounds = AmbientPreviewLayout.bounds(width, height, 984, 1598, true);
-        if (bounds[0] > .01f || bounds[1] > .01f || bounds[2] < width - .01f || bounds[3] < height - .01f)
-            throw new AssertionError("Split image must fill the window");
-        if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 984f / 1598f) > .0001f)
+        float[] bounds = AmbientPreviewLayout.bounds(width, height, 1024, 1536, false);
+        if (bounds[0] < -.01f || bounds[1] < -.01f || bounds[2] > width + .01f || bounds[3] > height + .01f)
+            throw new AssertionError("Split image must remain entirely visible");
+        if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 1024f / 1536f) > .0001f)
             throw new AssertionError("Split image must retain its proportions");
-        float leftDoorX = bounds[0] + 100f / 984f * (bounds[2] - bounds[0]);
-        float rightDoorX = bounds[0] + 884f / 984f * (bounds[2] - bounds[0]);
-        float dashboardY = bounds[1] + 669f / 1598f * (bounds[3] - bounds[1]);
-        float selectorY = bounds[1] + .419f * (bounds[3] - bounds[1]);
-        if (leftDoorX <= 0 || rightDoorX >= width || Math.abs(dashboardY - selectorY) > 1f)
-            throw new AssertionError("Doors and dashboard must remain visible and selectors track the image");
+        if (Math.abs(bounds[0] + bounds[2] - width) > .01f ||
+                Math.abs(bounds[1] + bounds[3] - height) > .01f)
+            throw new AssertionError("Split image crop must remain centered");
     }
 
     private static void checkFit(int width, int height) {

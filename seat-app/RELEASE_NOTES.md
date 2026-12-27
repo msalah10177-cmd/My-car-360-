@@ -1,4 +1,12 @@
-# SEAT v1.0.102
+# SEAT v1.0.103
+
+- Removes experimental music-artwork color matching and its notification listener.
+- Makes the sport gauge's range segments black on the light gauge face for contrast.
+- Adds an AI-extended portrait interior in split ambient view, with a day/night windshield and animated lighting overlays. The image is fitted without cropping; mirrored edges fill any remaining space.
+
+Check the gauge and ambient preview on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.102
 
 - Removes Cyber Coupe and Formula Racer. Uploaded GLBs are retained on launch and saving now waits for storage to commit. The previous version could delete an upload matching a former sample; upload it again if missing.
 - Adds experimental music-artwork color matching in ambient controls. Enable the play-icon toggle and grant notification access. It works only if a playing Android media session exposes artwork; CarLink support is not confirmed. No artwork leaves the device.

@@ -93,6 +93,7 @@
   will-change: transform;
 }
 .sport-gauge-day .sport-gauge-needle-art { filter: brightness(0); }
+.sport-gauge-day .sport-gauge-fuel-art { filter: brightness(0); }
 .sport-gauge-fuel-segment { transition: opacity 350ms ease-out; }
 .sport-gauge-readout {
   position: absolute;
