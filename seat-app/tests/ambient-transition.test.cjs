@@ -28,6 +28,11 @@ assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
   interior.includes("drawReflection(canvas, 514f, 792f, 65f, 72f)") &&
   !interior.includes("floorLights"),
   "split artwork neutralizes baked red strips and renders dashboard and floor/console lighting by zone");
+assert(interior.includes("reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection") &&
+  interior.includes("intArrayOf(0xF0FFFFFF.toInt(), 0xA0FFFFFF.toInt(), Color.TRANSPARENT)") &&
+  interior.includes("if (zone == 1) {\n                    paint.alpha = (paint.alpha * .65f).toInt()") &&
+  interior.includes("intensities[zone] * breathingFactor"),
+  "floor reflections are brighter in both layouts and still follow zone intensity");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);

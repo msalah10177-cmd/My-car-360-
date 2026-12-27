@@ -1,5 +1,6 @@
 # SEAT v1.0.108
 
+- Brightens the floor and console lighting in both ambient preview layouts.
 - Restores each zone's last saved color after an ambient alarm regardless of the Auto brightness setting, while retaining reported brightness, power and mode. Restoration still depends on controller communication and needs head-unit testing.
 
 - Uses the dark bronze wallpaper for orange and yellow ambient matching at night, and the golden wallpaper in the day.
