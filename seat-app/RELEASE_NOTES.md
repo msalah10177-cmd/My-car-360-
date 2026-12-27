@@ -1,4 +1,12 @@
-# SEAT v1.0.112
+# SEAT v1.0.113
+
+- Aligns the full-screen door lights with the existing trim and removes fixed red highlights at the door grips and beside the steering wheel.
+- Restores the console light and red gear stitching, and uses the full-screen display and gear artwork in split view.
+- Preserves dashboard colors and spreads the full-screen footwell glow across both floors while keeping it off the steering wheel and foreground.
+
+Check the artwork and light appearance on the head unit, especially in both layouts and day/night modes. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.112
 
 - Restores the wide full-screen ambient interior and aligns the left dashboard strip under the vent.
 - Removes the added front projector lenses and dims the stationary triangle LEDs while keeping them visible.
