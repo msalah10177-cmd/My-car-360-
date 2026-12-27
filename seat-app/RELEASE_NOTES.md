@@ -1,4 +1,13 @@
-# SEAT v1.0.113
+# SEAT v1.0.114
+
+- Extends the left dashboard light toward the cockpit, adds the missing lit trim and gives the gear knob two red accents in both layouts.
+- Softens the floor illumination and moves the low-fuel tank animation higher into the lower car body.
+- Keeps the Ibiza's rear triangle dim red normally; braking brightens it and lights the four inner circles. Warnings flash the triangle amber without the circles.
+- Changes the oil-service warning to below 2,000 km remaining or overdue. Exactly 2,000 km does not trigger it.
+
+Check the artwork, lighting and model effects on the head unit. Verify the oil-service reading against the vehicle. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.113
 
 - Aligns the full-screen door lights with the existing trim and removes fixed red highlights at the door grips and beside the steering wheel.
 - Restores the console light and red gear stitching, and uses the full-screen display and gear artwork in split view.

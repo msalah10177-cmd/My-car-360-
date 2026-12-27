@@ -54471,8 +54471,9 @@ function createCarLightsController(wrapper) {
 			}
 			for (let i = 0; i < rearTriangleOverlays.length; i++) {
 				const layer = rearTriangleOverlays[i];
-				layer.mesh.visible = currentBrakeLevel > .005 && !(layer.brakeOnly && warningActive);
-				layer.material.opacity = currentBrakeLevel;
+				const level = layer.brakeOnly ? (isBraking && !warningActive ? currentBrakeLevel : 0) : warningActive ? currentBrakeLevel : .35 + .65 * currentBrakeLevel;
+				layer.mesh.visible = level > .005;
+				layer.material.opacity = level;
 				layer.material.color.copy(warningActive ? rearWarningColor : layer.brakeOnly ? rearLensColor : activeBrakeColor);
 			}
 			return warningActive || Math.abs(targetFront - currentFrontLevel) >= .004 || Math.abs(targetBrake - currentBrakeLevel) >= .004;
@@ -54561,7 +54562,7 @@ function createCarMaintenanceAlertController(wrapper) {
 			origEmissiveIntensity: 4.3
 		});
 		const tankCenterZ = carCenter.z - carSize.z * .235;
-		const tankCenterY = carBox.min.y + carSize.y * .18;
+		const tankCenterY = carBox.min.y + carSize.y * .33;
 		const tankWidth = Math.max(.52, carSize.x * .42);
 		const tankLength = Math.max(.46, carSize.z * .13);
 		const tankHeight = Math.max(.17, carSize.y * .135);
@@ -58681,6 +58682,7 @@ function calculateBearing(lat1, lon1, lat2, lon2) {
 	const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLambda);
 	return (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
 }
+var OIL_SERVICE_WARNING_KM = 2e3;
 function useManualService() {
 	const storageKey = "seat_manual_service_remaining_km_v1";
 	const [remainingKm, setRemainingKm] = (0, import_react.useState)(() => {
@@ -58735,7 +58737,7 @@ function useManualService() {
 		remainingRef.current = next;
 		setRemainingKm(next);
 		const now = Date.now();
-		if (now - lastSaveRef.current >= 15e3 || current > 5e3 && next <= 5e3 || next === 0) {
+		if (now - lastSaveRef.current >= 15e3 || current >= OIL_SERVICE_WARNING_KM && next < OIL_SERVICE_WARNING_KM || next === 0) {
 			lastSaveRef.current = now;
 			persist(next);
 		}
@@ -59025,7 +59027,7 @@ function decodeCandidateOil(raw) {
 	return { km: unit === 1 ? distance * 1.609344 : distance, overdue: status === 2 };
 }
 function serviceAlertState(reading) {
-	return reading ? reading.overdue || reading.km <= 5e3 : null;
+	return reading ? reading.overdue || reading.km < OIL_SERVICE_WARNING_KM : null;
 }
 function serviceStatusLabel(vehicleService, km, overdue) {
 	return km == null ? vehicleService ? "unavailable" : "enter remaining KM" : vehicleService ? overdue ? "KM overdue (last received)" : "KM remaining (last received)" : "KM remaining (estimated)";

@@ -22,8 +22,9 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "both layouts share lighting controls, and zone selectors follow the image");
-assert(interior.includes("moveTo(155f, 600f); lineTo(193f, 600f)") &&
-  interior.includes("moveTo(320f, 306f); lineTo(374f, 306f)") &&
+assert(interior.includes("moveTo(155f, 600f); lineTo(199f, 600f)") &&
+  interior.includes("moveTo(320f, 306f); lineTo(384f, 306f)") &&
+  interior.includes("canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)") &&
   interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
   interior.includes("canvas.clipPath(fullConsoleRecess)") &&
   interior.includes("canvas.clipOutPath(fullGearKnob)") &&
@@ -41,9 +42,12 @@ assert(interior.includes("reflectionPaint.shader = floorReflection") &&
   interior.includes("AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)"),
   "floor reflections follow zone intensity");
 assert(interior.includes("addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.CW)") &&
-  interior.includes("drawFootwellWash(canvas, 550f, 535f, 300f, 240f)") &&
-  interior.includes("drawFootwellWash(canvas, 1130f, 535f, 330f, 240f)"),
+  interior.includes("drawFootwellWash(canvas, 550f, 545f, 300f, 110f)") &&
+  interior.includes("drawFootwellWash(canvas, 1130f, 545f, 330f, 110f)") &&
+  interior.includes("intArrayOf(0x65FFFFFF, 0x4AFFFFFF, 0x18FFFFFF, Color.TRANSPARENT)"),
   "full-screen floor wash reaches across both footwells while protecting the steering wheel");
+assert(interior.includes("moveTo(308f, 311f); lineTo(323f, 311f)"),
+  "the short unlit section below the left vent follows the selected strip color");
 assert(!interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
   !interior.includes("canvas.clipPath(neutralFullLightArea)") &&
   interior.includes("paint.colorFilter = neutralPaint.colorFilter"),
