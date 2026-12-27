@@ -1,4 +1,10 @@
-# SEAT v1.0.116
+# SEAT v1.0.117
+
+- Aligns the split dashboard strip with the vent and its visible continuation behind the steering wheel. Only a narrow gap is visible between the wheel and instrument cluster at that height.
+
+Check the strip alignment on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.116
 
 - Extends the ambient dashboard strip into the visible gap behind the steering wheel in full and split views.
 - Removes the extra short full-screen dashboard highlight and the duplicate upper split-door highlight.
