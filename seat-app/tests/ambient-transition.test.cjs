@@ -40,6 +40,12 @@ assert(interior.includes("canvas.clipOutRect(bounds.left, pocketTop, floor.left,
   interior.includes("canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)") &&
   interior.includes("canvas.clipOutRect(floor)") && interior.includes("else canvas.clipRect(floor)"),
   "full-screen door-pocket glows are excluded without hiding the footwell lights");
+assert(interior.includes("canvas.clipPath(neutralFullLightArea)") &&
+  interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
+  interior.includes("paint.colorFilter = neutralPaint.colorFilter") &&
+  interior.indexOf("canvas.clipPath(neutralFullLightArea)") < interior.indexOf("for (zone in 0..1)", interior.indexOf("override fun onDraw")) &&
+  interior.indexOf("canvas.clipPath(neutralSplitLightArea)") < interior.indexOf("for (zone in 0..1)", interior.indexOf("canvas.clipPath(neutralSplitLightArea)")),
+  "baked strip colors are neutralized before live lighting in both layouts and mirrored margins");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
