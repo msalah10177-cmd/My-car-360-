@@ -1,4 +1,11 @@
-# SEAT v1.0.101
+# SEAT v1.0.102
+
+- Removes Cyber Coupe and Formula Racer. Uploaded GLBs are retained on launch and saving now waits for storage to commit. The previous version could delete an upload matching a former sample; upload it again if missing.
+- Adds experimental music-artwork color matching in ambient controls. Enable the play-icon toggle and grant notification access. It works only if a playing Android media session exposes artwork; CarLink support is not confirmed. No artwork leaves the device.
+
+Test model persistence and music color matching on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.101
 
 - Removes bundled sample GLBs and clears saved models only when their name and contents match known samples. Other uploaded models are kept. The slowest rotation is the default for new installs; existing preferences remain.
 - Avoids unnecessary 3D canvas updates and removes the FPS HUD and simulated GPS diagnostic. Graphics quality is unchanged. An empty model store opens without an error; genuine storage errors remain visible.
