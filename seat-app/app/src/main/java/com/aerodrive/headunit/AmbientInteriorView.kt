@@ -6,11 +6,14 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -40,13 +43,31 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         strokeJoin = Paint.Join.ROUND
     }
     private val doorLights = Path().apply {
-        moveTo(0f, 690f); cubicTo(55f, 670f, 105f, 645f, 144f, 634f)
-        moveTo(612f, 653f); cubicTo(700f, 641f, 800f, 634f, 885f, 625f)
-        moveTo(900f, 654f); cubicTo(943f, 670f, 990f, 691f, 1024f, 706f)
+        moveTo(0f, 690f); cubicTo(35f, 675f, 75f, 659f, 104f, 650f)
+        moveTo(145f, 606f); lineTo(193f, 606f)
+        moveTo(434f, 600f); cubicTo(580f, 600f, 740f, 600f, 884f, 600f)
+        moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
     }
-    private val floorLights = Path().apply {
-        moveTo(290f, 836f); cubicTo(330f, 844f, 390f, 846f, 440f, 838f)
-        moveTo(600f, 838f); cubicTo(650f, 846f, 710f, 844f, 760f, 836f)
+    private val bakedLights = Path().apply {
+        moveTo(0f, 690f); cubicTo(35f, 675f, 75f, 659f, 104f, 650f)
+        moveTo(612f, 653f); cubicTo(700f, 641f, 800f, 634f, 885f, 625f)
+        moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
+    }
+    private val neutralLightArea = Path().also {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 28f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }.getFillPath(bakedLights, it)
+    }
+    private val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+    }
+    private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        shader = RadialGradient(0f, 0f, 1f,
+            intArrayOf(0xB0FFFFFF.toInt(), 0x40FFFFFF, Color.TRANSPARENT),
+            floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
     }
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
@@ -182,23 +203,42 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())
         canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())
         if (dayMode) canvas.drawPath(windshield, windshieldPaint)
+        canvas.save()
+        canvas.clipPath(neutralLightArea)
+        canvas.drawBitmap(splitBase, 0f, 0f, neutralPaint)
+        canvas.restore()
         for (zone in 0..1) {
-            val path = if (zone == 0) doorLights else floorLights
+            val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
+            val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
+            reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+            reflectionPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
             if (zone == 0) {
-                lightPaint.color = Color.BLACK
-                lightPaint.strokeWidth = 9f
-                lightPaint.alpha = 230
-                canvas.drawPath(path, lightPaint)
+                lightPaint.color = color
+                lightPaint.strokeWidth = 24f
+                lightPaint.alpha = (intensity * 25).toInt().coerceIn(0, 255)
+                canvas.drawPath(doorLights, lightPaint)
+                lightPaint.strokeWidth = 10f
+                lightPaint.alpha = (intensity * 95).toInt().coerceIn(0, 255)
+                canvas.drawPath(doorLights, lightPaint)
+                lightPaint.strokeWidth = 5f
+                lightPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
+                canvas.drawPath(doorLights, lightPaint)
+                drawReflection(canvas, 104f, 680f, 45f, 35f)
+                drawReflection(canvas, 920f, 680f, 45f, 35f)
+            } else {
+                drawReflection(canvas, 355f, 817f, 100f, 60f)
+                drawReflection(canvas, 690f, 817f, 100f, 60f)
+                drawReflection(canvas, 514f, 792f, 65f, 72f)
             }
-            val intensity = warningChannel?.let { it / 255f } ?: (intensities[zone] * breathingFactor)
-            lightPaint.color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
-            lightPaint.strokeWidth = 12f
-            lightPaint.alpha = (intensity * 45).toInt().coerceIn(0, 255)
-            canvas.drawPath(path, lightPaint)
-            lightPaint.strokeWidth = 3f
-            lightPaint.alpha = (intensity * 210).toInt().coerceIn(0, 255)
-            canvas.drawPath(path, lightPaint)
         }
+        canvas.restore()
+    }
+
+    private fun drawReflection(canvas: Canvas, x: Float, y: Float, rx: Float, ry: Float) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.scale(rx, ry)
+        canvas.drawCircle(0f, 0f, 1f, reflectionPaint)
         canvas.restore()
     }
 
