@@ -65,10 +65,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     }
     private val doorReflection = RadialGradient(0f, 0f, 1f,
-        intArrayOf(0xB0FFFFFF.toInt(), 0x40FFFFFF, Color.TRANSPARENT),
+        intArrayOf(0xD8FFFFFF.toInt(), 0x80FFFFFF.toInt(), Color.TRANSPARENT),
         floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
     private val floorReflection = RadialGradient(0f, 0f, 1f,
-        intArrayOf(0xF0FFFFFF.toInt(), 0xA0FFFFFF.toInt(), Color.TRANSPARENT),
+        intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT),
         floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
     private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
@@ -197,12 +197,20 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                     canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)
                     canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)
                 } else canvas.clipRect(floor)
-                paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
-                paint.alpha = (warningChannel?.let { it * .5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
+                val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
+                val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
+                val visibleIntensity = AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)
+                paint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+                paint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
+                canvas.drawBitmap(mask, null, bounds, paint)
+                paint.alpha = (paint.alpha * (if (zone == 1) .65f else .35f)).toInt()
                 canvas.drawBitmap(mask, null, bounds, paint)
                 if (zone == 1) {
-                    paint.alpha = (paint.alpha * .65f).toInt()
-                    canvas.drawBitmap(mask, null, bounds, paint)
+                    reflectionPaint.shader = floorReflection
+                    reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+                    reflectionPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
+                    drawReflection(canvas, bounds.left + bounds.width() * .35f, bounds.top + bounds.height() * .62f, bounds.width() * .095f, bounds.height() * .10f)
+                    drawReflection(canvas, bounds.left + bounds.width() * .65f, bounds.top + bounds.height() * .62f, bounds.width() * .095f, bounds.height() * .10f)
                 }
                 canvas.restore()
             }
@@ -224,17 +232,18 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
             reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection
             reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
-            reflectionPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
+            val visibleIntensity = AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)
+            reflectionPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
             if (zone == 0) {
                 lightPaint.color = color
                 lightPaint.strokeWidth = 24f
-                lightPaint.alpha = (intensity * 25).toInt().coerceIn(0, 255)
+                lightPaint.alpha = (visibleIntensity * 45).toInt().coerceIn(0, 255)
                 canvas.drawPath(doorLights, lightPaint)
                 lightPaint.strokeWidth = 10f
-                lightPaint.alpha = (intensity * 95).toInt().coerceIn(0, 255)
+                lightPaint.alpha = (visibleIntensity * 135).toInt().coerceIn(0, 255)
                 canvas.drawPath(doorLights, lightPaint)
                 lightPaint.strokeWidth = 5f
-                lightPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
+                lightPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
                 canvas.drawPath(doorLights, lightPaint)
                 drawReflection(canvas, 104f, 680f, 45f, 35f)
                 drawReflection(canvas, 920f, 680f, 45f, 35f)

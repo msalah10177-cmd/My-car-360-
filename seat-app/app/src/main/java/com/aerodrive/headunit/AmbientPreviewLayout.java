@@ -17,6 +17,12 @@ final class AmbientPreviewLayout {
         return contentHeight <= 0 ? 1f : Math.max(0f, Math.min(1f, (float) availableHeight / contentHeight));
     }
 
+    static float lightingIntensity(float intensity, boolean floor) {
+        float clamped = Math.max(0f, Math.min(1f, intensity));
+        float boosted = (float) Math.sqrt(clamped);
+        return floor ? boosted : .65f * boosted + .35f * clamped;
+    }
+
     static float[] splitMaskBounds(float left, float top, float right, float bottom) {
         // The split artwork places the original interior at y=247 in a 1024px square.
         float height = bottom - top;

@@ -24,6 +24,18 @@ public class AmbientPreviewLayoutTest {
         if (AmbientPreviewLayout.bottomInset(10, 8, 56) != 0 ||
                 AmbientPreviewLayout.contentScale(100, 0) != 1f)
             throw new AssertionError("Small windows and empty content must be safe");
+        for (boolean floor : new boolean[] {false, true}) {
+            if (AmbientPreviewLayout.lightingIntensity(0f, floor) != 0f ||
+                    AmbientPreviewLayout.lightingIntensity(1f, floor) != 1f ||
+                    AmbientPreviewLayout.lightingIntensity(-1f, floor) != 0f ||
+                    AmbientPreviewLayout.lightingIntensity(2f, floor) != 1f ||
+                    AmbientPreviewLayout.lightingIntensity(.1f, floor) <= .2f ||
+                    AmbientPreviewLayout.lightingIntensity(.3f, floor) <= .3f)
+                throw new AssertionError("Preview boosts low brightness, stays off at zero and remains bounded");
+        }
+        if (Math.abs(AmbientPreviewLayout.lightingIntensity(.3f, true) - .548f) > .001f ||
+                Math.abs(AmbientPreviewLayout.lightingIntensity(.1f, false) - .241f) > .001f)
+            throw new AssertionError("Floor and door boosts must follow their configured curves");
         checkFit(700, 1200);
         checkFit(1200, 600);
         checkSplitMask();
