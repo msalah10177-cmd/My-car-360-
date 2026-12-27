@@ -4,6 +4,23 @@ const vm = require("vm");
 const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
+const mapperStart = source.indexOf("function getAmbientWallpaperTheme(");
+const mapperEnd = source.indexOf("\nfunction useDismissedAnimation(", mapperStart);
+assert(mapperStart >= 0 && mapperEnd > mapperStart);
+const mapper = vm.createContext({});
+vm.runInContext(source.slice(mapperStart, mapperEnd), mapper);
+for (const color of ["#FF6000", "#FFA500", "#FFFF00"]) {
+  for (const [hour, day] of [[6, false], [7, true], [16, true], [17, false]]) {
+    const result = mapper.getAmbientWallpaperTheme(color, hour);
+    assert.strictEqual(result.id, "ios27_hero_light", `${color} uses the golden wallpaper at ${hour}:00`);
+    assert.strictEqual(result.day, day, "wallpaper choice does not change day/night mode");
+  }
+}
+assert.strictEqual(mapper.getAmbientWallpaperTheme("#FF0000", 22).id, "ios27_red_dark");
+assert.strictEqual(mapper.getAmbientWallpaperTheme("#00FF00", 12).id, "ios27_green_light");
+assert.strictEqual(mapper.getAmbientWallpaperTheme("#0000FF", 22).id, "ios27_blue_dark");
+assert.strictEqual(mapper.getAmbientWallpaperTheme("#ffffff", 22).id, "ios27_grey_dark");
+assert.strictEqual(mapper.getAmbientWallpaperTheme("orange", 12), null);
 const start = source.indexOf("function subscribeWallpaperSync(");
 const end = source.indexOf("\nfunction App()", start);
 assert(start >= 0 && end > start);

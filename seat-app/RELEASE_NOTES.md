@@ -1,4 +1,10 @@
-# SEAT v1.0.105
+# SEAT v1.0.106
+
+- Uses the golden wallpaper for orange and yellow ambient-light matching at night as well as during the day, without changing the scheduled day/night mode.
+
+Check wallpaper matching and day/night contrast on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.105
 
 - Completes the illuminated ring around the sport-gauge logo and adds a small animated accent-colored dot at the needle tip.
 - Flashes detected front and rear lights orange on the uploaded 3D car during door, low-fuel or oil-service warnings, restoring normal lights when the warning clears. Detection depends on the GLB: individual triangles may not be identified, and textured rear lights may not appear orange.
