@@ -20,11 +20,10 @@ import android.graphics.Shader
 import android.view.View
 
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
-    private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
-    private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
-    private val splitBase by lazy { context.assets.open("ambient-split-interior.png").use { BitmapFactory.decodeStream(it) } }
-    private val mask = context.assets.open("ambient-mask.png").use { BitmapFactory.decodeStream(it) }
-    private val splitSource by lazy { Rect(0, 0, splitBase.width, splitBase.height) }
+    private val splitBase = context.assets.open("ambient-split-interior.png").use { BitmapFactory.decodeStream(it) }
+    private val splitSource = Rect(0, 0, splitBase.width, splitBase.height)
+    // Full screen shows the dashboard band of the same portrait artwork.
+    private val fullSource = Rect(0, 368, splitBase.width, 944)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val splitBackground by lazy { BitmapShader(splitBase, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR) }
     private val windshield = Path().apply {
@@ -67,22 +66,26 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         moveTo(600f, 610f); lineTo(895f, 600f); lineTo(900f, 675f); lineTo(600f, 675f); close()
         addRect(140f, 585f, 185f, 635f, Path.Direction.CW)
     }
-    private val neutralFullLightArea = Path().apply {
-        moveTo(0f, 360f); lineTo(285f, 300f); lineTo(300f, 375f); lineTo(0f, 500f); close()
-        moveTo(1387f, 300f); lineTo(1672f, 360f); lineTo(1672f, 500f); lineTo(1372f, 375f); close()
-        addRect(310f, 292f, 370f, 345f, Path.Direction.CW)
-        addRect(725f, 286f, 1360f, 324f, Path.Direction.CW)
-        addRect(990f, 324f, 1360f, 355f, Path.Direction.CW)
+    // Floor glow is clipped out of these so it never washes over the wheel or gear knob (artwork pixels).
+    private val splitSteeringWheel = Path().apply { addOval(RectF(186f, 514f, 440f, 776f), Path.Direction.CW) }
+    private val splitGearKnob = Path().apply { addOval(RectF(514f, 758f, 546f, 815f), Path.Direction.CW) }
+    // Seats and console sit in front of the footwells, so the footwell wash is clipped behind them.
+    private val footwellForeground = Path().apply {
+        moveTo(112f, 1000f); lineTo(112f, 944f); cubicTo(150f, 890f, 200f, 868f, 264f, 866f)
+        lineTo(430f, 870f); cubicTo(460f, 884f, 468f, 910f, 472f, 944f); lineTo(472f, 1000f); close()
+        moveTo(588f, 1000f); lineTo(588f, 944f); cubicTo(600f, 896f, 620f, 876f, 660f, 870f)
+        lineTo(830f, 868f); cubicTo(870f, 880f, 900f, 910f, 912f, 944f); lineTo(912f, 1000f); close()
+        addRect(472f, 740f, 586f, 1000f, Path.Direction.CW)
     }
     private val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     }
-    private val doorReflection = RadialGradient(0f, 0f, 1f,
-        intArrayOf(0xD8FFFFFF.toInt(), 0x80FFFFFF.toInt(), Color.TRANSPARENT),
-        floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
     private val floorReflection = RadialGradient(0f, 0f, 1f,
         intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT),
         floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
+    private val footwellWash = RadialGradient(0f, 0f, 1f,
+        intArrayOf(0xD8FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, Color.TRANSPARENT),
+        floatArrayOf(0f, .35f, .7f, 1f), Shader.TileMode.CLAMP)
     private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
@@ -171,9 +174,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         }
     }
 
+    private fun artworkSource() = if (isSplitArtwork) splitSource else fullSource
+
     fun imageBounds(): RectF {
-        val bounds = if (isSplitArtwork) AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)
-            else AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)
+        val source = artworkSource()
+        val bounds = AmbientPreviewLayout.bounds(width, height, source.width(), source.height(), !isSplitArtwork)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
     }
 
@@ -185,11 +190,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
         val bounds = imageBounds()
-        val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
+        val source = artworkSource()
         paint.alpha = 255
         if (isSplitArtwork) {
             val matrix = Matrix().apply {
-                setScale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())
+                setScale(bounds.width() / source.width(), bounds.height() / source.height())
                 postTranslate(bounds.left, bounds.top)
             }
             splitBackground.setLocalMatrix(matrix)
@@ -199,50 +204,12 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             paint.shader = null
             paint.colorFilter = null
         }
-        canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)
-        if (!isSplitArtwork) {
-            canvas.save()
-            canvas.translate(bounds.left, bounds.top)
-            canvas.scale(bounds.width() / 1672f, bounds.height() / 941f)
-            canvas.clipPath(neutralFullLightArea)
-            canvas.drawBitmap(base, null, RectF(0f, 0f, 1672f, 941f), neutralPaint)
-            canvas.restore()
-            val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
-                bounds.left + bounds.width() * .77f, bounds.bottom)
-            for (zone in 0..1) {
-                canvas.save()
-                if (zone == 0) {
-                    canvas.clipOutRect(floor)
-                    val pocketTop = bounds.top + bounds.height() * .60f
-                    val pocketBottom = bounds.top + bounds.height() * .82f
-                    canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)
-                    canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)
-                } else canvas.clipRect(floor)
-                val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
-                val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
-                val visibleIntensity = AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)
-                paint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
-                paint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
-                canvas.drawBitmap(mask, null, bounds, paint)
-                paint.alpha = (paint.alpha * (if (zone == 1) .65f else .35f)).toInt()
-                canvas.drawBitmap(mask, null, bounds, paint)
-                if (zone == 1) {
-                    reflectionPaint.shader = floorReflection
-                    reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
-                    reflectionPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
-                    drawReflection(canvas, bounds.left + bounds.width() * .35f, bounds.top + bounds.height() * .62f, bounds.width() * .095f, bounds.height() * .10f)
-                    drawReflection(canvas, bounds.left + bounds.width() * .65f, bounds.top + bounds.height() * .62f, bounds.width() * .095f, bounds.height() * .10f)
-                }
-                canvas.restore()
-            }
-            paint.colorFilter = null
-            paint.alpha = 255
-            return
-        }
+        canvas.drawBitmap(splitBase, source, bounds, paint)
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
-        canvas.scale(bounds.width() / splitSource.width(), bounds.height() / splitSource.height())
-        canvas.translate(-splitSource.left.toFloat(), -splitSource.top.toFloat())
+        canvas.scale(bounds.width() / source.width(), bounds.height() / source.height())
+        canvas.translate(-source.left.toFloat(), -source.top.toFloat())
+        canvas.clipRect(source)
         if (dayMode) canvas.drawPath(windshield, windshieldPaint)
         canvas.save()
         canvas.clipPath(neutralLightArea)
@@ -255,7 +222,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         for (zone in 0..1) {
             val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
             val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
-            reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection
+            reflectionPaint.shader = floorReflection
             reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
             val visibleIntensity = AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)
             reflectionPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
@@ -270,14 +237,31 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 lightPaint.strokeWidth = 5f
                 lightPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
                 canvas.drawPath(doorLights, lightPaint)
-                drawReflection(canvas, 104f, 680f, 45f, 35f)
-                drawReflection(canvas, 920f, 680f, 45f, 35f)
             } else {
-                drawReflection(canvas, 355f, 817f, 100f, 60f)
-                drawReflection(canvas, 690f, 817f, 100f, 60f)
-                drawReflection(canvas, 514f, 792f, 65f, 72f)
+                canvas.save()
+                canvas.clipOutPath(splitSteeringWheel)
+                canvas.clipOutPath(splitGearKnob)
+                drawReflection(canvas, 522f, 780f, 38f, 16f)
+                canvas.clipOutPath(footwellForeground)
+                reflectionPaint.shader = footwellWash
+                drawFootwellWash(canvas, 345f, 778f, 135f, 115f)
+                drawFootwellWash(canvas, 695f, 765f, 145f, 125f)
+                canvas.restore()
             }
         }
+        canvas.restore()
+    }
+
+    // A short soft rise under the dash and a long fall toward the floor, so it never reads as a disc.
+    private fun drawFootwellWash(canvas: Canvas, x: Float, y: Float, rx: Float, ry: Float) {
+        val rise = 28f
+        canvas.save()
+        canvas.clipRect(x - rx, y - rise, x + rx, y)
+        drawReflection(canvas, x, y, rx, rise)
+        canvas.restore()
+        canvas.save()
+        canvas.clipRect(x - rx, y, x + rx, y + ry)
+        drawReflection(canvas, x, y, rx, ry)
         canvas.restore()
     }
 

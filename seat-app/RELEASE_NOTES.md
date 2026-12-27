@@ -1,4 +1,15 @@
-# SEAT v1.0.110
+# SEAT v1.0.111
+
+- Full-screen ambient preview now uses the same artwork, door strips and lighting animation as split screen.
+- Footwell lighting is a soft wash from under the dashboard instead of round spots, stays off the steering wheel, gear and seats, and the door-grip halos are removed.
+- Removes the red dashboard stitching from the ambient artwork.
+- Braking lights the Ibiza rear triangle red plus four round lenses inside it; the alarm lights only the triangle, in amber-orange. The outer lamp sections stay off.
+- Front triangle LEDs are brighter while moving, with a white lens inside each Ibiza triangle.
+- Sport gauge shows each open door, and a P (red) / D (green) indicator derived from speed, not a gearbox signal.
+
+Check the effects on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.110
 
 - Keeps the front triangle LEDs white while stationary, brightens them while moving, reduces their halo, and adds a softer fill inside the Ibiza's front triangles.
 - Uses the Ibiza model's rear triangle material for red braking and orange warning flashes instead of illuminating other rear-light materials.

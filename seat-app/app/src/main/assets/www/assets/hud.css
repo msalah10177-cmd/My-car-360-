@@ -107,6 +107,18 @@
   pointer-events: auto;
   color: inherit;
 }
+.sport-gear {
+  position: absolute;
+  top: 30%;
+  left: 50.8%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(14px, 2.2vw, 26px);
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+.sport-gear-d { color: #22e05a; text-shadow: 0 0 8px #22e05a99; }
+.sport-gear-p { color: #ff3030; text-shadow: 0 0 8px #ff303099; }
 .sport-gauge-readout strong { font-size: clamp(16px, 2.4vw, 28px); }
 .sport-gauge-readout span { font-size: clamp(7px, 1vw, 10px); letter-spacing: .08em; }
 .sport-range {
@@ -139,6 +151,8 @@
 .sport-warnings button { color: inherit; pointer-events: auto; }
 .sport-warnings svg { display: block; width: clamp(12px, 1.4vw, 18px); height: clamp(12px, 1.4vw, 18px); margin: auto; }
 .sport-warnings button { display: inline-block; }
+.sport-warnings .sport-door svg { width: clamp(20px, 2.6vw, 32px); height: clamp(20px, 2.6vw, 32px); }
+.sport-gauge-day .sport-door-body { stroke: #141414; }
 @media (prefers-reduced-motion: reduce) {
   .sport-gauge-needle, .sport-gauge-fuel-segment { transition: none; }
 }

@@ -253,9 +253,16 @@ assert.strictEqual(context.sportRangeFraction(900), 1);
 assert.strictEqual(context.sportRangeFraction(null), null);
 assert.strictEqual(context.sportRangeFraction(-1), null);
 const warnings = gauge.props.children[4].props.children;
-assert.deepStrictEqual(Array.from(warnings, slot => slot.props.children.props["aria-label"]),
-  ["Door, hood, or trunk open", "Clear fuel warning", "Clear oil service warning"]);
-assert.strictEqual(warnings[0].props.children.props.children.type, "svg");
+assert.deepStrictEqual(Array.from(warnings).slice(1).map(slot => slot.props.children.props["aria-label"]),
+  ["Clear fuel warning", "Clear oil service warning"]);
+assert.strictEqual(warnings[0].props.children.type, context.SportDoorIcon);
+assert.strictEqual(context.SportDoorIcon({}).props["aria-label"], "Door, hood, or trunk open");
+const doorIcon = context.SportDoorIcon({ doors: { fr: true, rl: true, trunk: true, fl: false } });
+assert.strictEqual(doorIcon.props["aria-label"], "Open: front right door, rear left door, trunk");
+assert.deepStrictEqual(Array.from(doorIcon.props.children.props.children[1], path => path.props["data-door"]), ["fr", "rl", "trunk"]);
+assert.strictEqual(context.SportGauge({ value: .4, unit: "KM/H" }).props.children[5].props.children, "P");
+assert.strictEqual(context.SportGauge({ value: 12, unit: "KM/H" }).props.children[5].props.children, "D");
+assert(!context.SportGauge({ value: null, unit: "KM/H" }).props.children[5]);
 assert.strictEqual(warnings[1].props.children.props.children.type, "fuel-icon");
 assert.strictEqual(warnings[2].props.children.props.children.type, "wrench-icon");
 const mphGauge = context.SportGauge({ value: 80 / 1.609344, unit: "MPH", rangeKm: null });

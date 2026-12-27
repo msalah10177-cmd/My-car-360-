@@ -53586,6 +53586,77 @@ function buildWhiteDrlThresholdMaskTexture(sourceTex) {
 *    strictly excluding lower bumper fog lights, outer glass covers, dark headlight housings, and main reflector bowls.
 * 2. Rear Red Brake Lights: Lights up the rear taillight/brake mesh materials in both day and night whenever speed decreases (braking).
 */
+// The Ibiza LED mesh holds, per side, the triangle outline plus a smaller solid outer wedge.
+// Keep only the outlines (the largest connected pieces).
+function createIbizaTriangleGeometry(source) {
+	const position = source.getAttribute("position");
+	const index = source.index;
+	const count = index ? index.count : position.count;
+	const vertexAt = (i) => index ? index.getX(i) : i;
+	const parent = new Map();
+	const find = (key) => {
+		while (parent.get(key) !== key) key = parent.get(key);
+		return key;
+	};
+	const keys = [];
+	for (let i = 0; i < position.count; i++) {
+		const key = `${position.getX(i).toFixed(2)},${position.getY(i).toFixed(2)},${position.getZ(i).toFixed(2)}`;
+		keys.push(key);
+		parent.set(key, key);
+	}
+	for (let i = 0; i < count; i += 3) {
+		for (let j = 1; j < 3; j++) parent.set(find(keys[vertexAt(i + j)]), find(keys[vertexAt(i)]));
+	}
+	const sizes = new Map();
+	for (const key of parent.keys()) sizes.set(find(key), (sizes.get(find(key)) || 0) + 1);
+	const largest = Math.max(...sizes.values());
+	const triangles = [];
+	for (let i = 0; i < count; i += 3) {
+		if (sizes.get(find(keys[vertexAt(i)])) > largest / 2) triangles.push(vertexAt(i), vertexAt(i + 1), vertexAt(i + 2));
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", position);
+	geometry.setIndex(triangles);
+	return geometry;
+}
+// Four round soft lights on the lens cups inside each rear triangle, in the LED mesh's own units.
+function createIbizaRearLensGeometry() {
+	const centers = [[180, 63.63, 86.91], [178.23, 65.29, 86.8], [176.35, 66.95, 86.69], [174.8, 68.72, 86.47]];
+	const positions = [];
+	const colors = [];
+	const indices = [];
+	const segments = 20;
+	for (const side of [1, -1]) {
+		const length = Math.hypot(.9, .45);
+		const normal = [.9 / length, side * .45 / length];
+		for (const [x, y, z] of centers) {
+			// The mesh is very slightly off-centre, so mirror about y = -0.4.
+			const center = [x + normal[0] * .7, (side > 0 ? y : -.8 - y) + normal[1] * .7, z];
+			const base = positions.length / 3;
+			positions.push(...center);
+			colors.push(1, 1, 1, 1);
+			for (const [radius, alpha] of [[.78, 1], [1.18, 0]]) {
+				for (let s = 0; s < segments; s++) {
+					const angle = s / segments * Math.PI * 2;
+					const across = Math.cos(angle) * radius;
+					positions.push(center[0] - normal[1] * across, center[1] + normal[0] * across, center[2] + Math.sin(angle) * radius);
+					colors.push(1, 1, 1, alpha);
+				}
+			}
+			for (let s = 0; s < segments; s++) {
+				const next = (s + 1) % segments;
+				const inner = base + 1 + s, innerNext = base + 1 + next;
+				const outer = inner + segments, outerNext = innerNext + segments;
+				indices.push(base, inner, innerNext, inner, outer, outerNext, inner, outerNext, innerNext);
+			}
+		}
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+	geometry.setAttribute("color", new Float32BufferAttribute(colors, 4));
+	geometry.setIndex(indices);
+	return geometry;
+}
 function createCarLightsController(wrapper) {
 	const savedPos = wrapper.position.clone();
 	const savedQuat = wrapper.quaternion.clone();
@@ -53661,21 +53732,21 @@ function createCarLightsController(wrapper) {
 			origColor: cloned.color ? cloned.color.clone() : new Color(16777215),
 			origEmissive: isStd && stdCloned.emissive ? stdCloned.emissive.clone() : new Color(0),
 			origEmissiveIntensity: isStd ? stdCloned.emissiveIntensity ?? 1 : 1,
-			origEmissiveMap: isStd ? stdCloned.emissiveMap : null,
 			origOpacity: cloned.opacity ?? 1,
 			origMetalness: isStd ? stdCloned.metalness ?? .2 : 0,
 			origRoughness: isStd ? stdCloned.roughness ?? .25 : .1,
 			origToneMapped: cloned.toneMapped ?? true,
 			isGlassCover,
-			hasTextureMask,
-			isIbizaRearTriangle: !isFront && isIbizaRearTriangleMaterial(mat)
+			hasTextureMask
 		};
 		if (isFront) frontControlledMats.push(entry);
 		else rearControlledMats.push(entry);
 		return cloned;
 	};
 	const registerRearLightMesh = (mesh, materialPredicate) => {
-		const shouldRegister = (m) => hasIbizaRearTriangle ? isIbizaRearTriangleMaterial(m) : !materialPredicate || materialPredicate(m);
+		// The Ibiza lights only its triangle LEDs, through an overlay added below.
+		if (hasIbizaRearTriangle) return;
+		const shouldRegister = (m) => !materialPredicate || materialPredicate(m);
 		if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((m) => shouldRegister(m) ? cloneSingleLightMaterial(m, false) : m);
 		else if (mesh.material) {
 			if (shouldRegister(mesh.material)) mesh.material = cloneSingleLightMaterial(mesh.material, false);
@@ -54150,7 +54221,7 @@ function createCarLightsController(wrapper) {
 		}
 		for (const bucket of buckets.values()) {
 			if (bucket.corePos.length === 0) continue;
-			const createOverlayLayer = (positions, uvs, colorHex, maxOpacity, renderOrder, polyFactor) => {
+			const createOverlayLayer = (positions, uvs, colorHex, maxOpacity, renderOrder, polyFactor, movingBoost = 0) => {
 				const g = new BufferGeometry();
 				g.setAttribute("position", new Float32BufferAttribute(positions, 3));
 				g.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
@@ -54184,11 +54255,12 @@ function createCarLightsController(wrapper) {
 					mesh: overlayMesh,
 					material: mat,
 					originalColor: mat.color.clone(),
-					maxOpacity
+					maxOpacity,
+					movingBoost
 				});
 			};
 			createOverlayLayer(bucket.corePos, bucket.coreUvs, 16777215, 1, 10, -10);
-			createOverlayLayer(bucket.halo1Pos, bucket.halo1Uvs, 16777215, .16, 11, -14);
+			createOverlayLayer(bucket.halo1Pos, bucket.halo1Uvs, 16777215, .16, 11, -14, .45);
 		}
 	};
 	buildUpperHeadlightDrlOverlays();
@@ -54256,14 +54328,91 @@ function createCarLightsController(wrapper) {
 				mesh.visible = false;
 				mesh.frustumCulled = false;
 				wrapper.add(mesh);
-				frontDrlOverlayLayers.push({ mesh, material, originalColor: material.color.clone(), maxOpacity: .24 });
+				frontDrlOverlayLayers.push({ mesh, material, originalColor: material.color.clone(), maxOpacity: .24, movingBoost: .13 });
 			}
+			// Projector lenses sit within the Ibiza's front triangle, behind its outer glass.
+			const lensPositions = [];
+			const lensColors = [];
+			const lensIndices = [];
+			const segments = 32;
+			for (const side of [1, -1]) {
+				const center = [-173.2, side > 0 ? 66.4 : -67.2, 69.96];
+				const base = lensPositions.length / 3;
+				lensPositions.push(...center);
+				lensColors.push(1, 1, 1, 1);
+				for (const [radius, alpha] of [[2.0, 1], [2.65, 0]]) {
+					for (let s = 0; s < segments; s++) {
+						const angle = s / segments * Math.PI * 2;
+						const across = Math.cos(angle) * radius;
+						lensPositions.push(center[0] + side * across * .58, center[1] + across * .82, center[2] + Math.sin(angle) * radius);
+						lensColors.push(1, 1, 1, alpha);
+					}
+				}
+				for (let s = 0; s < segments; s++) {
+					const next = (s + 1) % segments;
+					const inner = base + 1 + s, innerNext = base + 1 + next;
+					const outer = inner + segments, outerNext = innerNext + segments;
+					lensIndices.push(base, inner, innerNext, inner, outer, outerNext, inner, outerNext, innerNext);
+				}
+			}
+			const lensGeometry = new BufferGeometry();
+			lensGeometry.setAttribute("position", new Float32BufferAttribute(lensPositions, 3));
+			lensGeometry.setAttribute("color", new Float32BufferAttribute(lensColors, 4));
+			lensGeometry.setIndex(lensIndices);
+			createdGeometriesToDispose.push(lensGeometry);
+			const lensMaterial = new MeshBasicMaterial({
+				color: 16777215,
+				vertexColors: true,
+				transparent: true,
+				opacity: 0,
+				toneMapped: false,
+				depthWrite: false,
+				side: 2
+			});
+			clonedMaterialsToDispose.push(lensMaterial);
+			const lensMesh = new Mesh(lensGeometry, lensMaterial);
+			lensMesh.name = "IbizaFrontMovingLenses";
+			lensMesh.renderOrder = 12;
+			lensMesh.visible = false;
+			headlamp.add(lensMesh);
+			frontDrlOverlayLayers.push({ mesh: lensMesh, material: lensMaterial, originalColor: lensMaterial.color.clone(), movingOnly: true });
 		}
 	}
 	wrapper.position.copy(savedPos);
 	wrapper.quaternion.copy(savedQuat);
 	wrapper.scale.copy(savedScale);
 	wrapper.updateMatrixWorld(true);
+	const rearTriangleOverlays = [];
+	if (hasIbizaRearTriangle) {
+		const ledMeshes = [];
+		wrapper.traverse((child) => {
+			if (child instanceof Mesh && /ROJOINTESO_TRAS$/i.test(child.material?.name || "")) ledMeshes.push(child);
+		});
+		const addRearGlow = (ledMesh, geometry, name, brakeOnly) => {
+			const material = new MeshBasicMaterial({
+				color: 16777215,
+				vertexColors: brakeOnly,
+				transparent: true,
+				opacity: 0,
+				toneMapped: false,
+				depthWrite: false,
+				side: 2,
+				polygonOffset: true,
+				polygonOffsetFactor: -4,
+				polygonOffsetUnits: -4
+			});
+			createdGeometriesToDispose.push(geometry);
+			clonedMaterialsToDispose.push(material);
+			const mesh = new Mesh(geometry, material);
+			mesh.name = name;
+			mesh.renderOrder = 9;
+			mesh.visible = false;
+			ledMesh.add(mesh);
+			rearTriangleOverlays.push({ mesh, material, brakeOnly });
+		};
+		for (const ledMesh of ledMeshes) addRearGlow(ledMesh, createIbizaTriangleGeometry(ledMesh.geometry), "IbizaRearTriangleGlow", false);
+		if (ledMeshes.length) addRearGlow(ledMeshes[0], createIbizaRearLensGeometry(), "IbizaRearLensGlow", true);
+	}
 	let currentFrontLevel = 0;
 	let currentBrakeLevel = 0;
 	let previousWarningActive = false;
@@ -54273,6 +54422,9 @@ function createCarLightsController(wrapper) {
 	const activeBrakeColor = new Color(16716830);
 	const activeBrakeEmissive = new Color(16713746);
 	const warningLightColor = new Color(0xff6000);
+	// Amber, because the red outer lens otherwise makes the rear alarm read as red.
+	const rearWarningColor = new Color(0xff9a00);
+	const rearLensColor = new Color(0xff2416);
 	const warningLightHdrColor = new Color(3.5, 1.3, 0);
 	return {
 		update(speedKmh, isDayMode, isBraking, deltaSeconds, warningActive = false, elapsedSeconds = 0) {
@@ -54334,8 +54486,9 @@ function createCarLightsController(wrapper) {
 				}
 				for (let i = 0; i < frontDrlOverlayLayers.length; i++) {
 					const layer = frontDrlOverlayLayers[i];
-					layer.mesh.visible = true;
-					layer.material.opacity = layer.maxOpacity * currentFrontLevel;
+					const movingLevel = Math.max(0, Math.min(1, (currentFrontLevel - .65) / .35));
+					layer.material.opacity = layer.movingOnly ? warningActive || speedKmh <= .5 ? 0 : movingLevel : layer.maxOpacity * currentFrontLevel + (layer.movingBoost || 0) * movingLevel;
+					layer.mesh.visible = layer.material.opacity > .005;
 					layer.material.color.copy(warningActive ? warningLightColor : layer.originalColor);
 				}
 			}
@@ -54343,15 +54496,11 @@ function createCarLightsController(wrapper) {
 				const entry = rearControlledMats[i];
 				entry.material.color.copy(entry.origColor);
 				entry.material.opacity = entry.origOpacity;
-				if (entry.isStandard) {
-					const std = entry.material;
-					std.emissive.copy(entry.origEmissive);
-					std.emissiveIntensity = entry.origEmissiveIntensity;
-					if (entry.isIbizaRearTriangle && std.emissiveMap !== entry.origEmissiveMap) {
-						std.emissiveMap = entry.origEmissiveMap;
-						std.needsUpdate = true;
+					if (entry.isStandard) {
+						const std = entry.material;
+						std.emissive.copy(entry.origEmissive);
+						std.emissiveIntensity = entry.origEmissiveIntensity;
 					}
-				}
 			}
 			else {
 				const targetEmissiveStrength = isDayMode ? 3.6 : 2.9;
@@ -54360,19 +54509,22 @@ function createCarLightsController(wrapper) {
 					entry.material.color.lerpColors(entry.origColor, warningActive ? warningLightColor : activeBrakeColor, currentBrakeLevel * .9);
 					if (entry.isStandard) {
 						const std = entry.material;
-						if (entry.isIbizaRearTriangle && std.emissiveMap) {
-							std.emissiveMap = null;
-							std.needsUpdate = true;
-						}
 						std.emissive.lerpColors(entry.origEmissive, warningActive ? warningLightColor : activeBrakeEmissive, currentBrakeLevel);
 						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, targetEmissiveStrength, currentBrakeLevel);
 					}
 					if (entry.isGlassCover) entry.material.opacity = MathUtils.lerp(entry.origOpacity, Math.max(entry.origOpacity, .86), currentBrakeLevel);
 				}
 			}
+			for (let i = 0; i < rearTriangleOverlays.length; i++) {
+				const layer = rearTriangleOverlays[i];
+				layer.mesh.visible = currentBrakeLevel > .005 && !(layer.brakeOnly && warningActive);
+				layer.material.opacity = currentBrakeLevel;
+				layer.material.color.copy(warningActive ? rearWarningColor : layer.brakeOnly ? rearLensColor : activeBrakeColor);
+			}
 			return warningActive || Math.abs(targetFront - currentFrontLevel) >= .004 || Math.abs(targetBrake - currentBrakeLevel) >= .004;
 		},
 		dispose() {
+			for (const layer of rearTriangleOverlays) layer.mesh.removeFromParent();
 			for (const layer of frontDrlOverlayLayers) if (layer.mesh.parent) layer.mesh.parent.remove(layer.mesh);
 			for (const g of createdGeometriesToDispose) g.dispose();
 			for (const t of createdTexturesToDispose) t.dispose();
@@ -59439,7 +59591,26 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 				}, index))
 	] });
 });
-var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+var SPORT_DOOR_PATHS = [
+	["fl", "front left door", "M8 8 3 11.5"],
+	["fr", "front right door", "M16 8l5 3.5"],
+	["rl", "rear left door", "M8 13.5 3 17"],
+	["rr", "rear right door", "M16 13.5l5 3.5"],
+	["hood", "hood", "M9 5.5 12 1l3 4.5z"],
+	["trunk", "trunk", "M9 18.5l3 4.5 3-4.5z"]
+];
+var SportDoorIcon = ({ doors = {} }) => {
+	const open = SPORT_DOOR_PATHS.filter(([key]) => doors[key]);
+	const label = open.length ? `Open: ${open.map(([, name]) => name).join(", ")}` : "Door, hood, or trunk open";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": label, title: label, className: "sport-door", children:
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "sport-door-body", d: "M10 3h4q2 0 2 2v14q0 2-2 2h-4q-2 0-2-2V5q0-2 2-2zM8 9h8M8 17h8", stroke: "currentColor", strokeWidth: 1.4 }),
+			open.map(([key, , d]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { "data-door": key, d, stroke: "#ff3b30", strokeWidth: 2.6, fill: key === "hood" || key === "trunk" ? "#ff3b30" : "none" }, key))
+		] })
+	});
+};
+var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, doors, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+	const gear = value == null ? null : Math.round(value) > 0 ? "D" : "P";
 	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -59468,15 +59639,11 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": "Door, hood, or trunk open", title: "Door, hood, or trunk open", children:
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M8 3h8l2 4v10l-2 4H8l-2-4V7z" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M6 9 2 7v7l4 2M8 7h8M8 17h8" })
-					] })
-				}) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportDoorIcon, { doors }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: fuelAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onDismissFuel, title: "Clear fuel warning", "aria-label": "Clear fuel warning", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: oilAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onDismissOil, title: "Clear oil warning", "aria-label": "Clear oil service warning", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { "aria-hidden": "true" }) }) })
-			] })
+			] }),
+			gear && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `sport-gear sport-gear-${gear.toLowerCase()}`, "aria-label": gear === "D" ? "Gear D, moving" : "Gear P, stopped", children: gear })
 		]
 	});
 });
@@ -60534,6 +60701,7 @@ function App() {
 				accent: ambientWallpaper?.enabled ? ambientWallpaper.color : customColorHex || currentTheme.accentTextColor,
 				rangeKm: knownFuelRange ?? (isLowFuelAlert && Number.isFinite(fuelRemainingKm) ? fuelRemainingKm : null),
 				doorAlert: nativeCanbus.anyDoorOpen,
+				doors: nativeCanbus.snapshot.doors,
 				fuelAlert: activeFuelWarning,
 				oilAlert: isServiceAlert && !serviceAnimationDismissed,
 				onToggleUnit: handleToggleSpeedUnit,
