@@ -61,6 +61,19 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             strokeJoin = Paint.Join.ROUND
         }.getFillPath(bakedLights, it)
     }
+    private val neutralSplitLightArea = Path().apply {
+        moveTo(0f, 630f); lineTo(115f, 610f); lineTo(160f, 645f); lineTo(160f, 770f); lineTo(0f, 820f); close()
+        moveTo(880f, 610f); lineTo(1024f, 635f); lineTo(1024f, 820f); lineTo(875f, 770f); lineTo(865f, 645f); close()
+        moveTo(600f, 610f); lineTo(895f, 600f); lineTo(900f, 675f); lineTo(600f, 675f); close()
+        addRect(140f, 585f, 185f, 635f, Path.Direction.CW)
+    }
+    private val neutralFullLightArea = Path().apply {
+        moveTo(0f, 360f); lineTo(285f, 300f); lineTo(300f, 375f); lineTo(0f, 500f); close()
+        moveTo(1387f, 300f); lineTo(1672f, 360f); lineTo(1672f, 500f); lineTo(1372f, 375f); close()
+        addRect(310f, 292f, 370f, 345f, Path.Direction.CW)
+        addRect(725f, 286f, 1360f, 324f, Path.Direction.CW)
+        addRect(990f, 324f, 1360f, 355f, Path.Direction.CW)
+    }
     private val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     }
@@ -181,11 +194,19 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             }
             splitBackground.setLocalMatrix(matrix)
             paint.shader = splitBackground
+            paint.colorFilter = neutralPaint.colorFilter
             canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
             paint.shader = null
+            paint.colorFilter = null
         }
         canvas.drawBitmap(base, if (isSplitArtwork) splitSource else null, bounds, paint)
         if (!isSplitArtwork) {
+            canvas.save()
+            canvas.translate(bounds.left, bounds.top)
+            canvas.scale(bounds.width() / 1672f, bounds.height() / 941f)
+            canvas.clipPath(neutralFullLightArea)
+            canvas.drawBitmap(base, null, RectF(0f, 0f, 1672f, 941f), neutralPaint)
+            canvas.restore()
             val floor = RectF(bounds.left + bounds.width() * .23f, bounds.top + bounds.height() * .52f,
                 bounds.left + bounds.width() * .77f, bounds.bottom)
             for (zone in 0..1) {
@@ -225,6 +246,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         if (dayMode) canvas.drawPath(windshield, windshieldPaint)
         canvas.save()
         canvas.clipPath(neutralLightArea)
+        canvas.drawBitmap(splitBase, 0f, 0f, neutralPaint)
+        canvas.restore()
+        canvas.save()
+        canvas.clipPath(neutralSplitLightArea)
         canvas.drawBitmap(splitBase, 0f, 0f, neutralPaint)
         canvas.restore()
         for (zone in 0..1) {

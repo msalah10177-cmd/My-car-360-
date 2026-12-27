@@ -2,6 +2,7 @@
 
 - Replaces the needle-tip dot with a soft needle-colored glow along the inner gauge rim that follows the speed needle.
 - Makes the ambient door, dashboard and floor colors more visible in both layouts, especially at lower brightness, without changing physical-light commands.
+- Neutralizes fixed red and purple strip-area tints in the ambient artwork, while keeping the instrument and climate-control lights.
 
 Check the gauge and speed markings on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
