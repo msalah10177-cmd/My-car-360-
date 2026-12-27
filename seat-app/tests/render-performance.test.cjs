@@ -65,10 +65,9 @@ const rearGlow = { mesh: {}, material: { color: new TestColor(0) } };
 const rearLens = { mesh: {}, material: { color: new TestColor(0) }, brakeOnly: true };
 const overlay = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), maxOpacity: 1 };
 const fill = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), maxOpacity: .24 };
-const frontLens = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), movingOnly: true };
 const lightsContext = {
   Color: TestColor, MathUtils: { lerp: (a, b, t) => a + (b - a) * t },
-  frontControlledMats: [frontLight], rearControlledMats: [rearLight], frontDrlOverlayLayers: [overlay, fill, frontLens],
+  frontControlledMats: [frontLight], rearControlledMats: [rearLight], frontDrlOverlayLayers: [overlay, fill],
   rearTriangleOverlays: [rearGlow, rearLens]
 };
 vm.createContext(lightsContext);
@@ -78,7 +77,7 @@ lights.update(50, false, false, 1);
 assert.strictEqual(overlay.material.color.g, 1, "normal moving DRLs remain white");
 assert.strictEqual(overlay.material.opacity, 1, "moving front LEDs use full brightness");
 assert.strictEqual(fill.material.opacity, .24, "the interior stays dimmer than the outline");
-assert.strictEqual(frontLens.material.opacity, 1, "front lenses illuminate while moving");
+assert(!source.includes("IbizaFrontMovingLenses"), "front projector lens overlays are absent at all speeds");
 assert.strictEqual(lights.update(50, false, false, 1, true, 0), true);
 assert.strictEqual(overlay.material.color.b, 0, "warning changes the front DRL to orange");
 assert.strictEqual(rearLight.material.emissive.b, 0, "warning changes the rear light to orange");
@@ -86,7 +85,6 @@ assert(rearLight.material.emissive.g > 0);
 assert.strictEqual(rearGlow.mesh.visible, true);
 assert.strictEqual(rearGlow.material.color.g, 154 / 255, "alarm lights the rear triangle amber-orange");
 assert.strictEqual(rearLens.mesh.visible, false, "alarm leaves the inner lenses off");
-assert.strictEqual(frontLens.mesh.visible, false, "alarm leaves the front moving lenses off");
 assert.strictEqual(lights.update(50, false, false, 1, true, .6), true);
 assert.strictEqual(overlay.mesh.visible, false, "both warning lights switch off between flashes");
 assert.strictEqual(rearLight.material.emissive.g, 0);
@@ -96,13 +94,9 @@ assert(rearLight.material.emissive.r > rearLight.material.emissive.g, "braking r
 assert.strictEqual(rearLens.mesh.visible, true, "braking lights the inner lenses");
 lights.update(0, true, false, 1, false, 1);
 assert.strictEqual(overlay.mesh.visible, true, "front LEDs stay on while parked during the day");
-assert.strictEqual(overlay.material.opacity, .65, "parked front LEDs are dimmer");
-assert.strictEqual(fill.material.opacity, .156, "parked interior dims with the outline");
-assert.strictEqual(frontLens.mesh.visible, false, "front moving lenses turn off when parked");
+assert.strictEqual(overlay.material.opacity, .45, "parked front LEDs remain visible but dimmer");
+assert.strictEqual(fill.material.opacity, .108, "parked interior dims with the outline");
 assert.strictEqual(rearLight.material.emissive.r, 0);
-lights.update(0, true, false, 1, true, 0);
-lights.update(0, true, false, .01, false, 0);
-assert.strictEqual(frontLens.mesh.visible, false, "clearing an alarm while parked does not flash the moving lenses");
 
 const roadStart = source.indexOf("function createRoadEnvironment(");
 const roadEnd = source.indexOf("\n// src/utils/renderSuspension.ts", roadStart);

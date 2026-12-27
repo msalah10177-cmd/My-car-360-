@@ -1,4 +1,12 @@
-# SEAT v1.0.111
+# Unreleased
+
+- Restores the wide full-screen ambient interior and aligns the left dashboard strip under the vent.
+- Removes the added front projector lenses and dims the stationary triangle LEDs while keeping them visible.
+- Displays the speed-derived P/D indicator in contrasting light or dark text for the gauge's day/night face.
+
+Check the artwork and light appearance on the head unit.
+
+## Previous: v1.0.111
 
 - Full-screen ambient preview now uses the same artwork, door strips and lighting animation as split screen.
 - Footwell lighting is a soft wash from under the dashboard instead of round spots, stays off the steering wheel, gear and seats, and the door-grip halos are removed.

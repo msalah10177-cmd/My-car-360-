@@ -6,20 +6,27 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, source.width(), source.height(), !isSplitArtwork)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)") &&
+  interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
   interior.includes("Rect(0, 0, splitBase.width, splitBase.height)") &&
-  interior.includes("Rect(0, 368, splitBase.width, 944)") &&
-  interior.includes("canvas.drawBitmap(splitBase, source, bounds, paint)") &&
-  interior.includes("canvas.scale(bounds.width() / source.width(), bounds.height() / source.height())") &&
-  interior.includes("canvas.translate(-source.left.toFloat(), -source.top.toFloat())"),
-  "split shows the entire artwork, full screen crops it, and lighting aligns to the shown source");
+  interior.includes("if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase") &&
+  interior.includes("canvas.drawBitmap(base, null, bounds, paint)") &&
+  interior.includes("canvas.scale(bounds.width() / base.width, bounds.height() / base.height)"),
+  "split uses the portrait artwork and full screen restores the wide day and night artwork");
 assert(interior.includes('assets.open("ambient-split-interior.png")') &&
+  interior.includes('assets.open("ambient-base.png")') &&
+  interior.includes('assets.open("ambient-base-day.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
   interior.includes("if (dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
-  interior.includes("canvas.drawPath(doorLights, lightPaint)") &&
+  interior.includes("canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
-  "both layouts share artwork and lighting, and zone selectors follow the image");
+  "both layouts share lighting controls, and zone selectors follow the image");
+assert(interior.includes("moveTo(155f, 600f); lineTo(193f, 600f)") &&
+  interior.includes("moveTo(320f, 306f); lineTo(374f, 306f)") &&
+  interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
+  interior.includes("canvas.clipPath(neutralFullLightArea)"),
+  "each left dashboard strip sits below its vent and full-screen glow avoids foreground objects");
 assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
   interior.includes("setSaturation(0f)") &&
   interior.includes("if (zone == 0)") &&
@@ -39,6 +46,11 @@ assert(interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
+for (const [name, width] of [["ambient-base.png", 1672], ["ambient-base-day.png", 1671]]) {
+  const image = fs.readFileSync(path.join(__dirname, "../app/src/main/assets", name));
+  assert.strictEqual(image.readUInt32BE(16), width);
+  assert.strictEqual(image.readUInt32BE(20), 941);
+}
 assert(activity.includes("colorTrack.setSize(0, dp(if (isFull) 12 else 6))") &&
   activity.includes("this.height = dp(if (isFull) 36 else 24)"),
   "only full screen enlarges the hue slider");

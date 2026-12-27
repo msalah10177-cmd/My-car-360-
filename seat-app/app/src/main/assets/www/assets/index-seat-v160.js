@@ -54330,52 +54330,6 @@ function createCarLightsController(wrapper) {
 				wrapper.add(mesh);
 				frontDrlOverlayLayers.push({ mesh, material, originalColor: material.color.clone(), maxOpacity: .24, movingBoost: .13 });
 			}
-			// Projector lenses sit within the Ibiza's front triangle, behind its outer glass.
-			const lensPositions = [];
-			const lensColors = [];
-			const lensIndices = [];
-			const segments = 32;
-			for (const side of [1, -1]) {
-				const center = [-173.2, side > 0 ? 66.4 : -67.2, 69.96];
-				const base = lensPositions.length / 3;
-				lensPositions.push(...center);
-				lensColors.push(1, 1, 1, 1);
-				for (const [radius, alpha] of [[2.0, 1], [2.65, 0]]) {
-					for (let s = 0; s < segments; s++) {
-						const angle = s / segments * Math.PI * 2;
-						const across = Math.cos(angle) * radius;
-						lensPositions.push(center[0] + side * across * .58, center[1] + across * .82, center[2] + Math.sin(angle) * radius);
-						lensColors.push(1, 1, 1, alpha);
-					}
-				}
-				for (let s = 0; s < segments; s++) {
-					const next = (s + 1) % segments;
-					const inner = base + 1 + s, innerNext = base + 1 + next;
-					const outer = inner + segments, outerNext = innerNext + segments;
-					lensIndices.push(base, inner, innerNext, inner, outer, outerNext, inner, outerNext, innerNext);
-				}
-			}
-			const lensGeometry = new BufferGeometry();
-			lensGeometry.setAttribute("position", new Float32BufferAttribute(lensPositions, 3));
-			lensGeometry.setAttribute("color", new Float32BufferAttribute(lensColors, 4));
-			lensGeometry.setIndex(lensIndices);
-			createdGeometriesToDispose.push(lensGeometry);
-			const lensMaterial = new MeshBasicMaterial({
-				color: 16777215,
-				vertexColors: true,
-				transparent: true,
-				opacity: 0,
-				toneMapped: false,
-				depthWrite: false,
-				side: 2
-			});
-			clonedMaterialsToDispose.push(lensMaterial);
-			const lensMesh = new Mesh(lensGeometry, lensMaterial);
-			lensMesh.name = "IbizaFrontMovingLenses";
-			lensMesh.renderOrder = 12;
-			lensMesh.visible = false;
-			headlamp.add(lensMesh);
-			frontDrlOverlayLayers.push({ mesh: lensMesh, material: lensMaterial, originalColor: lensMaterial.color.clone(), movingOnly: true });
 		}
 	}
 	wrapper.position.copy(savedPos);
@@ -54431,7 +54385,7 @@ function createCarLightsController(wrapper) {
 			const warningChanged = warningActive !== previousWarningActive;
 			previousWarningActive = warningActive;
 			const warningOn = Math.floor(elapsedSeconds * 2) % 2 === 0;
-			const targetFront = warningActive ? Number(warningOn) : speedKmh > .5 ? 1 : .65;
+			const targetFront = warningActive ? Number(warningOn) : speedKmh > .5 ? 1 : .45;
 			const targetBrake = warningActive ? Number(warningOn) : isBraking ? 1 : 0;
 			const frontDiff = Math.abs(targetFront - currentFrontLevel);
 			const brakeDiff = Math.abs(targetBrake - currentBrakeLevel);
@@ -54486,8 +54440,8 @@ function createCarLightsController(wrapper) {
 				}
 				for (let i = 0; i < frontDrlOverlayLayers.length; i++) {
 					const layer = frontDrlOverlayLayers[i];
-					const movingLevel = Math.max(0, Math.min(1, (currentFrontLevel - .65) / .35));
-					layer.material.opacity = layer.movingOnly ? warningActive || speedKmh <= .5 ? 0 : movingLevel : layer.maxOpacity * currentFrontLevel + (layer.movingBoost || 0) * movingLevel;
+					const movingLevel = Math.max(0, Math.min(1, (currentFrontLevel - .45) / .55));
+					layer.material.opacity = layer.maxOpacity * currentFrontLevel + (layer.movingBoost || 0) * movingLevel;
 					layer.mesh.visible = layer.material.opacity > .005;
 					layer.material.color.copy(warningActive ? warningLightColor : layer.originalColor);
 				}
