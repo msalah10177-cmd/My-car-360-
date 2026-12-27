@@ -354,6 +354,7 @@ const weatherContext = {
   },
   safeStorageGet: key => weatherStorage.get(key) ?? null,
   safeStorageSet: (key, value) => weatherStorage.set(key, value),
+  calculateDistanceMeters: gpsContext.calculateDistanceMeters,
   navigator: { onLine: false },
   window: { setInterval: () => 1, clearInterval() {}, addEventListener() {}, removeEventListener() {} },
   console
@@ -364,12 +365,13 @@ const weatherEnd = source.indexOf("// src/hooks/usePWA.ts", weatherStart);
 assert(weatherStart >= 0 && weatherEnd > weatherStart);
 vm.runInContext(source.slice(weatherStart, weatherEnd), weatherContext);
 assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, null, "without location or cached weather no temperature is invented");
-weatherEffects.at(-1)();
+weatherEffects.at(-2)();
 assert.strictEqual(weatherStorage.has("aerodrive_last_coords"), false, "offline startup must not save a fabricated location");
-weatherStorage.set("aerodrive_weather_v2", JSON.stringify({ temperatureC: 0, weatherCode: 0, isDay: true }));
+weatherStorage.set("aerodrive_last_coords", JSON.stringify({ latitude: 30, longitude: 31 }));
+weatherStorage.set("aerodrive_hourly_weather_v1", JSON.stringify({ latitude: 30, longitude: 31, hours: [{ time: Date.now(), temperatureC: 0, weatherCode: 0, isDay: true }] }));
 assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, 0, "a real 0°C forecast remains valid");
 assert.strictEqual(weatherContext.useWeather("mph", null).temperature, 32, "forecast temperature converts to Fahrenheit");
-weatherStorage.set("aerodrive_weather_v2", JSON.stringify({ temperatureC: null }));
+weatherStorage.set("aerodrive_hourly_weather_v1", JSON.stringify({ latitude: 30, longitude: 31, hours: [{ time: Date.now(), temperatureC: null, weatherCode: 0, isDay: true }] }));
 assert.strictEqual(weatherContext.useWeather("kmh", null).temperature, null, "malformed cached weather stays unavailable");
 
 const commands = [];
@@ -435,12 +437,12 @@ const emptyWeatherButton = emptyWeatherTop.props.children[0].props.children[0].p
 assert(emptyWeatherButton.props.children.includes("--"), "unavailable weather should show a placeholder");
 const estimatedWeatherHud = context.ClockHUD({
   currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false,
-  weather: { weatherCode: 0, isDay: true, temperature: 0, tempUnit: "C", isOfflineGpsEstimate: true }
+  weather: { weatherCode: 0, isDay: true, temperature: 0, tempUnit: "C", source: "forecast" }
 });
 const estimatedWeatherTop = estimatedWeatherHud.props.children.find(child => child && child.props.className?.includes("hud-top"));
 const estimatedWeatherButton = estimatedWeatherTop.props.children[0].props.children[0].props.children[1];
 assert(!estimatedWeatherButton.props.children.includes("~"), "offline temperatures should not display a tilde");
-assert(estimatedWeatherButton.props.title.includes("Estimated weather"), "offline temperatures must remain identifiable as estimates");
+assert(estimatedWeatherButton.props.title.includes("forecast"), "offline temperatures must remain identifiable as forecasts");
 assert(estimatedWeatherButton.props.children.includes(0), "0°C must not be hidden as unavailable");
 
 const fuelStart = source.indexOf("function formatDriveTime(");

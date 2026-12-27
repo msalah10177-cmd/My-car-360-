@@ -188,7 +188,9 @@ const cluster = context.SportCluster({ gpsSpeed: 80, speedUnit: "kmh", rangeKm: 
 assert.strictEqual(cluster.props.children.props.value, 80);
 const gauge = context.SportGauge(cluster.props.children.props);
 assert.strictEqual(gauge.props["aria-label"], "Speed 80 KM/H");
-assert.strictEqual(gauge.props.children[2].props.children, "RANGE 320 KM");
+assert.strictEqual(gauge.props.children[2].props.children, 320);
+assert.strictEqual(gauge.props.children[2].props["aria-label"], "Range 320 kilometres");
+assert.strictEqual(context.SportGauge({ value: 0, unit: "KM/H", rangeKm: null }).props.children[2].props.children, "--");
 const artwork = gauge.props.children[0].props.children;
 const face = context.SportGaugeFace(artwork[0].props).props.children;
 assert.strictEqual(artwork[0].type, context.SportGaugeFace);

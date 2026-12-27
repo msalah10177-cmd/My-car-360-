@@ -41,6 +41,8 @@ jobs:
           node tests/render-performance.test.cjs
           node tests/door-alert-position.test.cjs
           node tests/hud-controls.test.cjs
+          node tests/offline-weather.test.cjs
+          node tests/wallpaper-sync.test.cjs
           node tests/launcher-gesture.test.cjs
           node tests/vehicle-info.test.cjs
           mkdir -p "$RUNNER_TEMP/ambient-warning-test"

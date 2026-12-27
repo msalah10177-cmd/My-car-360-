@@ -57495,7 +57495,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 						weather && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: (e) => { e.stopPropagation(); onToggleTempUnit?.(); },
-							title: weather.temperature == null ? "Weather unavailable; location and connection may be needed" : weather.isOfflineGpsEstimate ? "Estimated weather, not a live reading • Click to toggle °C / °F" : "Weather forecast • Click to toggle °C / °F",
+							title: weather.temperature == null ? "Temperature unavailable; a location and an internet connection may be needed" : weather.source === "car" ? "Vehicle temperature (unverified) • Click to toggle °C / °F" : "Saved hourly forecast, not a live measurement • Click to toggle °C / °F",
 							className: `hud-weather-value pointer-events-auto ${mainTextColor}`,
 							children: [weather.temperature != null && renderWeatherIcon(weather.weatherCode, weather.isDay), weather.temperature ?? "--", weather.temperature != null ? "°" : "", weather.temperature != null ? weather.tempUnit : ""]
 						})
@@ -59421,72 +59421,71 @@ function getWeatherCondition(code, isDay) {
 	if (code >= 95) return "Storm";
 	return isDay ? "Clear" : "Clear Night";
 }
-/**
-* Offline GPS Astronomical Solar & Climate Estimation Engine.
-* Works 100% offline using only GPS latitude, longitude, and device clock/date:
-* 1. Computes solar declination and local sunrise/sunset hour angle for exact Day/Night icon.
-* 2. Computes seasonal mean temperature & diurnal (hour-of-day) temperature swing for the GPS latitude/longitude zone.
-*/
-function estimateOfflineWeatherFromGps(latitude, longitude, now = /* @__PURE__ */ new Date()) {
-	const startOfYear = new Date(now.getFullYear(), 0, 0);
-	const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / 864e5);
-	const hourDecimal = now.getHours() + now.getMinutes() / 60;
-	const latRad = latitude * Math.PI / 180;
-	const declinationRad = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI / 365 * (dayOfYear - 81));
-	const cosHourAngle = -Math.tan(latRad) * Math.tan(declinationRad);
-	let sunriseHour = 6.5;
-	let sunsetHour = 18;
-	if (cosHourAngle <= -1) {
-		sunriseHour = 0;
-		sunsetHour = 24;
-	} else if (cosHourAngle >= 1) {
-		sunriseHour = 12;
-		sunsetHour = 12;
-	} else {
-		const halfDayHours = Math.acos(cosHourAngle) * 180 / Math.PI / 15;
-		const solarNoonOffset = (-now.getTimezoneOffset() / 60 * 15 - longitude) / 15;
-		const solarNoon = 12 + Math.max(-1.5, Math.min(1.5, solarNoonOffset));
-		sunriseHour = solarNoon - halfDayHours;
-		sunsetHour = solarNoon + halfDayHours;
-	}
-	const isDay = hourDecimal >= sunriseHour && hourDecimal < sunsetHour;
-	const absLat = Math.abs(latitude);
-	const seasonalPhase = Math.cos(2 * Math.PI / 365 * (dayOfYear - (latitude >= 0 ? 200 : 15)));
-	const isWarmBelt = latitude >= 15 && latitude <= 36 && longitude >= -12 && longitude <= 60;
-	const dailyMeanC = (isWarmBelt ? 23.5 - Math.max(0, absLat - 24) * .35 : 28.5 - absLat * .52) + (isWarmBelt ? 7.5 + absLat / 35 * 3.5 : 3 + Math.pow(absLat / 45, 1.15) * 11.5) * seasonalPhase;
-	const diurnalAmplitudeC = isWarmBelt ? 5.2 : 4.2;
-	const diurnalPhase = -Math.cos((hourDecimal - 3.5) * Math.PI / 11);
-	const estimatedTempC = Math.round(dailyMeanC + diurnalAmplitudeC * diurnalPhase);
-	const weatherCode = !isWarmBelt && absLat > 42 && seasonalPhase < -.25 ? 1 : 0;
+function validWeatherCoords(coords) {
+	return coords && Number.isFinite(coords.latitude) && Math.abs(coords.latitude) <= 90 && Number.isFinite(coords.longitude) && Math.abs(coords.longitude) <= 180;
+}
+function selectCachedHourlyForecast(cache, coords, now = Date.now()) {
+	if (!validWeatherCoords(coords) || !validWeatherCoords(cache) || !Array.isArray(cache.hours)) return null;
+	if (calculateDistanceMeters(coords.latitude, coords.longitude, cache.latitude, cache.longitude) > 25e3) return null;
+	const hour = cache.hours.find((item) => item && Number.isFinite(item.time) && item.time <= now && now < item.time + 36e5 && Number.isFinite(item.temperatureC) && Number.isFinite(item.weatherCode) && typeof item.isDay === "boolean");
+	if (!hour) return null;
 	return {
-		temperatureC: estimatedTempC,
-		weatherCode,
-		condition: getWeatherCondition(weatherCode, isDay),
-		isDay,
-		isOfflineGpsEstimate: true,
-		updatedAt: Date.now()
+		temperatureC: hour.temperatureC,
+		weatherCode: hour.weatherCode,
+		condition: getWeatherCondition(hour.weatherCode, hour.isDay),
+		isDay: hour.isDay
 	};
 }
-function useWeather(speedUnit, gpsCoords, carTempC) {
-	const [weather, setWeather] = (0, import_react.useState)(() => {
+function parseHourlyForecast(data, latitude, longitude) {
+	const hourly = data?.hourly;
+	if (!validWeatherCoords({ latitude, longitude }) || !Array.isArray(hourly?.time) || !Array.isArray(hourly.temperature_2m) || !Array.isArray(hourly.weather_code) || !Array.isArray(hourly.is_day)) return null;
+	const hours = hourly.time.map((time, index) => ({
+		time: typeof time === "number" ? time * 1e3 : NaN,
+		temperatureC: hourly.temperature_2m[index],
+		weatherCode: hourly.weather_code[index],
+		isDay: hourly.is_day[index] === 1 ? true : hourly.is_day[index] === 0 ? false : null
+	})).filter((hour) => Number.isFinite(hour.time) && Number.isFinite(hour.temperatureC) && Number.isFinite(hour.weatherCode) && typeof hour.isDay === "boolean");
+	return hours.length ? { latitude, longitude, hours } : null;
+}
+function useWakeLaunch(isNative) {
+	const [enabled, setEnabled] = (0, import_react.useState)(() => {
 		try {
-			const cached = safeStorageGet("aerodrive_weather_v2");
-			if (cached) {
-				const parsed = JSON.parse(cached);
-				if (parsed && Number.isFinite(parsed.temperatureC)) return parsed;
-				console.warn("Ignoring invalid cached weather");
-			}
-		} catch (error) {
-			console.warn("Unable to read cached weather", error);
+			return Boolean(isNative && window.AeroDriveNative?.isWakeLaunchEnabled?.());
+		} catch {
+			return false;
 		}
+	});
+	const toggle = (0, import_react.useCallback)(() => {
+		const next = !enabled;
 		try {
-			const savedCoords = safeStorageGet("aerodrive_last_coords");
-			if (savedCoords) {
-				const parsed = JSON.parse(savedCoords);
-				if (typeof parsed.latitude === "number" && typeof parsed.longitude === "number") return estimateOfflineWeatherFromGps(parsed.latitude, parsed.longitude);
-			}
-		} catch {}
-		return null;
+			window.AeroDriveNative?.setWakeLaunchEnabled?.(next);
+			setEnabled(next);
+		} catch (error) {
+			console.warn("Unable to change wake launch", error);
+		}
+	}, [enabled]);
+	return isNative ? { enabled, toggle } : null;
+}
+function useWeather(speedUnit, gpsCoords, carTempC) {
+	const [forecastCache, setForecastCache] = (0, import_react.useState)(() => {
+		try {
+			const cached = safeStorageGet("aerodrive_hourly_weather_v1");
+			return cached ? JSON.parse(cached) : null;
+		} catch (error) {
+			console.warn("Unable to read cached hourly forecast", error);
+			return null;
+		}
+	});
+	const [nowMs, setNowMs] = (0, import_react.useState)(() => Date.now());
+	const [savedCoords, setSavedCoords] = (0, import_react.useState)(() => {
+		try {
+			const saved = safeStorageGet("aerodrive_last_coords");
+			const parsed = saved ? JSON.parse(saved) : null;
+			return validWeatherCoords(parsed) ? parsed : null;
+		} catch (error) {
+			console.warn("Unable to read saved weather location", error);
+			return null;
+		}
 	});
 	const [tempUnit, setTempUnit] = (0, import_react.useState)(() => {
 		const saved = safeStorageGet("aerodrive_temp_unit");
@@ -59494,6 +59493,9 @@ function useWeather(speedUnit, gpsCoords, carTempC) {
 		return speedUnit === "mph" ? "F" : "C";
 	});
 	const lastFetchedCoordsRef = (0, import_react.useRef)(null);
+	const latestGpsRef = (0, import_react.useRef)(gpsCoords);
+	latestGpsRef.current = gpsCoords;
+	const requestIdRef = (0, import_react.useRef)(0);
 	(0, import_react.useEffect)(() => {
 		if (!safeStorageGet("aerodrive_temp_unit_explicit")) setTempUnit(speedUnit === "mph" ? "F" : "C");
 	}, [speedUnit]);
@@ -59505,124 +59507,83 @@ function useWeather(speedUnit, gpsCoords, carTempC) {
 			return next;
 		});
 	}, []);
-	const applyOfflineGpsWeather = (0, import_react.useCallback)((latitude, longitude) => {
-		safeStorageSet("aerodrive_last_coords", JSON.stringify({
-			latitude,
-			longitude
-		}));
-		setWeather((prev) => {
-			const nowMs = Date.now();
-			const gpsEst = estimateOfflineWeatherFromGps(latitude, longitude);
-			if (prev && !prev.isOfflineGpsEstimate && prev.updatedAt && nowMs - prev.updatedAt < 72e5) return {
-				...prev,
-				isDay: gpsEst.isDay,
-				condition: getWeatherCondition(prev.weatherCode, gpsEst.isDay)
-			};
-			safeStorageSet("aerodrive_weather_v2", JSON.stringify(gpsEst));
-			return gpsEst;
-		});
-	}, []);
 	const fetchWeatherForCoords = (0, import_react.useCallback)(async (latitude, longitude) => {
-		safeStorageSet("aerodrive_last_coords", JSON.stringify({
-			latitude,
-			longitude
-		}));
-		if (typeof navigator !== "undefined" && !navigator.onLine) {
-			applyOfflineGpsWeather(latitude, longitude);
-			return;
-		}
+		const coords = { latitude, longitude };
+		if (!validWeatherCoords(coords)) return;
+		safeStorageSet("aerodrive_last_coords", JSON.stringify(coords));
+		setSavedCoords((previous) => previous?.latitude === latitude && previous?.longitude === longitude ? previous : coords);
+		setNowMs(Date.now());
+		if (typeof navigator !== "undefined" && !navigator.onLine) return;
+		const requestId = ++requestIdRef.current;
+		lastFetchedCoordsRef.current = { lat: latitude, lon: longitude, ts: Date.now() };
 		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
 		const timeoutId = controller ? setTimeout(() => controller.abort(), 5e3) : null;
 		try {
 			const fetchOptions = controller ? { signal: controller.signal } : {};
-			const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}&current=temperature_2m,weather_code,is_day&timezone=auto`, fetchOptions);
+			const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(4)}&longitude=${longitude.toFixed(4)}&hourly=temperature_2m,weather_code,is_day&forecast_days=7&timeformat=unixtime&timezone=GMT`, fetchOptions);
+			if (!res.ok) throw new Error(`Forecast request failed: ${res.status}`);
+			const cache = parseHourlyForecast(await res.json(), latitude, longitude);
+			if (!cache || !selectCachedHourlyForecast(cache, coords)) throw new Error("Forecast response has no valid current hour");
+			if (requestId !== requestIdRef.current) return;
+			const gps = latestGpsRef.current;
+			if (validWeatherCoords(gps) && calculateDistanceMeters(latitude, longitude, gps.latitude, gps.longitude) > 25e3) return;
+			safeStorageSet("aerodrive_hourly_weather_v1", JSON.stringify(cache));
+			setForecastCache(cache);
+			setNowMs(Date.now());
+		} catch (error) {
+			console.warn("Unable to refresh hourly weather forecast", error);
+		} finally {
 			if (timeoutId) clearTimeout(timeoutId);
-			if (!res.ok) {
-				applyOfflineGpsWeather(latitude, longitude);
-				return;
-			}
-			const current = (await res.json()).current;
-			if (!current || typeof current.temperature_2m !== "number") {
-				applyOfflineGpsWeather(latitude, longitude);
-				return;
-			}
-			const tempC = Math.round(current.temperature_2m);
-			const code = current.weather_code ?? 0;
-			const isDay = current.is_day === 1;
-			const newWeather = {
-				temperatureC: tempC,
-				weatherCode: code,
-				condition: getWeatherCondition(code, isDay),
-				isDay,
-				isOfflineGpsEstimate: false,
-				updatedAt: Date.now()
-			};
-			lastFetchedCoordsRef.current = {
-				lat: latitude,
-				lon: longitude,
-				ts: Date.now()
-			};
-			setWeather(newWeather);
-			safeStorageSet("aerodrive_weather_v2", JSON.stringify(newWeather));
-		} catch {
-			if (timeoutId) clearTimeout(timeoutId);
-			applyOfflineGpsWeather(latitude, longitude);
 		}
-	}, [applyOfflineGpsWeather]);
+	}, []);
 	const resolveCoordsAndFetchWeather = (0, import_react.useCallback)(async () => {
-		if (gpsCoords && typeof gpsCoords.latitude === "number" && typeof gpsCoords.longitude === "number") {
+		if (validWeatherCoords(gpsCoords)) {
 			await fetchWeatherForCoords(gpsCoords.latitude, gpsCoords.longitude);
 			return;
 		}
-		try {
-			const saved = safeStorageGet("aerodrive_last_coords");
-			if (saved) {
-				const parsed = JSON.parse(saved);
-				if (typeof parsed.latitude === "number" && typeof parsed.longitude === "number") {
-					await fetchWeatherForCoords(parsed.latitude, parsed.longitude);
-					return;
-				}
-			}
-		} catch {}
+		if (validWeatherCoords(savedCoords)) {
+			await fetchWeatherForCoords(savedCoords.latitude, savedCoords.longitude);
+			return;
+		}
 		if (typeof navigator !== "undefined" && !navigator.onLine) {
 			return;
 		}
+		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+		const timeoutId = controller ? setTimeout(() => controller.abort(), 4500) : null;
 		try {
-			const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-			const timeoutId = controller ? setTimeout(() => controller.abort(), 4500) : null;
 			const res = await fetch("https://get.geojs.io/v1/ip/geo.json", { signal: controller?.signal });
+			if (!res.ok) throw new Error(`Location request failed: ${res.status}`);
+			const ipData = await res.json();
+			const coords = { latitude: parseFloat(ipData.latitude), longitude: parseFloat(ipData.longitude) };
+			if (!validWeatherCoords(coords)) throw new Error("Invalid weather location");
+			if (!validWeatherCoords(latestGpsRef.current)) await fetchWeatherForCoords(coords.latitude, coords.longitude);
+		} catch (error) {
+			console.warn("Unable to determine weather location", error);
+		} finally {
 			if (timeoutId) clearTimeout(timeoutId);
-			if (res.ok) {
-				const ipData = await res.json();
-				const lat = parseFloat(ipData.latitude);
-				const lon = parseFloat(ipData.longitude);
-				if (!isNaN(lat) && !isNaN(lon)) {
-					await fetchWeatherForCoords(lat, lon);
-					return;
-				}
-			}
-		} catch {}
+		}
 	}, [
 		gpsCoords,
-		fetchWeatherForCoords,
-		applyOfflineGpsWeather
+		savedCoords,
+		fetchWeatherForCoords
 	]);
 	(0, import_react.useEffect)(() => {
-		if (!gpsCoords) return;
+		if (!validWeatherCoords(gpsCoords)) return;
 		const prev = lastFetchedCoordsRef.current;
 		const now = Date.now();
 		if (typeof navigator !== "undefined" && !navigator.onLine) {
-			applyOfflineGpsWeather(gpsCoords.latitude, gpsCoords.longitude);
+			safeStorageSet("aerodrive_last_coords", JSON.stringify(gpsCoords));
+			setSavedCoords((previous) => previous?.latitude === gpsCoords.latitude && previous?.longitude === gpsCoords.longitude ? previous : gpsCoords);
+			setNowMs(now);
 			return;
 		}
 		if (!prev || Math.abs(prev.lat - gpsCoords.latitude) > .02 || Math.abs(prev.lon - gpsCoords.longitude) > .02 || now - prev.ts > 6e5) fetchWeatherForCoords(gpsCoords.latitude, gpsCoords.longitude);
 	}, [
 		gpsCoords,
-		fetchWeatherForCoords,
-		applyOfflineGpsWeather
+		fetchWeatherForCoords
 	]);
 	(0, import_react.useEffect)(() => {
-		resolveCoordsAndFetchWeather();
+		if (!validWeatherCoords(gpsCoords)) resolveCoordsAndFetchWeather();
 		const interval = window.setInterval(resolveCoordsAndFetchWeather, 9e5);
 		window.addEventListener("online", resolveCoordsAndFetchWeather);
 		return () => {
@@ -59630,15 +59591,21 @@ function useWeather(speedUnit, gpsCoords, carTempC) {
 			window.removeEventListener("online", resolveCoordsAndFetchWeather);
 		};
 	}, [resolveCoordsAndFetchWeather]);
+	(0, import_react.useEffect)(() => {
+		const clock = window.setInterval(() => setNowMs(Date.now()), 6e4);
+		return () => window.clearInterval(clock);
+	}, []);
+	const coords = validWeatherCoords(gpsCoords) ? gpsCoords : savedCoords;
+	const weather = selectCachedHourlyForecast(forecastCache, coords, nowMs);
 	const hasCarTemp = typeof carTempC === "number" && Number.isFinite(carTempC);
-	const shownTempC = hasCarTemp ? carTempC : weather?.temperatureC;
+	const shownTempC = weather ? weather.temperatureC : hasCarTemp ? carTempC : null;
 	return {
 		temperature: Number.isFinite(shownTempC) ? tempUnit === "F" ? Math.round(shownTempC * 9 / 5 + 32) : Math.round(shownTempC * 10) / 10 : null,
 		tempUnit,
 		weatherCode: weather?.weatherCode ?? null,
 		condition: weather?.condition ?? null,
 		isDay: weather?.isDay ?? false,
-		isOfflineGpsEstimate: hasCarTemp ? false : Boolean(weather?.isOfflineGpsEstimate),
+		source: weather ? "forecast" : hasCarTemp ? "car" : null,
 		toggleTempUnit,
 		refreshWeather: resolveCoordsAndFetchWeather
 	};
@@ -59796,8 +59763,8 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range", title: "Range segments are estimated relative to 640 km, not a fuel-level reading", children:
-				rangeFraction == null ? "RANGE --" : `RANGE ${Math.round(rangeKm)} KM`
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children:
+				rangeFraction == null ? "--" : Math.round(rangeKm)
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { role: "status", "aria-label": "Door, hood, or trunk open", title: "Door, hood, or trunk open", children:
@@ -60335,6 +60302,33 @@ function useDismissedAnimation(key, conditionCleared) {
 	};
 	return [dismissed, toggle];
 }
+function subscribeWallpaperSync(setters) {
+	const keys = new Set(["aerodrive_theme_id_v2", "aerodrive_day_mode_v2", "aerodrive_custom_color", "aerodrive_auto_day_night_v2"]);
+	const sync = () => {
+		try {
+			const id = localStorage.getItem("aerodrive_theme_id_v2");
+			const theme = id === "white" || id === "day_graphite" ? DAY_THEME : WALLPAPER_THEMES.find((item) => item.id === id);
+			if (theme) setters.theme(theme);
+			const day = localStorage.getItem("aerodrive_day_mode_v2");
+			if (day === "true" || day === "false") setters.day(day === "true");
+			setters.color(localStorage.getItem("aerodrive_custom_color") || "");
+			setters.auto(localStorage.getItem("aerodrive_auto_day_night_v2") === "true");
+		} catch (error) {
+			console.warn("Unable to synchronize wallpaper settings", error);
+		}
+	};
+	const onStorage = (event) => {
+		if (event.key === null || keys.has(event.key)) sync();
+	};
+	window.addEventListener("storage", onStorage);
+	window.addEventListener("focus", sync);
+	window.addEventListener("aerodrive:window-mode", sync);
+	return () => {
+		window.removeEventListener("storage", onStorage);
+		window.removeEventListener("focus", sync);
+		window.removeEventListener("aerodrive:window-mode", sync);
+	};
+}
 function App() {
 	const sceneSnapshotRef = (0, import_react.useRef)(null);
 	const [ambientWallpaper, setAmbientWallpaper] = (0, import_react.useState)(() => window.__aeroAmbientWallpaper || { enabled: false });
@@ -60369,6 +60363,12 @@ function App() {
 	const [customColorHex, setCustomColorHex] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_custom_color") || "";
 	});
+	(0, import_react.useEffect)(() => subscribeWallpaperSync({
+		theme: setCurrentTheme,
+		day: setIsDayMode,
+		color: setCustomColorHex,
+		auto: setAutoDayNight
+	}), []);
 	const [autoRotate, setAutoRotate] = (0, import_react.useState)(() => {
 		const saved = localStorage.getItem("aerodrive_auto_rotate");
 		return saved !== null ? saved === "true" : true;
