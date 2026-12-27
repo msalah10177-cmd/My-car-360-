@@ -1,4 +1,11 @@
-# SEAT v1.0.103
+# SEAT v1.0.104
+
+- Aligns split-screen ambient lighting with the doors and dashboard, and replaces the floor lines with colored floor and console reflections. Each zone follows its own color and brightness.
+- Reduces the fixed red lighting in the split artwork so other colors show more naturally. Full-screen artwork remains unchanged.
+
+Check the split preview and both lighting zones on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.103
 
 - Removes experimental music-artwork color matching and its notification listener.
 - Makes the sport gauge's range segments black on the light gauge face for contrast.

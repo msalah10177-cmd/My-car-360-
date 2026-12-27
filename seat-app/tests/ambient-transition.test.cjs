@@ -18,10 +18,16 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes("if (dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes("canvas.drawBitmap(mask, null, bounds, paint)") &&
-  interior.includes("canvas.drawPath(path, lightPaint)") &&
+  interior.includes("canvas.drawPath(doorLights, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "split artwork and its lighting are independent of full-screen artwork and zone selectors follow the image");
+assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
+  interior.includes("setSaturation(0f)") &&
+  interior.includes("if (zone == 0)") &&
+  interior.includes("drawReflection(canvas, 514f, 792f, 65f, 72f)") &&
+  !interior.includes("floorLights"),
+  "split artwork neutralizes baked red strips and renders dashboard and floor/console lighting by zone");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
