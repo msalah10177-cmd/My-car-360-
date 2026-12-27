@@ -55538,13 +55538,11 @@ function restoreSceneSnapshot(snapshot, camera, controls, model, ambientActive) 
 	camera.position.fromArray(view.position);
 	controls.target.fromArray(view.target);
 }
-var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, sportActive = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", showFps = false, onFpsUpdate, onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
+var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate, rotationSpeed, rotationDirection, showGrid, activeModelType, customGlbBuffer, activeView, viewNonce = 0, appMode = "showroom", infoOpen = false, sportActive = false, heading = null, gpsSpeed = null, gpsAvailable = false, speedUnit = "kmh", isDayMode = false, lowFuelAlert = false, serviceAlert = false, doorStates = {}, graphicsQuality = "quality", onLoadStatusChange, onModelError, sceneSnapshotRef }) => {
 	const initialSpeed = selectDisplaySpeed(null, gpsSpeed, gpsAvailable, speedUnit) ?? 0;
 	const mountRef = (0, import_react.useRef)(null);
 	const graphicsQualityRef = (0, import_react.useRef)(graphicsQuality);
 	graphicsQualityRef.current = graphicsQuality;
-	const showFpsRef = (0, import_react.useRef)(showFps);
-	showFpsRef.current = showFps;
 	const sceneRef = (0, import_react.useRef)(null);
 	const rendererRef = (0, import_react.useRef)(null);
 	const cameraRef = (0, import_react.useRef)(null);
@@ -55698,8 +55696,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let isLoopRunning = false;
 		let isDisposed = false;
 		let lastTime = performance.now();
-		let frameCount = 0;
-		let lastFpsUpdate = performance.now();
 		const WELCOME_START_Z = -14;
 		const WELCOME_DURATION = 2.25;
 		const stopRenderLoop = () => {
@@ -55714,8 +55710,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			isLoopRunning = true;
 			const now = performance.now();
 			lastTime = now;
-			lastFpsUpdate = now;
-			frameCount = 0;
 			animationFrameId = requestAnimationFrame(animate);
 		};
 		wakeRenderLoopRef.current = () => {
@@ -55938,14 +55932,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				controls.update();
 			}
 			renderer.render(scene, camera);
-			frameCount++;
-			const elapsedFpsMs = currentTime - lastFpsUpdate;
-			if (elapsedFpsMs >= 1e3) {
-				const currentFps = Math.round(frameCount * 1e3 / elapsedFpsMs);
-				if (showFpsRef.current && onFpsUpdate) onFpsUpdate(currentFps);
-				frameCount = 0;
-				lastFpsUpdate = currentTime;
-			}
 			if (!isSuspendedRef.current && hasActiveAnimation) animationFrameId = requestAnimationFrame(animate);
 			else {
 				animationFrameId = 0;
@@ -57444,7 +57430,7 @@ function nextHudClockTime(previous, now, showSeconds) {
 	const precision = showSeconds ? 1e3 : 6e4;
 	return Math.floor(previous.getTime() / precision) === Math.floor(now.getTime() / precision) ? previous : now;
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, fps, showFps = false, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
@@ -57520,8 +57506,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 										showSeconds && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-clock-seconds", style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: [":", secondsStr] }),
 										!is24Hour && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-clock-seconds", children: ampm })]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: greetingMessage }),
-								showFps && fps !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "hud-widget-label hud-fps text-emerald-400", children: [fps, " FPS"] })
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "hud-widget-label hud-greeting", style: { color: isDayMode ? "#28313d" : currentTheme.accentTextColor }, children: greetingMessage })
 							]
 						}),
 					onToggleDayMode && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
@@ -57978,7 +57963,7 @@ var NIGHT_THEME = {
 };
 var DEFAULT_WALLPAPER = NIGHT_THEME;
 // src/components/ControlOverlay.tsx
-var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, onSelectPresetGLB, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, sportEnabled, onToggleSportEnabled, speedUnit, onToggleSpeedUnit, isGpsDemo, onToggleGpsDemo, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, showFps = false, onToggleShowFps, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
+var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, currentTheme, onSelectTheme, customColorHex, onSelectCustomColor, autoRotate, onToggleAutoRotate, rotationSpeed, onChangeRotationSpeed, rotationDirection, onToggleRotationDirection, storedModelName, storedModelSize, onUploadGLB, onClearStoredGLB, showGrid, onToggleGrid, is24Hour, onToggle24Hour, showSeconds, onToggleShowSeconds, showSpeedometer, onToggleShowSpeedometer, sportEnabled, onToggleSportEnabled, speedUnit, onToggleSpeedUnit, autoDayNight = false, onToggleAutoDayNight, isDayMode = false, onToggleDayMode, graphicsQuality = "quality", onSelectGraphicsQuality, tripDistance, tripUnit, onResetTrip, isServiceAlert = false, serviceRemainingKm, serviceOverdue = false, vehicleService = false, serviceAlarmCleared = false, onToggleServiceAlarm, onSetServiceRemainingKm, serviceStorageError = false, appMode = "showroom", onSelectAppMode, activeView = "tilt", onSelectView }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("wallpapers");
 	const [serviceInputKm, setServiceInputKm] = (0, import_react.useState)("");
 	const [serviceInputError, setServiceInputError] = (0, import_react.useState)(false);
@@ -58241,38 +58226,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 									className: "flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition-all cursor-pointer",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Choose File" })]
 								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "grid grid-cols-2 gap-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => onSelectPresetGLB("gt_sports_coupe"),
-									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "GT_Sports_Coupe.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-cyan-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Sample GT Coupe"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "27 KB • Built-in GLB"
-										})]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => onSelectPresetGLB("formula_concept"),
-									className: `flex items-center space-x-2 p-2 rounded-xl border text-left transition-all cursor-pointer ${storedModelName === "Formula_Concept.glb" ? "border-emerald-400 bg-emerald-500/15" : "border-white/5 bg-zinc-900/60 hover:border-white/20"}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-rose-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Sample Formula"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "20 KB • Built-in GLB"
-										})]
-									})]
-								})]
 							})
 						]
 					}),
@@ -58375,17 +58328,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 												className: "font-mono font-bold uppercase text-emerald-400",
 												children: speedUnit
 											})]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: onToggleGpsDemo,
-											className: `flex items-center justify-between p-1.5 rounded-lg border text-xs transition-colors cursor-pointer ${isGpsDemo ? "border-cyan-400/50 bg-cyan-950/40 text-cyan-200" : "border-white/5 bg-zinc-950 text-white"}`,
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-zinc-400",
-												children: "GPS Mode"
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "font-mono text-[10px] font-semibold",
-												children: isGpsDemo ? "Demo Sim" : "Live GPS"
-											})]
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -58484,18 +58426,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: `font-mono font-bold uppercase ${graphicsQuality === "quality" ? "text-cyan-400" : "text-emerald-400"}`,
 											children: graphicsQuality
-										})]
-									}),
-									onToggleShowFps && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: onToggleShowFps,
-										className: "flex items-center justify-between p-2 rounded-xl bg-zinc-900/80 border border-white/10 text-xs text-white cursor-pointer",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-zinc-300",
-											children: "FPS HUD"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: `font-mono font-bold ${showFps ? "text-emerald-400" : "text-zinc-500"}`,
-											children: showFps ? "ON" : "OFF"
 										})]
 									})
 								]
@@ -58937,7 +58867,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 	});
 	const [heading, setHeading] = (0, import_react.useState)(null);
 	const [gpsStatus, setGpsStatus] = (0, import_react.useState)("acquiring");
-	const [isDemo, setIsDemo] = (0, import_react.useState)(false);
 	const [coords, setCoords] = (0, import_react.useState)(() => {
 		try {
 			const saved = safeStorageGet("aerodrive_last_coords");
@@ -58955,15 +58884,11 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 			return next;
 		});
 	}, []);
-	const toggleDemo = (0, import_react.useCallback)(() => {
-		setIsDemo((prev) => !prev);
-	}, []);
 	(0, import_react.useEffect)(() => {
-		if (isDemo) return;
 		const rawMs = rawSpeedMsRef.current;
 		if (rawMs === null) setSpeed(null);
 		else setSpeed(displayedGpsSpeed(rawMs, unit));
-	}, [unit, isDemo]);
+	}, [unit]);
 	const [tripMeters, setTripMeters] = (0, import_react.useState)(() => {
 		const saved = safeStorageGet("aerodrive_trip_meters");
 		const parsed = saved ? parseFloat(saved) : 0;
@@ -59071,7 +58996,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		setGpsStatus("acquiring");
 	}, [onServiceGpsSpeed]);
 	(0, import_react.useEffect)(() => {
-		let demoIntervalId = null;
 		let lastOrientationUpdate = 0;
 		let smoothedCompassHeading = null;
 		const stopWatch = () => {
@@ -59080,33 +59004,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 				watchIdRef.current = null;
 			}
 		};
-		if (isDemo) {
-			stopWatch();
-			onServiceGpsSpeed?.(null, Date.now());
-			setGpsStatus("demo");
-			let tick = 0;
-			let simHeading = 0;
-			lastTripTimestampRef.current = Date.now();
-			const stepDemo = () => {
-				if (typeof document !== "undefined" && (document.hidden || document.body.classList.contains("render-suspended"))) {
-					lastTripTimestampRef.current = Date.now();
-					return;
-				}
-				tick += .08;
-				const simulatedKmh = Math.max(0, Math.round(58 + Math.sin(tick * .65) * 34));
-				const finalSpeed = unit === "kmh" ? simulatedKmh : Math.round(simulatedKmh * .621371);
-				setSpeed(finalSpeed);
-				const yawRateDegPerStep = Math.sin(tick * .85) * 3.8 + Math.cos(tick * .35) * 2.1;
-				simHeading = (simHeading + yawRateDegPerStep + 360) % 360;
-				setHeading(Math.round(simHeading) % 360);
-				accumulateTripFromSpeed(simulatedKmh / 3.6);
-			};
-			stepDemo();
-			demoIntervalId = window.setInterval(stepDemo, 150);
-			return () => {
-				if (demoIntervalId !== null) window.clearInterval(demoIntervalId);
-			};
-		}
 		const handleDeviceOrientation = (event) => {
 			const now = Date.now();
 			if (now - lastOrientationUpdate < 90) return;
@@ -59154,7 +59051,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 			}
 		};
 	}, [
-		isDemo,
 		handleSuccess,
 		handleError,
 		unit,
@@ -59171,7 +59067,6 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		cardinal: getCardinalDirection(heading),
 		coords,
 		gpsStatus,
-		isDemo,
 		tripMeters,
 		tripDistance,
 		tripUnit,
@@ -59180,8 +59075,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 		setFuelRemainingKm,
 		resetFuelTank,
 		resetTrip,
-		toggleUnit,
-		toggleDemo
+		toggleUnit
 	};
 }
 // src/hooks/useNativeCanbus.ts
@@ -59955,7 +59849,7 @@ function getDatabase() {
 				settled = true;
 				reject(/* @__PURE__ */ new Error("IndexedDB open timed out"));
 			}
-		}, 1500);
+		}, 1e4);
 		try {
 			const request = indexedDB.open(DB_NAME, DB_VERSION);
 			request.onupgradeneeded = (event) => {
@@ -60059,25 +59953,36 @@ async function deleteStoredGLBModel() {
 		};
 	});
 }
-/** Load a bundled preset GLB model into memory. */
-async function fetchPresetGLB(preset) {
-	const url = `/models/${`${preset}.glb`}`;
-	const response = await fetch(url);
-	if (!response.ok) throw new Error(`Failed to fetch preset model: ${url} (${response.status})`);
-	const buffer = await response.arrayBuffer();
-	const displayName = preset === "gt_sports_coupe" ? "GT_Sports_Coupe.glb" : "Formula_Concept.glb";
-	return {
-		id: CURRENT_MODEL_KEY,
-		name: displayName,
-		buffer,
-		size: buffer.byteLength,
-		timestamp: Date.now()
+async function removeSavedSample(record) {
+	const known = {
+		"GT_Sports_Coupe.glb": "b655fae1883840c6f3a4821726e71cf433fcac44b689d4d49b8b7bb3540a493f",
+		"Formula_Concept.glb": "8d47d03466e37ea9afc66ca8e00b961f3f0003c37c726ae8796e622e85a8ce84",
+		"ibiza_plates_IBIZA.glb": "4cf2f7a17a0be0d16bac29aa47f4475fd29bb01cc2b3a1688000700b0e2cd4e0"
 	};
-}
-async function loadPresetGLB(preset) {
-	const record = await fetchPresetGLB(preset);
-	await saveGLBModel(record.name, record.buffer, record.size);
-	return record;
+	if (!record?.buffer || !known[record.name]) return record;
+	const digest = await crypto.subtle.digest("SHA-256", record.buffer);
+	const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+	if (hex !== known[record.name]) return record;
+	const db = await getDatabase();
+	return new Promise((resolve, reject) => {
+		const tx = db.transaction(STORE_NAME, "readwrite");
+		const store = tx.objectStore(STORE_NAME);
+		const request = store.get(CURRENT_MODEL_KEY);
+		let result = record;
+		request.onsuccess = () => {
+			const current = request.result;
+			result = current;
+			if (current?.name !== record.name || current.timestamp !== record.timestamp || !current.buffer || current.buffer.byteLength !== record.buffer.byteLength) return;
+			const original = new Uint8Array(record.buffer);
+			const latest = new Uint8Array(current.buffer);
+			if (!original.every((byte, index) => byte === latest[index])) return;
+			store.delete(CURRENT_MODEL_KEY);
+			result = null;
+		};
+		tx.oncomplete = () => { db.close(); resolve(result); };
+		tx.onerror = () => { db.close(); reject(tx.error || new Error("Unable to remove saved sample")); };
+		tx.onabort = () => { db.close(); reject(tx.error || new Error("Sample removal was interrupted")); };
+	});
 }
 // src/components/SeatEmblem.tsx
 var SeatEmblem = ({ className = "", spinning = true, size = "md", onClick }) => {
@@ -60375,7 +60280,8 @@ function App() {
 	});
 	const [rotationSpeed, setRotationSpeed] = (0, import_react.useState)(() => {
 		const saved = localStorage.getItem("aerodrive_rotation_speed");
-		return saved ? parseFloat(saved) : 1;
+		const speed = saved === null ? .2 : parseFloat(saved);
+		return Number.isFinite(speed) ? Math.min(3, Math.max(.2, speed)) : .2;
 	});
 	const [rotationDirection, setRotationDirection] = (0, import_react.useState)(() => {
 		return localStorage.getItem("aerodrive_rotation_dir") === "-1" ? -1 : 1;
@@ -60393,20 +60299,9 @@ function App() {
 		const saved = localStorage.getItem("aerodrive_graphics_quality");
 		return saved === "balanced" || saved === "quality" ? saved : "quality";
 	});
-	const [fps, setFps] = (0, import_react.useState)(30);
-	const [showFps, setShowFps] = (0, import_react.useState)(() => {
-		return localStorage.getItem("aerodrive_show_fps") === "true";
-	});
 	const handleSelectGraphicsQuality = (0, import_react.useCallback)((quality) => {
 		setGraphicsQuality(quality);
 		localStorage.setItem("aerodrive_graphics_quality", quality);
-	}, []);
-	const handleToggleShowFps = (0, import_react.useCallback)(() => {
-		setShowFps((prev) => {
-			const next = !prev;
-			localStorage.setItem("aerodrive_show_fps", String(next));
-			return next;
-		});
 	}, []);
 	const [controlsVisible, setControlsVisible] = (0, import_react.useState)(false);
 	const [quickMenuOpen, setQuickMenuOpen] = (0, import_react.useState)(false);
@@ -60449,7 +60344,7 @@ function App() {
 			return;
 		}
 	}, [nativeCanbus.isNativeApk, manualService.recordGpsSpeed]);
-	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, isDemo: isGpsDemo, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit, toggleDemo: handleToggleGpsDemo } = useGpsSpeed(nativeCanbus.snapshot.syuBound, recordGpsSample);
+	const { speed: gpsSpeed, gpsStatus, unit: speedUnit, heading, cardinal, coords: gpsCoords, tripDistance, tripUnit, fuelRemainingKm, isLowFuelAlert: manualLowFuelAlert, setFuelRemainingKm, resetTrip: handleResetTrip, toggleUnit: handleToggleSpeedUnit } = useGpsSpeed(nativeCanbus.snapshot.syuBound, recordGpsSample);
 	const serviceReading = getServiceReading(nativeCanbus.isNativeApk, nativeCanbus.snapshot, manualService.remainingKm);
 	const serviceAlert = serviceAlertState(serviceReading);
 	const isServiceAlert = serviceAlert === true;
@@ -60467,7 +60362,7 @@ function App() {
 			console.error("Ambient warning update failed", error);
 		}
 	}, [nativeCanbus.isNativeApk, ambientWarningMask]);
-	const gpsAvailable = gpsStatus === "connected" || isGpsDemo;
+	const gpsAvailable = gpsStatus === "connected";
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
 	const [sportEnabled, setSportEnabled] = (0, import_react.useState)(() => safeStorageGet("seat_sport_gauges") !== "false");
 	const [sportMode, setSportMode] = (0, import_react.useState)(false);
@@ -60510,6 +60405,7 @@ function App() {
 		const timer = setTimeout(() => setToastMessage(null), 2800);
 		return () => clearTimeout(timer);
 	}, []);
+	const handleModelError = (0, import_react.useCallback)((message) => showToast(message, "error"), [showToast]);
 	const handleDismissFuelAnimation = () => {
 		if (!dismissFuelAnimation()) showToast("Could not save fuel warning setting", "error");
 	};
@@ -60531,7 +60427,15 @@ function App() {
 		let isMounted = true;
 		async function loadPersistentModel() {
 			try {
-				const stored = await getStoredGLBModel();
+				let stored = await getStoredGLBModel();
+				if (!isMounted) return;
+				try {
+					stored = await removeSavedSample(stored);
+				} catch (error) {
+					console.error("Could not verify or remove saved sample:", error);
+					if (isMounted) showToast("Could not remove a saved sample; your model was kept", "error");
+					stored = await getStoredGLBModel();
+				}
 				if (!isMounted) return;
 				if (stored?.buffer) {
 					setStoredModelName(stored.name);
@@ -60543,7 +60447,7 @@ function App() {
 				console.error("Error loading stored car GLB:", err);
 				if (isMounted) {
 					setLoading(false);
-					showToast("Could not load vehicle from storage", "error");
+					showToast("Vehicle storage unavailable", "error");
 				}
 			}
 		}
@@ -60689,22 +60593,6 @@ function App() {
 			return next;
 		});
 	}, []);
-	const handleSelectPresetGLB = async (preset) => {
-		try {
-			setLoading(true);
-			setLoadingText("Welcome");
-			const record = await loadPresetGLB(preset);
-			setStoredModelName(record.name);
-			setStoredModelSize(record.size);
-			setCustomGlbBuffer(record.buffer);
-			setActiveModelType("custom_glb");
-			showToast(`Loaded ${record.name}`, "success");
-		} catch (error) {
-			console.error("Error loading preset vehicle:", error);
-			setLoading(false);
-			showToast("Error loading built-in vehicle", "error");
-		}
-	};
 	const handleUploadGLB = async (file) => {
 		try {
 			setLoading(true);
@@ -60850,11 +60738,9 @@ function App() {
 				serviceAlert: isServiceAlert && !serviceAnimationDismissed,
 				doorStates: nativeCanbus.snapshot.doors,
 				graphicsQuality,
-				showFps,
-				onFpsUpdate: setFps,
 				onToggleUI: handleToggleUI,
 				onLoadStatusChange: handleLoadStatusChange,
-				onModelError: (message) => showToast(message, "error")
+				onModelError: handleModelError
 			}),
 			infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleInfoPanel, {
 				snapshot: nativeCanbus.snapshot,
@@ -60905,7 +60791,7 @@ function App() {
 							children: "TOUCH LOGO TO LOAD VEHICLE"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: `text-[10px] font-mono tracking-wide ${isDayMode ? "text-zinc-700 font-semibold" : "text-zinc-500"}`,
-							children: "Local .GLB File • Built-in Sample Models"
+							children: "Local .GLB File"
 						})]
 					})]
 				})
@@ -60914,8 +60800,6 @@ function App() {
 				currentTheme,
 				is24Hour,
 				showSeconds,
-				fps,
-				showFps,
 				gpsSpeed,
 				gpsAvailable,
 				speedUnit,
@@ -60979,7 +60863,6 @@ function App() {
 				onChangeRotationSpeed: handleChangeRotationSpeed,
 				rotationDirection,
 				onToggleRotationDirection: handleToggleRotationDirection,
-				onSelectPresetGLB: handleSelectPresetGLB,
 				storedModelName,
 				storedModelSize,
 				onUploadGLB: handleUploadGLB,
@@ -61001,8 +60884,6 @@ function App() {
 				},
 				speedUnit,
 				onToggleSpeedUnit: handleToggleSpeedUnit,
-				isGpsDemo,
-				onToggleGpsDemo: handleToggleGpsDemo,
 				tripDistance: nativeCanbus.snapshot.syuBound ? nativeCanbus.snapshot.trip.distanceKm === null ? "--" : nativeCanbus.snapshot.trip.distanceKm.toFixed(1) : tripDistance,
 				tripUnit: nativeCanbus.snapshot.syuBound ? "km" : tripUnit,
 				onResetTrip: nativeCanbus.snapshot.syuBound ? undefined : handleResetTrip,
@@ -61020,8 +60901,6 @@ function App() {
 				onToggleDayMode: handleToggleDayMode,
 				graphicsQuality,
 				onSelectGraphicsQuality: handleSelectGraphicsQuality,
-				showFps,
-				onToggleShowFps: handleToggleShowFps,
 				appMode,
 				onSelectAppMode: handleSelectAppMode,
 				activeView,
@@ -61086,42 +60965,6 @@ function App() {
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "grid grid-cols-2 gap-2 pt-1",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => {
-										setShowModelPickerModal(false);
-										handleSelectPresetGLB("gt_sports_coupe");
-									},
-									className: "flex items-center space-x-2 p-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-800 border border-white/10 text-left cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-emerald-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Sample GT Coupe"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "Offline GLB"
-										})]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => {
-										setShowModelPickerModal(false);
-										handleSelectPresetGLB("formula_concept");
-									},
-									className: "flex items-center space-x-2 p-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-800 border border-white/10 text-left cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-4 h-4 text-cyan-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Formula Concept"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "Offline GLB"
-										})]
-									})]
-								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => {
@@ -61261,9 +61104,7 @@ async function warmOfflineCache() {
 			"/decoders/draco/draco_decoder.wasm",
 			"/decoders/draco/draco_decoder.js",
 			"/decoders/basis/basis_transcoder.js",
-			"/decoders/basis/basis_transcoder.wasm",
-			"/models/gt_sports_coupe.glb",
-			"/models/formula_concept.glb"
+			"/decoders/basis/basis_transcoder.wasm"
 		]);
 		for (const u of manifestUrls) if (u !== "/" && u !== "/index.html") urls.add(new URL(u, window.location.origin).href);
 		document.querySelectorAll("script[src], link[rel=\"stylesheet\"][href], link[rel=\"manifest\"][href], link[rel=\"icon\"][href], link[rel=\"apple-touch-icon\"][href]").forEach((el) => {
