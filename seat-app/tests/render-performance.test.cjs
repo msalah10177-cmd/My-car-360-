@@ -25,6 +25,16 @@ const hiddenDoor = {};
 Object.defineProperty(hiddenDoor, "fl", { value: true });
 assert.strictEqual(helperContext.hasOpenDoor(hiddenDoor), false);
 
+const triangleStart = source.indexOf("function isIbizaRearTriangleMaterial(");
+const triangleEnd = source.indexOf("\nvar GENERIC_LIGHT_PART_RE =", triangleStart);
+assert(triangleStart >= 0 && triangleEnd > triangleStart);
+const triangleContext = {};
+vm.createContext(triangleContext);
+vm.runInContext(source.slice(triangleStart, triangleEnd), triangleContext);
+assert.strictEqual(triangleContext.isIbizaRearTriangleMaterial({ name: "M_IBIZAFR_INT_FAROS_ROJOINTESO_TRAS" }), true);
+assert.strictEqual(triangleContext.isIbizaRearTriangleMaterial({ name: "M_IBIZAFR_INT_FAROSROJO_ACC" }), true);
+assert.strictEqual(triangleContext.isIbizaRearTriangleMaterial({ name: "M_IBIZAFR_EXT_FAROS_TRAS" }), false);
+
 const lightsStart = source.indexOf("\tlet currentFrontLevel = 0;");
 const lightsEnd = source.indexOf("\n\t\tdispose() {", lightsStart);
 assert(lightsStart >= 0 && lightsEnd > lightsStart);
@@ -51,29 +61,41 @@ const makeLight = () => ({
 });
 const frontLight = makeLight();
 const rearLight = makeLight();
+const rearMap = {};
+rearLight.isIbizaRearTriangle = true;
+rearLight.origEmissiveMap = rearMap;
+rearLight.material.emissiveMap = rearMap;
 const overlay = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), maxOpacity: 1 };
+const fill = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), maxOpacity: .24 };
 const lightsContext = {
   Color: TestColor, MathUtils: { lerp: (a, b, t) => a + (b - a) * t },
-  frontControlledMats: [frontLight], rearControlledMats: [rearLight], frontDrlOverlayLayers: [overlay]
+  frontControlledMats: [frontLight], rearControlledMats: [rearLight], frontDrlOverlayLayers: [overlay, fill]
 };
 vm.createContext(lightsContext);
 vm.runInContext(`globalThis.lights = (() => { ${source.slice(lightsStart, lightsEnd)}\n}; })();`, lightsContext);
 const lights = lightsContext.lights;
 lights.update(50, false, false, 1);
 assert.strictEqual(overlay.material.color.g, 1, "normal moving DRLs remain white");
+assert.strictEqual(overlay.material.opacity, 1, "moving front LEDs use full brightness");
+assert.strictEqual(fill.material.opacity, .24, "the interior stays dimmer than the outline");
 assert.strictEqual(lights.update(50, false, false, 1, true, 0), true);
 assert.strictEqual(overlay.material.color.b, 0, "warning changes the front DRL to orange");
 assert.strictEqual(rearLight.material.emissive.b, 0, "warning changes the rear light to orange");
+assert.strictEqual(rearLight.material.emissiveMap, null, "warning color is not masked by the original texture");
 assert(rearLight.material.emissive.g > 0);
 assert.strictEqual(lights.update(50, false, false, 1, true, .6), true);
 assert.strictEqual(overlay.mesh.visible, false, "both warning lights switch off between flashes");
 assert.strictEqual(rearLight.material.emissive.g, 0);
+assert.strictEqual(rearLight.material.emissiveMap, rearMap, "the rear texture is restored between flashes");
 lights.update(50, false, true, 1, false, .6);
 assert.strictEqual(overlay.material.color.g, 1, "clearing the warning restores white DRLs");
 assert(rearLight.material.emissive.r > rearLight.material.emissive.g, "braking restores the red rear light");
 lights.update(0, true, false, 1, false, 1);
-assert.strictEqual(overlay.mesh.visible, false);
+assert.strictEqual(overlay.mesh.visible, true, "front LEDs stay on while parked during the day");
+assert.strictEqual(overlay.material.opacity, .65, "parked front LEDs are dimmer");
+assert.strictEqual(fill.material.opacity, .156, "parked interior dims with the outline");
 assert.strictEqual(rearLight.material.emissive.r, 0);
+assert.strictEqual(rearLight.material.emissiveMap, rearMap, "the rear texture is restored after braking");
 
 const roadStart = source.indexOf("function createRoadEnvironment(");
 const roadEnd = source.indexOf("\n// src/utils/renderSuspension.ts", roadStart);

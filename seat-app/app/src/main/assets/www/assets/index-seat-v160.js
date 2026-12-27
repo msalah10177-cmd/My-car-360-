@@ -53463,6 +53463,9 @@ var FRONT_DRL_ONLY_RE = /\b(drl|daytime|day_light|daylight|triangle|eyebrow|ange
 var FOG_OR_BEAM_EXCLUDE_RE = /\b(fog|foglight|fog_light|foglamp|fog_lamp|antibrouillard|nebel|lower_light|bumper_light|turn|indicator|blinker|clignotant)\b/i;
 var FRONT_LIGHT_EXPLICIT_RE = /headlight|head_light|headlamp|head_lamp|front_light|front_lamp|light_front|lamp_front|drl|daytime|day_light|daylight|phare|faro|farol|fara|scheinwerfer|angel_eye|angeleye|corona_ring|eyebrow|triangle|lamp_f\b|light_f\b|led_f\b|lights_f\b|front_led|led_front|head_led/i;
 var REAR_LIGHT_EXPLICIT_RE = /taillight|tail_light|taillamp|tail_lamp|brakelight|brake_light|brakelamp|brake_lamp|rear_light|rear_lamp|light_rear|lamp_rear|stoplight|stop_light|stop_lamp|third_brake|chmsl|feu_ar|rücklicht|heckleuchte|lamp_r\b|light_r\b|led_r\b|lights_r\b|tail_bar|lightbar_r/i;
+function isIbizaRearTriangleMaterial(mat) {
+	return /^M_IBIZAFR_INT_FAROS(?:ROJO_ACC|_ROJOINTESO_TRAS)$/i.test(mat?.name || "");
+}
 var GENERIC_LIGHT_PART_RE = /light|lamp|led|emitter|emission|emissive|bulb|lens|optic|reflector|strip|neon|halo|glow|beam|xenon|halogen|laser|matrix|guide|tube|lamp_glass|light_glass|feux|luce|luz|svet|far\b|fari\b/i;
 var LIGHT_STRICT_EXCLUDE_RE = /wheel|tire|tyre|rim|spoke|caliper|brembo|disc|rotor|roue|roda|felge|reifen|pneu|llanta|rueda|ruota|hubcap|lug|chassis|underbody|floor|exhaust|muffler|engine|seat|steer|volant|dash|console|carpet|pedal|susp|strut|spring|arm|axle|windshield|windscreen|parebrise|side_glass|door_glass|rear_glass|sunroof|moonroof|canopy|roof|door|trunk|boot|spoiler|wing|diffuser|skirt|arch|mirror|wiper|antenna|plate|license|honeycomb|badge|emblem|logo|radiator|intercooler/i;
 var BODY_OR_DARK_TRIM_EXCLUDE_RE = /\b(body|carpaint|car_paint|paint|hood|bonnet|fender|bumper|grille|grid|splitter|carbon|plastic_black|black_plastic|rubber|trim_black)\b/i;
@@ -53578,8 +53581,8 @@ function buildWhiteDrlThresholdMaskTexture(sourceTex) {
 }
 /**
 * Creates a dynamic automotive lighting controller for any uploaded .GLB or procedural car model:
-* 1. Front DRL (Triangle White LED): Lights up ONLY the upper-headlight Triangle DRL White LED signature
-*    with ultra-bright un-tonemapped pure white + 4-layer additive LED bloom at night while moving, while
+* 1. Front DRL (Triangle White LED): Lights up the upper-headlight Triangle DRL White LED signature
+*    at rest and more brightly while moving, while
 *    strictly excluding lower bumper fog lights, outer glass covers, dark headlight housings, and main reflector bowls.
 * 2. Rear Red Brake Lights: Lights up the rear taillight/brake mesh materials in both day and night whenever speed decreases (braking).
 */
@@ -53619,6 +53622,12 @@ function createCarLightsController(wrapper) {
 	const clonedMaterialsToDispose = [];
 	const createdGeometriesToDispose = [];
 	const createdTexturesToDispose = [];
+	let hasIbizaRearTriangle = false;
+	wrapper.traverse((child) => {
+		if (!(child instanceof Mesh) || !child.visible) return;
+		const materials = Array.isArray(child.material) ? child.material : [child.material];
+		if (materials.some(isIbizaRearTriangleMaterial)) hasIbizaRearTriangle = true;
+	});
 	const cloneSingleLightMaterial = (mat, isFront, customMaskTex) => {
 		const anyMat = mat;
 		if (!anyMat || !anyMat.isMeshStandardMaterial && !anyMat.isMeshBasicMaterial) return mat;
@@ -53652,21 +53661,24 @@ function createCarLightsController(wrapper) {
 			origColor: cloned.color ? cloned.color.clone() : new Color(16777215),
 			origEmissive: isStd && stdCloned.emissive ? stdCloned.emissive.clone() : new Color(0),
 			origEmissiveIntensity: isStd ? stdCloned.emissiveIntensity ?? 1 : 1,
+			origEmissiveMap: isStd ? stdCloned.emissiveMap : null,
 			origOpacity: cloned.opacity ?? 1,
 			origMetalness: isStd ? stdCloned.metalness ?? .2 : 0,
 			origRoughness: isStd ? stdCloned.roughness ?? .25 : .1,
 			origToneMapped: cloned.toneMapped ?? true,
 			isGlassCover,
-			hasTextureMask
+			hasTextureMask,
+			isIbizaRearTriangle: !isFront && isIbizaRearTriangleMaterial(mat)
 		};
 		if (isFront) frontControlledMats.push(entry);
 		else rearControlledMats.push(entry);
 		return cloned;
 	};
 	const registerRearLightMesh = (mesh, materialPredicate) => {
-		if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((m) => !materialPredicate || materialPredicate(m) ? cloneSingleLightMaterial(m, false) : m);
+		const shouldRegister = (m) => hasIbizaRearTriangle ? isIbizaRearTriangleMaterial(m) : !materialPredicate || materialPredicate(m);
+		if (Array.isArray(mesh.material)) mesh.material = mesh.material.map((m) => shouldRegister(m) ? cloneSingleLightMaterial(m, false) : m);
 		else if (mesh.material) {
-			if (!materialPredicate || materialPredicate(mesh.material)) mesh.material = cloneSingleLightMaterial(mesh.material, false);
+			if (shouldRegister(mesh.material)) mesh.material = cloneSingleLightMaterial(mesh.material, false);
 		}
 	};
 	const frontMeshPool = [];
@@ -53686,6 +53698,7 @@ function createCarLightsController(wrapper) {
 		const isExplicitDrl = FRONT_DRL_ONLY_RE.test(meshAndMatNames) || FRONT_DRL_ONLY_RE.test(fullLabel);
 		const isExplicitFront = isExplicitDrl || FRONT_LIGHT_EXPLICIT_RE.test(meshAndMatNames) || FRONT_LIGHT_EXPLICIT_RE.test(fullLabel);
 		const isExplicitRear = REAR_LIGHT_EXPLICIT_RE.test(meshAndMatNames) || REAR_LIGHT_EXPLICIT_RE.test(fullLabel);
+		const hasRearTriangle = mats.some(isIbizaRearTriangleMaterial);
 		const isSelfGenericLight = GENERIC_LIGHT_PART_RE.test(meshAndMatNames);
 		const isHierarchyGenericLight = GENERIC_LIGHT_PART_RE.test(fullLabel);
 		if (/wheel|tire|tyre|rim|caliper|brembo|disc|rotor|windshield|windscreen|parebrise|sunroof|seat|steer|dash/i.test(meshAndMatNames)) return;
@@ -53719,7 +53732,7 @@ function createCarLightsController(wrapper) {
 			});
 		}
 		if (size.z <= carSize.z * .55 && size.y <= carSize.y * .48) {
-			if (isExplicitRear && !isExplicitFront && center.z <= carSize.z * .05) {
+			if ((isExplicitRear && !isExplicitFront || hasRearTriangle) && center.z <= carSize.z * .05) {
 				registerRearLightMesh(child, (m) => {
 					if (mats.length === 1) return true;
 					const mLabel = `${child.name || ""} ${m.name || ""}`;
@@ -53915,8 +53928,8 @@ function createCarLightsController(wrapper) {
 	/**
 	* Partitions each upper-headlight mesh's triangles so ONLY the exact Upper-Headlight Triangle DRL
 	* triangles receive the cloned glowing material (guaranteeing lower fog lights at cy < upperHeadlightMinY
-	* and dark housing triangles on the same mesh NEVER light up), and builds 4 co-located un-tonemapped
-	* pure-white additive LED bloom layers (FrontTriangleDrlOverlay at renderOrder 10..13).
+	* and dark housing triangles on the same mesh NEVER light up), and builds a white core
+	* with a restrained halo.
 	*/
 	const buildUpperHeadlightDrlOverlays = () => {
 		if (winningDrlMaterials.size === 0) return;
@@ -53929,11 +53942,7 @@ function createCarLightsController(wrapper) {
 					corePos: [],
 					coreUvs: [],
 					halo1Pos: [],
-					halo1Uvs: [],
-					halo2Pos: [],
-					halo2Uvs: [],
-					halo3Pos: [],
-					halo3Uvs: []
+					halo1Uvs: []
 				};
 				buckets.set(maskTex, b);
 			}
@@ -53947,9 +53956,7 @@ function createCarLightsController(wrapper) {
 		const faceN = new Vector3();
 		const outDir = new Vector3();
 		const coreNudge = .0045;
-		const halo1Dist = .011;
-		const halo2Dist = .023;
-		const halo3Dist = .038;
+		const halo1Dist = .004;
 		const pushShiftedTriangle = (posArr, uvArr, p0, p1, p2, dx, dy, dz, u0, v0Uv, u1, v1Uv, u2, v2Uv) => {
 			posArr.push(p0.x + dx, p0.y + dy, p0.z + dz, p1.x + dx, p1.y + dy, p1.z + dz, p2.x + dx, p2.y + dy, p2.z + dz);
 			uvArr.push(u0, v0Uv, u1, v1Uv, u2, v2Uv);
@@ -54092,8 +54099,6 @@ function createCarLightsController(wrapper) {
 						pushShiftedTriangle(targetPos, targetUvs, v0, v1, v2, bx - signX * radius * .65, by, bz + radius * .85, u0, v0Uv, u1, v1Uv, u2, v2Uv);
 					};
 					addQuadDirectionalHalo(bucket.halo1Pos, bucket.halo1Uvs, halo1Dist, coreNudge * 1.35);
-					addQuadDirectionalHalo(bucket.halo2Pos, bucket.halo2Uvs, halo2Dist, coreNudge * 1.7);
-					addQuadDirectionalHalo(bucket.halo3Pos, bucket.halo3Uvs, halo3Dist, coreNudge * 2.05);
 				}
 			}
 			if (drlTriCount === 0) continue;
@@ -54183,12 +54188,78 @@ function createCarLightsController(wrapper) {
 				});
 			};
 			createOverlayLayer(bucket.corePos, bucket.coreUvs, 16777215, 1, 10, -10);
-			createOverlayLayer(bucket.halo1Pos, bucket.halo1Uvs, 16777215, .92, 11, -14);
-			createOverlayLayer(bucket.halo2Pos, bucket.halo2Uvs, 16777215, .62, 12, -18);
-			createOverlayLayer(bucket.halo3Pos, bucket.halo3Uvs, 14479615, .36, 13, -22);
+			createOverlayLayer(bucket.halo1Pos, bucket.halo1Uvs, 16777215, .16, 11, -14);
 		}
 	};
 	buildUpperHeadlightDrlOverlays();
+	if (hasIbizaRearTriangle) {
+		// Use the detected outline to select interior surfaces on this Ibiza mesh.
+		const headlamp = frontMeshPool.find((item) => item.mesh.name === "INT_FAROS_ACC_M_IBIZAFR_INT_FAROS_ACC_0")?.mesh;
+		const corners = new Map();
+		for (const layer of frontDrlOverlayLayers) {
+			if (layer.mesh.renderOrder !== 10) continue;
+			const position = layer.mesh.geometry.attributes.position;
+			for (let i = 0; i < position.count; i++) {
+				const point = new Vector3().fromBufferAttribute(position, i);
+				if (point.y < carBox.min.y + carSize.y * .45) continue;
+				const side = point.x < 0 ? -1 : 1;
+				const entry = corners.get(side);
+				if (!entry) corners.set(side, { inner: point, upper: point, lower: point });
+				else {
+					if (Math.abs(point.x) < Math.abs(entry.inner.x)) entry.inner = point;
+					if (point.y > entry.upper.y) entry.upper = point;
+					if (point.y < entry.lower.y) entry.lower = point;
+				}
+			}
+		}
+		if (headlamp?.geometry.attributes.position && corners.size === 2) {
+			const position = headlamp.geometry.attributes.position;
+			const index = headlamp.geometry.index;
+			const points = [new Vector3(), new Vector3(), new Vector3()];
+			const center = new Vector3();
+			const fillPositions = [];
+			const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+			const inside = (point, triangle) => {
+				const a = cross(triangle.inner, triangle.upper, point);
+				const b = cross(triangle.upper, triangle.lower, point);
+				const c = cross(triangle.lower, triangle.inner, point);
+				return a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0;
+			};
+			const validTriangle = (triangle) => Math.abs(cross(triangle.inner, triangle.upper, triangle.lower)) > carSize.x * carSize.y * .0005;
+			const count = index ? index.count : position.count;
+			for (let i = 0; i + 2 < count; i += 3) {
+				for (let j = 0; j < 3; j++) points[j].fromBufferAttribute(position, index ? index.getX(i + j) : i + j).applyMatrix4(headlamp.matrixWorld);
+				center.addVectors(points[0], points[1]).add(points[2]).multiplyScalar(1 / 3);
+				const triangle = corners.get(center.x < 0 ? -1 : 1);
+				if (center.z < frontHeadlightMinZ || !validTriangle(triangle) || !inside(center, triangle)) continue;
+				for (const point of points) fillPositions.push(point.x, point.y, point.z + carSize.z * .001);
+			}
+			if (fillPositions.length) {
+				const geometry = new BufferGeometry();
+				geometry.setAttribute("position", new Float32BufferAttribute(fillPositions, 3));
+				geometry.computeBoundingSphere();
+				createdGeometriesToDispose.push(geometry);
+				const material = new MeshBasicMaterial({
+					color: 16777215,
+					transparent: true,
+					opacity: 0,
+					depthWrite: false,
+					side: 2,
+					polygonOffset: true,
+					polygonOffsetFactor: -4,
+					polygonOffsetUnits: -4
+				});
+				clonedMaterialsToDispose.push(material);
+				const mesh = new Mesh(geometry, material);
+				mesh.name = "IbizaFrontTriangleFill";
+				mesh.renderOrder = 9;
+				mesh.visible = false;
+				mesh.frustumCulled = false;
+				wrapper.add(mesh);
+				frontDrlOverlayLayers.push({ mesh, material, originalColor: material.color.clone(), maxOpacity: .24 });
+			}
+		}
+	}
 	wrapper.position.copy(savedPos);
 	wrapper.quaternion.copy(savedQuat);
 	wrapper.scale.copy(savedScale);
@@ -54197,7 +54268,7 @@ function createCarLightsController(wrapper) {
 	let currentBrakeLevel = 0;
 	let previousWarningActive = false;
 	const activeHeadlightColor = new Color(1, 1, 1);
-	const activeHeadlightBasicHdrColor = new Color(3.5, 3.5, 3.5);
+	const activeHeadlightBasicHdrColor = new Color(1, 1, 1);
 	const activeHeadlightEmissive = new Color(1, 1, 1);
 	const activeBrakeColor = new Color(16716830);
 	const activeBrakeEmissive = new Color(16713746);
@@ -54208,7 +54279,7 @@ function createCarLightsController(wrapper) {
 			const warningChanged = warningActive !== previousWarningActive;
 			previousWarningActive = warningActive;
 			const warningOn = Math.floor(elapsedSeconds * 2) % 2 === 0;
-			const targetFront = warningActive ? Number(warningOn) : !isDayMode && speedKmh > .5 ? 1 : 0;
+			const targetFront = warningActive ? Number(warningOn) : speedKmh > .5 ? 1 : .65;
 			const targetBrake = warningActive ? Number(warningOn) : isBraking ? 1 : 0;
 			const frontDiff = Math.abs(targetFront - currentFrontLevel);
 			const brakeDiff = Math.abs(targetBrake - currentBrakeLevel);
@@ -54256,9 +54327,9 @@ function createCarLightsController(wrapper) {
 						const std = entry.material;
 						if (!entry.hasTextureMask) std.color.lerpColors(entry.origColor, warningActive ? warningLightColor : activeHeadlightColor, currentFrontLevel);
 						std.emissive.lerpColors(entry.origEmissive, warningActive ? warningLightColor : activeHeadlightEmissive, currentFrontLevel);
-						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, warningActive ? 3.6 : 22, currentFrontLevel);
+						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, warningActive ? 3.6 : 8, currentFrontLevel);
 						std.metalness = MathUtils.lerp(entry.origMetalness, 0, currentFrontLevel);
-						std.roughness = MathUtils.lerp(entry.origRoughness, .04, currentFrontLevel);
+						std.roughness = MathUtils.lerp(entry.origRoughness, .4, currentFrontLevel);
 					} else entry.material.color.lerpColors(entry.origColor, warningActive ? warningLightHdrColor : activeHeadlightBasicHdrColor, currentFrontLevel);
 				}
 				for (let i = 0; i < frontDrlOverlayLayers.length; i++) {
@@ -54276,6 +54347,10 @@ function createCarLightsController(wrapper) {
 					const std = entry.material;
 					std.emissive.copy(entry.origEmissive);
 					std.emissiveIntensity = entry.origEmissiveIntensity;
+					if (entry.isIbizaRearTriangle && std.emissiveMap !== entry.origEmissiveMap) {
+						std.emissiveMap = entry.origEmissiveMap;
+						std.needsUpdate = true;
+					}
 				}
 			}
 			else {
@@ -54285,6 +54360,10 @@ function createCarLightsController(wrapper) {
 					entry.material.color.lerpColors(entry.origColor, warningActive ? warningLightColor : activeBrakeColor, currentBrakeLevel * .9);
 					if (entry.isStandard) {
 						const std = entry.material;
+						if (entry.isIbizaRearTriangle && std.emissiveMap) {
+							std.emissiveMap = null;
+							std.needsUpdate = true;
+						}
 						std.emissive.lerpColors(entry.origEmissive, warningActive ? warningLightColor : activeBrakeEmissive, currentBrakeLevel);
 						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, targetEmissiveStrength, currentBrakeLevel);
 					}

@@ -1,4 +1,11 @@
-# SEAT v1.0.109
+# SEAT v1.0.110
+
+- Keeps the front triangle LEDs white while stationary, brightens them while moving, reduces their halo, and adds a softer fill inside the Ibiza's front triangles.
+- Uses the Ibiza model's rear triangle material for red braking and orange warning flashes instead of illuminating other rear-light materials.
+
+Check the effects on the head unit; other GLBs may use different geometry and materials. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.109
 
 - Replaces the needle-tip dot with a soft needle-colored glow along the inner gauge rim that follows the speed needle.
 - Makes the ambient door, dashboard and floor colors more visible in both layouts, especially at lower brightness, without changing physical-light commands.
