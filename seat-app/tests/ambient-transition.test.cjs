@@ -17,7 +17,7 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes('assets.open("ambient-base-day.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
-  interior.includes("if (dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
+  interior.includes("if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
   interior.includes("canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)") &&
   activity.includes("preview.setSplitArtwork(full == false)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
@@ -25,24 +25,32 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
 assert(interior.includes("moveTo(155f, 600f); lineTo(193f, 600f)") &&
   interior.includes("moveTo(320f, 306f); lineTo(374f, 306f)") &&
   interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
-  interior.includes("canvas.clipPath(neutralFullLightArea)"),
+  interior.includes("canvas.clipPath(fullConsoleRecess)") &&
+  interior.includes("canvas.clipOutPath(fullGearKnob)") &&
+  interior.includes("drawReflection(canvas, 857f, 545f, 75f, 40f)"),
   "each left dashboard strip sits below its vent and full-screen glow avoids foreground objects");
-assert(interior.includes("canvas.clipPath(neutralLightArea)") &&
-  interior.includes("setSaturation(0f)") &&
+assert(interior.includes("setSaturation(0f)") &&
   interior.includes("if (zone == 0)") &&
   interior.includes("canvas.clipOutPath(splitSteeringWheel)") &&
   interior.includes("canvas.clipOutPath(splitGearKnob)") &&
   !interior.includes("floorLights"),
-  "artwork neutralizes baked red strips and floor/console glow stays off the wheel and gear");
+  "floor/console glow stays off the wheel and gear");
 assert(interior.includes("reflectionPaint.shader = floorReflection") &&
   interior.includes("intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT)") &&
   interior.includes("intensities[zone] * breathingFactor") &&
   interior.includes("AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)"),
   "floor reflections follow zone intensity");
-assert(interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
-  interior.includes("paint.colorFilter = neutralPaint.colorFilter") &&
-  interior.indexOf("canvas.clipPath(neutralSplitLightArea)") < interior.indexOf("for (zone in 0..1)", interior.indexOf("canvas.clipPath(neutralSplitLightArea)")),
-  "baked strip colors are neutralized before live lighting and in mirrored margins");
+assert(interior.includes("addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.CW)") &&
+  interior.includes("drawFootwellWash(canvas, 550f, 535f, 300f, 240f)") &&
+  interior.includes("drawFootwellWash(canvas, 1130f, 535f, 330f, 240f)"),
+  "full-screen floor wash reaches across both footwells while protecting the steering wheel");
+assert(!interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
+  !interior.includes("canvas.clipPath(neutralFullLightArea)") &&
+  interior.includes("paint.colorFilter = neutralPaint.colorFilter"),
+  "artwork retains its dashboard colors while mirrored margins remain neutral");
+assert(interior.includes("moveTo(0f, 452f); cubicTo(90f, 418f, 180f, 380f, 267f, 355f)") &&
+  interior.includes("moveTo(1402f, 355f); cubicTo(1492f, 380f, 1582f, 418f, 1672f, 452f)"),
+  "full-screen door lights follow the existing trim rather than a parallel line");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
