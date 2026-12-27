@@ -28,7 +28,7 @@ assert(activity.includes("colorTrack.setSize(0, dp(if (isFull) 12 else 6))") &&
   "only full screen enlarges the hue slider");
 assert(activity.includes("Gravity.BOTTOM or Gravity.START") && !activity.includes("visibility = View.GONE"), "settings remain visible at bottom left");
 assert(activity.includes("background = glassBackground(4)") && activity.includes("colorPresets.chunked(7)"), "bottom bar groups swatches into compact rows");
-assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, warningSwitch, breathingSwitch).forEach") &&
+assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallpaperSync, musicSync, warningSwitch, breathingSwitch).forEach") &&
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&

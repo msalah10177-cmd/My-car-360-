@@ -52731,277 +52731,6 @@ var MeshoptDecoder = (function() {
 		}
 	};
 })();
-// src/utils/proceduralModels.ts
-/**
-* Creates an ultra-lightweight, high-detail procedural automotive model.
-* 100% zero-network, zero-404, runs at high FPS even on 1.6 GHz low-power processors.
-* Built with composite Three.js groups, PBR physical materials, and grounded bottom pivot.
-*/
-function createProceduralCoupe() {
-	const carGroup = new Group();
-	carGroup.name = "Cyber_GT_Coupe";
-	const chassisGeom = new BoxGeometry(2.1, .42, 4.4);
-	const bodyMaterial = new MeshStandardMaterial({
-		color: 1119781,
-		metalness: .85,
-		roughness: .2
-	});
-	const chassis = new Mesh(chassisGeom, bodyMaterial);
-	chassis.position.y = .46;
-	carGroup.add(chassis);
-	const hood = new Mesh(new BoxGeometry(1.98, .22, 1.4), bodyMaterial);
-	hood.position.set(0, .62, 1.25);
-	hood.rotation.x = .08;
-	carGroup.add(hood);
-	const splitterGeom = new BoxGeometry(2.14, .08, .5);
-	const carbonMaterial = new MeshStandardMaterial({
-		color: 1315862,
-		metalness: .3,
-		roughness: .7
-	});
-	const splitter = new Mesh(splitterGeom, carbonMaterial);
-	splitter.position.set(0, .24, 2.15);
-	carGroup.add(splitter);
-	const cabinGeom = new BoxGeometry(1.65, .52, 2.1);
-	const glassMaterial = new MeshStandardMaterial({
-		name: "cabin_glass",
-		color: 197381,
-		metalness: .12,
-		roughness: .05,
-		transparent: false,
-		opacity: 1,
-		depthWrite: true,
-		side: 2
-	});
-	glassMaterial.userData.transparencyRole = "glass";
-	glassMaterial.userData.isTintedWindowGlass = true;
-	const cabin = new Mesh(cabinGeom, glassMaterial);
-	cabin.name = "cabin_glass_canopy";
-	cabin.renderOrder = 3;
-	cabin.position.set(0, .88, -.2);
-	carGroup.add(cabin);
-	const roof = new Mesh(new BoxGeometry(1.5, .06, 1.4), bodyMaterial);
-	roof.position.set(0, 1.15, -.25);
-	carGroup.add(roof);
-	const spoilerWing = new Mesh(new BoxGeometry(2, .06, .38), carbonMaterial);
-	spoilerWing.position.set(0, .98, -2.05);
-	const leftStand = new Mesh(new BoxGeometry(.08, .32, .12), carbonMaterial);
-	leftStand.position.set(-.65, .82, -2.05);
-	const rightStand = leftStand.clone();
-	rightStand.position.x = .65;
-	carGroup.add(spoilerWing, leftStand, rightStand);
-	const diffuser = new Mesh(new BoxGeometry(1.85, .16, .3), carbonMaterial);
-	diffuser.position.set(0, .32, -2.15);
-	carGroup.add(diffuser);
-	const leftExhaust = new Mesh(new CylinderGeometry(.08, .08, .22, 16), new MeshStandardMaterial({
-		color: 13948120,
-		metalness: .95,
-		roughness: .15
-	}));
-	leftExhaust.rotation.x = Math.PI / 2;
-	leftExhaust.position.set(-.5, .32, -2.25);
-	const rightExhaust = leftExhaust.clone();
-	rightExhaust.position.x = .5;
-	carGroup.add(leftExhaust, rightExhaust);
-	const leftHeadlight = new Mesh(new BoxGeometry(.42, .1, .15), new MeshStandardMaterial({
-		color: 14742270,
-		emissive: 9684477,
-		emissiveIntensity: 2.2,
-		roughness: .1
-	}));
-	leftHeadlight.position.set(-.75, .54, 2.15);
-	leftHeadlight.rotation.y = -.15;
-	const rightHeadlight = leftHeadlight.clone();
-	rightHeadlight.position.x = .75;
-	rightHeadlight.rotation.y = .15;
-	carGroup.add(leftHeadlight, rightHeadlight);
-	const tailLight = new Mesh(new BoxGeometry(1.82, .08, .1), new MeshStandardMaterial({
-		color: 15680580,
-		emissive: 14427686,
-		emissiveIntensity: 2.4,
-		roughness: .2
-	}));
-	tailLight.position.set(0, .62, -2.16);
-	carGroup.add(tailLight);
-	const tireGeom = new CylinderGeometry(.38, .38, .28, 24);
-	const tireMat = new MeshStandardMaterial({
-		color: 1579035,
-		roughness: .85,
-		metalness: .1
-	});
-	const rimGeom = new CylinderGeometry(.25, .25, .285, 16);
-	const rimMat = new MeshStandardMaterial({
-		color: 2565930,
-		metalness: .85,
-		roughness: .2
-	});
-	const spokeGeom = new BoxGeometry(.295, .46, .045);
-	const spokeMat = new MeshStandardMaterial({
-		color: 13948120,
-		metalness: .92,
-		roughness: .15
-	});
-	const caliperGeom = new BoxGeometry(.06, .16, .12);
-	const caliperMat = new MeshStandardMaterial({
-		color: 15680580,
-		metalness: .4,
-		roughness: .3
-	});
-	function createWheel(cornerName) {
-		const wheelGroup = new Group();
-		wheelGroup.name = `wheel_assembly_${cornerName}`;
-		const tire = new Mesh(tireGeom, tireMat);
-		tire.name = `wheel_tire_${cornerName}`;
-		tire.rotation.z = Math.PI / 2;
-		const rim = new Mesh(rimGeom, rimMat);
-		rim.name = `wheel_rim_${cornerName}`;
-		rim.rotation.z = Math.PI / 2;
-		wheelGroup.add(tire, rim);
-		for (let i = 0; i < 5; i++) {
-			const spoke = new Mesh(spokeGeom, spokeMat);
-			spoke.name = `wheel_spoke_${cornerName}_${i}`;
-			spoke.rotation.x = i * Math.PI / 5;
-			wheelGroup.add(spoke);
-		}
-		const caliper = new Mesh(caliperGeom, caliperMat);
-		caliper.name = `brake_caliper_${cornerName}`;
-		caliper.position.set(0, .12, 0);
-		wheelGroup.add(caliper);
-		return wheelGroup;
-	}
-	[
-		[
-			-1.02,
-			.38,
-			1.35,
-			"FL"
-		],
-		[
-			1.02,
-			.38,
-			1.35,
-			"FR"
-		],
-		[
-			-1.02,
-			.38,
-			-1.35,
-			"RL"
-		],
-		[
-			1.02,
-			.38,
-			-1.35,
-			"RR"
-		]
-	].forEach(([x, y, z, corner]) => {
-		const wheel = createWheel(corner);
-		wheel.position.set(x, y, z);
-		carGroup.add(wheel);
-	});
-	carGroup.position.set(0, 0, 0);
-	return carGroup;
-}
-/**
-* Creates an ultra-lightweight Formula concept racer
-*/
-function createProceduralRacer() {
-	const racer = new Group();
-	racer.name = "Formula_Concept";
-	const bodyMat = new MeshStandardMaterial({
-		color: 14427686,
-		metalness: .7,
-		roughness: .25
-	});
-	const carbonMat = new MeshStandardMaterial({
-		color: 1118999,
-		roughness: .6,
-		metalness: .4
-	});
-	const nose = new Mesh(new ConeGeometry(.45, 2.2, 16), bodyMat);
-	nose.rotation.x = Math.PI / 2;
-	nose.position.set(0, .42, 1.2);
-	racer.add(nose);
-	const mainTub = new Mesh(new BoxGeometry(.9, .45, 2.2), bodyMat);
-	mainTub.position.set(0, .45, -.4);
-	racer.add(mainTub);
-	const frontWing = new Mesh(new BoxGeometry(2.3, .05, .45), carbonMat);
-	frontWing.position.set(0, .18, 2.2);
-	racer.add(frontWing);
-	const rearWing = new Mesh(new BoxGeometry(1.8, .06, .5), carbonMat);
-	rearWing.position.set(0, .88, -1.65);
-	const strutL = new Mesh(new BoxGeometry(.06, .4, .1), carbonMat);
-	strutL.position.set(-.4, .68, -1.65);
-	const strutR = strutL.clone();
-	strutR.position.x = .4;
-	racer.add(rearWing, strutL, strutR);
-	const halo = new Mesh(new TorusGeometry(.32, .04, 8, 24, Math.PI), carbonMat);
-	halo.rotation.x = Math.PI / 2.2;
-	halo.position.set(0, .72, -.1);
-	racer.add(halo);
-	const tireGeom = new CylinderGeometry(.42, .42, .38, 24);
-	const tireMat = new MeshStandardMaterial({
-		color: 1513239,
-		roughness: .9
-	});
-	const rimGeom = new CylinderGeometry(.24, .24, .385, 16);
-	const rimMat = new MeshStandardMaterial({
-		color: 2565930,
-		metalness: .8,
-		roughness: .2
-	});
-	const spokeGeom = new BoxGeometry(.395, .44, .05);
-	const spokeMat = new MeshStandardMaterial({
-		color: 15000807,
-		metalness: .9,
-		roughness: .15
-	});
-	[
-		[
-			-1.08,
-			.42,
-			1.3,
-			"FL"
-		],
-		[
-			1.08,
-			.42,
-			1.3,
-			"FR"
-		],
-		[
-			-1.08,
-			.42,
-			-1.3,
-			"RL"
-		],
-		[
-			1.08,
-			.42,
-			-1.3,
-			"RR"
-		]
-	].forEach(([x, y, z, corner]) => {
-		const w = new Group();
-		w.name = `wheel_assembly_${corner}`;
-		const t = new Mesh(tireGeom, tireMat);
-		t.name = `wheel_tire_${corner}`;
-		t.rotation.z = Math.PI / 2;
-		const r = new Mesh(rimGeom, rimMat);
-		r.name = `wheel_rim_${corner}`;
-		r.rotation.z = Math.PI / 2;
-		w.add(t, r);
-		for (let i = 0; i < 4; i++) {
-			const spoke = new Mesh(spokeGeom, spokeMat);
-			spoke.name = `wheel_spoke_${corner}_${i}`;
-			spoke.rotation.x = i * Math.PI / 4;
-			w.add(spoke);
-		}
-		w.position.set(x, y, z);
-		racer.add(w);
-	});
-	return racer;
-}
 /**
 * Procedural Contact Shadow Ground Disc:
 * Creates a soft radial shadow grounded directly underneath any car/model.
@@ -56262,20 +55991,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			if (holdMs > 16) welcomeTimeoutRef.current = window.setTimeout(triggerIntro, holdMs);
 			else triggerIntro();
 		};
-		const loadProceduralModel = (type) => {
-			if (onLoadStatusChange) onLoadStatusChange(true, "Welcome");
-			const model = type === "cyber_coupe" ? createProceduralCoupe() : createProceduralRacer();
-			normalizeAndCenterModel(model, 3.8);
-			applyModelQualitySettings(model, graphicsQualityRef.current);
-			const wrapper = new Group();
-			wrapper.add(model);
-			wheelControllerRef.current = createWheelSpinController(wrapper);
-			carLightsControllerRef.current = createCarLightsController(wrapper);
-			carMaintenanceControllerRef.current = createCarMaintenanceAlertController(wrapper);
-			scene.add(wrapper);
-			currentModelGroupRef.current = wrapper;
-			startWelcomeDriveInScene(wrapper);
-		};
 		let isCancelled = false;
 		if (activeModelType === "custom_glb") {
 			if (customGlbBuffer) {
@@ -56316,8 +56031,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					}
 				}
 			}
-		} else if (activeModelType === "formula_racer") loadProceduralModel("formula_racer");
-		else if (activeModelType === "cyber_coupe") loadProceduralModel("cyber_coupe");
+		}
 		return () => {
 			isCancelled = true;
 			if (welcomeTimeoutRef.current !== null) {
@@ -59901,15 +59615,18 @@ async function saveGLBModel(name, buffer, size) {
 			size,
 			timestamp: Date.now()
 		};
-		const request = store.put(record);
-		request.onsuccess = () => {
-			resolve();
-		};
-		request.onerror = () => {
-			reject(request.error || /* @__PURE__ */ new Error("Failed to save GLB file"));
-		};
+		store.put(record);
 		tx.oncomplete = () => {
 			db.close();
+			resolve();
+		};
+		tx.onabort = () => {
+			db.close();
+			reject(tx.error || new Error("Failed to save GLB file"));
+		};
+		tx.onerror = () => {
+			db.close();
+			reject(tx.error || new Error("Failed to save GLB file"));
 		};
 	});
 }
@@ -59941,47 +59658,19 @@ async function deleteStoredGLBModel() {
 	const db = await getDatabase();
 	return new Promise((resolve, reject) => {
 		const tx = db.transaction(STORE_NAME, "readwrite");
-		const request = tx.objectStore(STORE_NAME).delete(CURRENT_MODEL_KEY);
-		request.onsuccess = () => {
-			resolve();
-		};
-		request.onerror = () => {
-			reject(request.error || /* @__PURE__ */ new Error("Failed to delete GLB file"));
-		};
+		tx.objectStore(STORE_NAME).delete(CURRENT_MODEL_KEY);
 		tx.oncomplete = () => {
 			db.close();
+			resolve();
 		};
-	});
-}
-async function removeSavedSample(record) {
-	const known = {
-		"GT_Sports_Coupe.glb": "b655fae1883840c6f3a4821726e71cf433fcac44b689d4d49b8b7bb3540a493f",
-		"Formula_Concept.glb": "8d47d03466e37ea9afc66ca8e00b961f3f0003c37c726ae8796e622e85a8ce84",
-		"ibiza_plates_IBIZA.glb": "4cf2f7a17a0be0d16bac29aa47f4475fd29bb01cc2b3a1688000700b0e2cd4e0"
-	};
-	if (!record?.buffer || !known[record.name]) return record;
-	const digest = await crypto.subtle.digest("SHA-256", record.buffer);
-	const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	if (hex !== known[record.name]) return record;
-	const db = await getDatabase();
-	return new Promise((resolve, reject) => {
-		const tx = db.transaction(STORE_NAME, "readwrite");
-		const store = tx.objectStore(STORE_NAME);
-		const request = store.get(CURRENT_MODEL_KEY);
-		let result = record;
-		request.onsuccess = () => {
-			const current = request.result;
-			result = current;
-			if (current?.name !== record.name || current.timestamp !== record.timestamp || !current.buffer || current.buffer.byteLength !== record.buffer.byteLength) return;
-			const original = new Uint8Array(record.buffer);
-			const latest = new Uint8Array(current.buffer);
-			if (!original.every((byte, index) => byte === latest[index])) return;
-			store.delete(CURRENT_MODEL_KEY);
-			result = null;
+		tx.onabort = () => {
+			db.close();
+			reject(tx.error || new Error("Failed to delete GLB file"));
 		};
-		tx.oncomplete = () => { db.close(); resolve(result); };
-		tx.onerror = () => { db.close(); reject(tx.error || new Error("Unable to remove saved sample")); };
-		tx.onabort = () => { db.close(); reject(tx.error || new Error("Sample removal was interrupted")); };
+		tx.onerror = () => {
+			db.close();
+			reject(tx.error || new Error("Failed to delete GLB file"));
+		};
 	});
 }
 // src/components/SeatEmblem.tsx
@@ -60427,15 +60116,7 @@ function App() {
 		let isMounted = true;
 		async function loadPersistentModel() {
 			try {
-				let stored = await getStoredGLBModel();
-				if (!isMounted) return;
-				try {
-					stored = await removeSavedSample(stored);
-				} catch (error) {
-					console.error("Could not verify or remove saved sample:", error);
-					if (isMounted) showToast("Could not remove a saved sample; your model was kept", "error");
-					stored = await getStoredGLBModel();
-				}
+				const stored = await getStoredGLBModel();
 				if (!isMounted) return;
 				if (stored?.buffer) {
 					setStoredModelName(stored.name);
@@ -60604,7 +60285,8 @@ function App() {
 			setCustomGlbBuffer(buffer);
 			setActiveModelType("custom_glb");
 			showToast(`Saved ${file.name}`, "success");
-		} catch {
+		} catch (error) {
+			console.error("Could not save model to storage:", error);
 			setLoading(false);
 			showToast("Could not save model to storage", "error");
 		}
@@ -60619,6 +60301,7 @@ function App() {
 			showToast("Vehicle removed", "info");
 		} catch (err) {
 			console.error("Failed to clear model:", err);
+			showToast("Could not remove vehicle from storage", "error");
 		}
 	};
 	const handleToggleUI = (0, import_react.useCallback)(() => {
@@ -60774,6 +60457,7 @@ function App() {
 						handleUploadGLB(e.target.files[0]);
 						setShowModelPickerModal(false);
 					}
+					e.target.value = "";
 				}
 			}),
 			!customGlbBuffer && activeModelType === "custom_glb" && !loading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -60962,46 +60646,6 @@ function App() {
 								className: "text-[10px] text-zinc-400",
 								children: "Upload .glb or .gltf 3D vehicle"
 							})] })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "grid grid-cols-2 gap-2 pt-1",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => {
-										setShowModelPickerModal(false);
-										setActiveModelType("cyber_coupe");
-									},
-									className: "flex items-center space-x-2 p-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-800 border border-white/10 text-left cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-amber-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Cyber Coupe"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "Procedural 3D"
-										})]
-									})]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: () => {
-										setShowModelPickerModal(false);
-										setActiveModelType("formula_racer");
-									},
-									className: "flex items-center space-x-2 p-2.5 rounded-xl bg-zinc-900/70 hover:bg-zinc-800 border border-white/10 text-left cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4 h-4 text-rose-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "truncate",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-semibold text-white truncate",
-											children: "Formula Racer"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-zinc-400 truncate",
-											children: "Procedural 3D"
-										})]
-									})]
-								})
-							]
 						})]
 					})]
 				})
