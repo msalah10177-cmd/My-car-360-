@@ -33,6 +33,10 @@ assert(interior.includes("reflectionPaint.shader = if (zone == 0) doorReflection
   interior.includes("if (zone == 1) {\n                    paint.alpha = (paint.alpha * .65f).toInt()") &&
   interior.includes("intensities[zone] * breathingFactor"),
   "floor reflections are brighter in both layouts and still follow zone intensity");
+assert(interior.includes("canvas.clipOutRect(bounds.left, pocketTop, floor.left, pocketBottom)") &&
+  interior.includes("canvas.clipOutRect(floor.right, pocketTop, bounds.right, pocketBottom)") &&
+  interior.includes("canvas.clipOutRect(floor)") && interior.includes("else canvas.clipRect(floor)"),
+  "full-screen door-pocket glows are excluded without hiding the footwell lights");
 const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
 assert.strictEqual(splitImage.readUInt32BE(16), 1024);
 assert.strictEqual(splitImage.readUInt32BE(20), 1536);
