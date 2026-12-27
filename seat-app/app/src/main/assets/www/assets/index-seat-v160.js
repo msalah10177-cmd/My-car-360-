@@ -59880,7 +59880,7 @@ function getAmbientWallpaperTheme(color, hour) {
 		hue < 70 ? "hero" : hue < 165 ? "green" :
 		hue < 205 ? "teal" : hue < 255 ? "blue" : "purple";
 	const day = hour >= 7 && hour < 17;
-	return { id: `ios27_${family}_${day ? "light" : "dark"}`, day };
+	return { id: `ios27_${family}_${day || family === "hero" ? "light" : "dark"}`, day };
 }
 function useDismissedAnimation(key, conditionCleared) {
 	const [dismissed, setDismissed] = (0, import_react.useState)(() => safeStorageGet(key) === "true");
