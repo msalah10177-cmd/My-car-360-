@@ -64,11 +64,13 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val neutralPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
     }
-    private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(0f, 0f, 1f,
-            intArrayOf(0xB0FFFFFF.toInt(), 0x40FFFFFF, Color.TRANSPARENT),
-            floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
-    }
+    private val doorReflection = RadialGradient(0f, 0f, 1f,
+        intArrayOf(0xB0FFFFFF.toInt(), 0x40FFFFFF, Color.TRANSPARENT),
+        floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
+    private val floorReflection = RadialGradient(0f, 0f, 1f,
+        intArrayOf(0xF0FFFFFF.toInt(), 0xA0FFFFFF.toInt(), Color.TRANSPARENT),
+        floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
+    private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
     private var animator: ValueAnimator? = null
@@ -192,6 +194,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 paint.colorFilter = PorterDuffColorFilter(if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK, PorterDuff.Mode.SRC_IN)
                 paint.alpha = (warningChannel?.let { it * .5f } ?: (intensities[zone] * 255 * breathingFactor)).toInt().coerceIn(0, 255)
                 canvas.drawBitmap(mask, null, bounds, paint)
+                if (zone == 1) {
+                    paint.alpha = (paint.alpha * .65f).toInt()
+                    canvas.drawBitmap(mask, null, bounds, paint)
+                }
                 canvas.restore()
             }
             paint.colorFilter = null
@@ -210,6 +216,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         for (zone in 0..1) {
             val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
             val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
+            reflectionPaint.shader = if (zone == 0) doorReflection else floorReflection
             reflectionPaint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
             reflectionPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
             if (zone == 0) {
