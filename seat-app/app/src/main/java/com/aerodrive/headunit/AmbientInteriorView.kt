@@ -47,37 +47,18 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         moveTo(434f, 600f); cubicTo(580f, 600f, 740f, 600f, 884f, 600f)
         moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
     }
-    private val bakedLights = Path().apply {
-        moveTo(0f, 690f); cubicTo(35f, 675f, 75f, 659f, 104f, 650f)
-        moveTo(612f, 653f); cubicTo(700f, 641f, 800f, 634f, 885f, 625f)
-        moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
-    }
-    private val neutralLightArea = Path().also {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 28f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-        }.getFillPath(bakedLights, it)
-    }
-    private val neutralSplitLightArea = Path().apply {
-        moveTo(0f, 630f); lineTo(115f, 610f); lineTo(160f, 645f); lineTo(160f, 770f); lineTo(0f, 820f); close()
-        moveTo(880f, 610f); lineTo(1024f, 635f); lineTo(1024f, 820f); lineTo(875f, 770f); lineTo(865f, 645f); close()
-        moveTo(600f, 610f); lineTo(895f, 600f); lineTo(900f, 675f); lineTo(600f, 675f); close()
-        addRect(140f, 585f, 185f, 635f, Path.Direction.CW)
-    }
     private val fullLights = Path().apply {
-        moveTo(0f, 420f); cubicTo(90f, 389f, 180f, 365f, 270f, 347f)
+        moveTo(0f, 452f); cubicTo(90f, 418f, 180f, 380f, 267f, 355f)
         moveTo(320f, 306f); lineTo(374f, 306f)
         moveTo(728f, 307f); cubicTo(940f, 307f, 1150f, 304f, 1345f, 302f)
-        moveTo(1402f, 347f); cubicTo(1490f, 365f, 1580f, 389f, 1672f, 420f)
+        moveTo(1402f, 355f); cubicTo(1492f, 380f, 1582f, 418f, 1672f, 452f)
     }
-    private val neutralFullLightArea = Path().apply {
-        moveTo(0f, 360f); lineTo(285f, 300f); lineTo(300f, 375f); lineTo(0f, 500f); close()
-        moveTo(1387f, 300f); lineTo(1672f, 360f); lineTo(1672f, 500f); lineTo(1372f, 375f); close()
-        addRect(310f, 292f, 370f, 345f, Path.Direction.CW)
-        addRect(725f, 286f, 1360f, 355f, Path.Direction.CW)
+    private val fullConsoleRecess = Path().apply {
+        moveTo(777f, 523f); lineTo(937f, 523f); lineTo(934f, 578f)
+        cubicTo(920f, 589f, 895f, 593f, 857f, 593f)
+        cubicTo(820f, 593f, 795f, 589f, 780f, 578f); close()
     }
+    private val fullGearKnob = Path().apply { addOval(RectF(838f, 526f, 884f, 612f), Path.Direction.CW) }
     private val fullFootwellForeground = Path().apply {
         addRect(0f, 650f, 1672f, 941f, Path.Direction.CW)
         addRect(755f, 505f, 955f, 941f, Path.Direction.CW)
@@ -223,22 +204,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
         canvas.scale(bounds.width() / base.width, bounds.height() / base.height)
-        if (isSplitArtwork) {
-            if (dayMode) canvas.drawPath(windshield, windshieldPaint)
-            canvas.save()
-            canvas.clipPath(neutralLightArea)
-            canvas.drawBitmap(base, 0f, 0f, neutralPaint)
-            canvas.restore()
-            canvas.save()
-            canvas.clipPath(neutralSplitLightArea)
-            canvas.drawBitmap(base, 0f, 0f, neutralPaint)
-            canvas.restore()
-        } else {
-            canvas.save()
-            canvas.clipPath(neutralFullLightArea)
-            canvas.drawBitmap(base, 0f, 0f, neutralPaint)
-            canvas.restore()
-        }
+        if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)
         for (zone in 0..1) {
             val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
             val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK
@@ -268,10 +234,15 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                     drawFootwellWash(canvas, 345f, 778f, 135f, 115f)
                     drawFootwellWash(canvas, 695f, 765f, 145f, 125f)
                 } else {
+                    canvas.save()
+                    canvas.clipPath(fullConsoleRecess)
+                    canvas.clipOutPath(fullGearKnob)
+                    drawReflection(canvas, 857f, 545f, 75f, 40f)
+                    canvas.restore()
                     canvas.clipOutPath(fullFootwellForeground)
                     reflectionPaint.shader = footwellWash
-                    drawFootwellWash(canvas, 590f, 555f, 190f, 145f)
-                    drawFootwellWash(canvas, 1100f, 555f, 190f, 145f)
+                    drawFootwellWash(canvas, 550f, 535f, 300f, 240f)
+                    drawFootwellWash(canvas, 1130f, 535f, 330f, 240f)
                 }
                 canvas.restore()
             }
