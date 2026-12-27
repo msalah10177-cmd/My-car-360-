@@ -41,7 +41,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
     private val doorLights = Path().apply {
         moveTo(0f, 618f); cubicTo(34f, 597f, 69f, 577f, 99f, 561f)
-        moveTo(174f, 464f); lineTo(280f, 464f)
+        moveTo(188f, 464f); lineTo(280f, 464f)
         moveTo(617f, 463f); lineTo(1024f, 461f)
     }
     private val fullLights = Path().apply {
@@ -69,9 +69,9 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     // Floor glow is clipped out of these so it never washes over the wheel or gear knob (artwork pixels).
     private val splitSteeringWheel = Path().apply { addOval(RectF(240f, 337f, 625f, 728f), Path.Direction.CW) }
     private val splitWheelGap = Path().apply {
-        moveTo(282f, 479f); lineTo(292f, 478f); lineTo(302f, 492f); lineTo(278f, 492f); close()
+        addRect(303f, 461f, 307f, 467f, Path.Direction.CW)
     }
-    private val splitWheelGapLight = Path().apply { moveTo(284f, 483f); lineTo(297f, 486f) }
+    private val splitWheelGapLight = Path().apply { moveTo(303f, 464f); lineTo(306f, 464f) }
     private val splitGearKnob = Path().apply { addOval(RectF(727f, 710f, 782f, 802f), Path.Direction.CW) }
     // Seats and console sit in front of the footwells, so the footwell wash is clipped behind them.
     private val footwellForeground = Path().apply {
@@ -225,7 +225,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 // The wheel mask covers the opening too; expose only the small dashboard gap.
                 canvas.save()
                 canvas.clipPath(if (isSplitArtwork) splitWheelGap else fullWheelGap)
-                drawStrip(canvas, if (isSplitArtwork) splitWheelGapLight else fullWheelGapLight, color, visibleIntensity)
+                drawStrip(canvas, if (isSplitArtwork) splitWheelGapLight else fullWheelGapLight, color, visibleIntensity,
+                    if (isSplitArtwork) .4f else 1f)
                 canvas.restore()
             } else {
                 canvas.save()
@@ -254,15 +255,15 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         canvas.restore()
     }
 
-    private fun drawStrip(canvas: Canvas, path: Path, color: Int, intensity: Float) {
+    private fun drawStrip(canvas: Canvas, path: Path, color: Int, intensity: Float, widthScale: Float = 1f) {
         lightPaint.color = color
-        lightPaint.strokeWidth = 24f
+        lightPaint.strokeWidth = 24f * widthScale
         lightPaint.alpha = (intensity * 45).toInt().coerceIn(0, 255)
         canvas.drawPath(path, lightPaint)
-        lightPaint.strokeWidth = 10f
+        lightPaint.strokeWidth = 10f * widthScale
         lightPaint.alpha = (intensity * 135).toInt().coerceIn(0, 255)
         canvas.drawPath(path, lightPaint)
-        lightPaint.strokeWidth = 5f
+        lightPaint.strokeWidth = 5f * widthScale
         lightPaint.alpha = (intensity * 255).toInt().coerceIn(0, 255)
         canvas.drawPath(path, lightPaint)
     }
