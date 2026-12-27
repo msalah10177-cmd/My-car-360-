@@ -1,5 +1,5 @@
-// SEAT - Production Offline Service Worker (v119)
-const CACHE_NAME = 'aerodrive-3d-offline-v119';
+// SEAT - Production Offline Service Worker (v120)
+const CACHE_NAME = 'aerodrive-3d-offline-v120';
 
 const CORE_ASSETS = [
   '/api/kiosk',
@@ -17,8 +17,6 @@ const CORE_ASSETS = [
 ];
 
 const MODEL_ASSETS = [
-  '/models/gt_sports_coupe.glb',
-  '/models/formula_concept.glb',
   '/wallpapers/ios27/WallpaperHero-Dark.jpg',
   '/wallpapers/ios27/WallpaperHero-Light.jpg',
   '/wallpapers/ios27/WallpaperRed-Dark.jpg',

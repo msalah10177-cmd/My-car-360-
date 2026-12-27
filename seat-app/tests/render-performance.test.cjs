@@ -6,6 +6,10 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 assert(!source.includes("aerodrive_limit_fps_30"));
 assert(!source.includes("30 FPS Limit"));
+assert(source.includes('const handleModelError = (0, import_react.useCallback)((message) => showToast(message, "error"), [showToast])'));
+assert(source.includes("onModelError: handleModelError"));
+assert(!source.includes("FPS HUD"));
+assert(!source.includes("Demo Sim"));
 
 const helperStart = source.indexOf("function hasOpenDoor(");
 const helperEnd = source.indexOf("\n/**", helperStart);

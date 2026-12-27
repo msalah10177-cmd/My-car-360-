@@ -1,4 +1,11 @@
-# SEAT v1.0.100
+# SEAT v1.0.101
+
+- Removes bundled sample GLBs and clears saved models only when their name and contents match known samples. Other uploaded models are kept. The slowest rotation is the default for new installs; existing preferences remain.
+- Avoids unnecessary 3D canvas updates and removes the FPS HUD and simulated GPS diagnostic. Graphics quality is unchanged. An empty model store opens without an error; genuine storage errors remain visible.
+
+Check all modes, uploaded models, rotation and smoothness on the head unit. Actual CPU/GPU load and FPS are not measured or guaranteed. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.100
 
 - Removes the bundled Ibiza GLB and its automatic loading. Previously saved vehicles remain available; tap the logo to select a local vehicle or sample when none is saved.
 - Makes the sport-gauge needle black in day mode, shows a fuel icon with remaining kilometres, and separates the moving needle from the static face to reduce repaint work.
