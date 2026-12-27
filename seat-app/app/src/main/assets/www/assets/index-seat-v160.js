@@ -54178,6 +54178,7 @@ function createCarLightsController(wrapper) {
 				frontDrlOverlayLayers.push({
 					mesh: overlayMesh,
 					material: mat,
+					originalColor: mat.color.clone(),
 					maxOpacity
 				});
 			};
@@ -54194,21 +54195,27 @@ function createCarLightsController(wrapper) {
 	wrapper.updateMatrixWorld(true);
 	let currentFrontLevel = 0;
 	let currentBrakeLevel = 0;
+	let previousWarningActive = false;
 	const activeHeadlightColor = new Color(1, 1, 1);
 	const activeHeadlightBasicHdrColor = new Color(3.5, 3.5, 3.5);
 	const activeHeadlightEmissive = new Color(1, 1, 1);
 	const activeBrakeColor = new Color(16716830);
 	const activeBrakeEmissive = new Color(16713746);
+	const warningLightColor = new Color(0xff6000);
+	const warningLightHdrColor = new Color(3.5, 1.3, 0);
 	return {
-		update(speedKmh, isDayMode, isBraking, deltaSeconds) {
-			const targetFront = !isDayMode && speedKmh > .5 ? 1 : 0;
-			const targetBrake = isBraking ? 1 : 0;
+		update(speedKmh, isDayMode, isBraking, deltaSeconds, warningActive = false, elapsedSeconds = 0) {
+			const warningChanged = warningActive !== previousWarningActive;
+			previousWarningActive = warningActive;
+			const warningOn = Math.floor(elapsedSeconds * 2) % 2 === 0;
+			const targetFront = warningActive ? Number(warningOn) : !isDayMode && speedKmh > .5 ? 1 : 0;
+			const targetBrake = warningActive ? Number(warningOn) : isBraking ? 1 : 0;
 			const frontDiff = Math.abs(targetFront - currentFrontLevel);
 			const brakeDiff = Math.abs(targetBrake - currentBrakeLevel);
-			if (frontDiff < .004 && brakeDiff < .004) {
+			if (frontDiff < .004 && brakeDiff < .004 && !warningChanged) {
 				currentFrontLevel = targetFront;
 				currentBrakeLevel = targetBrake;
-				return false;
+				return warningActive;
 			}
 			const frontRate = targetFront > currentFrontLevel ? 9 : 6;
 			const brakeRate = targetBrake > currentBrakeLevel ? 16 : 6.5;
@@ -54247,17 +54254,18 @@ function createCarLightsController(wrapper) {
 					}
 					if (entry.isStandard) {
 						const std = entry.material;
-						if (!entry.hasTextureMask) std.color.lerpColors(entry.origColor, activeHeadlightColor, currentFrontLevel);
-						std.emissive.lerpColors(entry.origEmissive, activeHeadlightEmissive, currentFrontLevel);
-						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, 22, currentFrontLevel);
+						if (!entry.hasTextureMask) std.color.lerpColors(entry.origColor, warningActive ? warningLightColor : activeHeadlightColor, currentFrontLevel);
+						std.emissive.lerpColors(entry.origEmissive, warningActive ? warningLightColor : activeHeadlightEmissive, currentFrontLevel);
+						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, warningActive ? 3.6 : 22, currentFrontLevel);
 						std.metalness = MathUtils.lerp(entry.origMetalness, 0, currentFrontLevel);
 						std.roughness = MathUtils.lerp(entry.origRoughness, .04, currentFrontLevel);
-					} else entry.material.color.lerpColors(entry.origColor, activeHeadlightBasicHdrColor, currentFrontLevel);
+					} else entry.material.color.lerpColors(entry.origColor, warningActive ? warningLightHdrColor : activeHeadlightBasicHdrColor, currentFrontLevel);
 				}
 				for (let i = 0; i < frontDrlOverlayLayers.length; i++) {
 					const layer = frontDrlOverlayLayers[i];
 					layer.mesh.visible = true;
 					layer.material.opacity = layer.maxOpacity * currentFrontLevel;
+					layer.material.color.copy(warningActive ? warningLightColor : layer.originalColor);
 				}
 			}
 			if (currentBrakeLevel <= .005) for (let i = 0; i < rearControlledMats.length; i++) {
@@ -54274,16 +54282,16 @@ function createCarLightsController(wrapper) {
 				const targetEmissiveStrength = isDayMode ? 3.6 : 2.9;
 				for (let i = 0; i < rearControlledMats.length; i++) {
 					const entry = rearControlledMats[i];
-					entry.material.color.lerpColors(entry.origColor, activeBrakeColor, currentBrakeLevel * .9);
+					entry.material.color.lerpColors(entry.origColor, warningActive ? warningLightColor : activeBrakeColor, currentBrakeLevel * .9);
 					if (entry.isStandard) {
 						const std = entry.material;
-						std.emissive.lerpColors(entry.origEmissive, activeBrakeEmissive, currentBrakeLevel);
+						std.emissive.lerpColors(entry.origEmissive, warningActive ? warningLightColor : activeBrakeEmissive, currentBrakeLevel);
 						std.emissiveIntensity = MathUtils.lerp(entry.origEmissiveIntensity, targetEmissiveStrength, currentBrakeLevel);
 					}
 					if (entry.isGlassCover) entry.material.opacity = MathUtils.lerp(entry.origOpacity, Math.max(entry.origOpacity, .86), currentBrakeLevel);
 				}
 			}
-			return Math.abs(targetFront - currentFrontLevel) >= .004 || Math.abs(targetBrake - currentBrakeLevel) >= .004;
+			return warningActive || Math.abs(targetFront - currentFrontLevel) >= .004 || Math.abs(targetBrake - currentBrakeLevel) >= .004;
 		},
 		dispose() {
 			for (const layer of frontDrlOverlayLayers) if (layer.mesh.parent) layer.mesh.parent.remove(layer.mesh);
@@ -55563,7 +55571,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				if (wheelControllerRef.current) wheelControllerRef.current.update(introSpeedKmh, delta);
 				if (carLightsControllerRef.current) {
 					const isIntroBraking = rawT > .48 && rawT < .96 && targetEndSpeedKmh < 55;
-					carLightsControllerRef.current.update(introSpeedKmh, isDayModeRef.current, isIntroBraking, delta);
+					carLightsControllerRef.current.update(introSpeedKmh, isDayModeRef.current, isIntroBraking, delta, lowFuelAlertRef.current || serviceAlertRef.current || hasOpenDoor(doorStatesRef.current), currentTime / 1e3);
 				}
 				if (appModeRef.current === "road" && roadEnvRef.current) roadEnvRef.current.update(introSpeedKmh, delta, currentTime / 1e3, null);
 				if (currentModelGroupRef.current) {
@@ -55603,7 +55611,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				const curSpeedKmh = speedUnitRef.current === "mph" ? curSpeed * 1.60934 : curSpeed;
 				const isBraking = currentTime < brakeHoldUntilRef.current;
 				if (carLightsControllerRef.current) {
-					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta) || isBraking) hasActiveAnimation = true;
+					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta, lowFuelAlertRef.current || serviceAlertRef.current || hasOpenDoor(doorStatesRef.current), currentTime / 1e3) || isBraking) hasActiveAnimation = true;
 				}
 				if (carMaintenanceControllerRef.current) {
 					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES)) hasActiveAnimation = true;
@@ -55757,7 +55765,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	(0, import_react.useEffect)(() => {
 		const curSpeedKmh = speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current;
 		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
-		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05);
+		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05, lowFuelAlert || serviceAlert || hasOpenDoor(doorStatesRef.current), nowMs / 1e3);
 		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
 		wakeRenderLoopRef.current?.();
 	}, [
@@ -59340,6 +59348,7 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: 618, cy: 600, rx: 570, ry: 565, fill: isDayMode ? "#ffffff" : "#000000" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-face-accent)" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 628, cy: 600, r: 91, fill: "none", stroke: accent, strokeWidth: 3, className: "sport-gauge-logo-ring" }),
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
@@ -59364,7 +59373,8 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 			value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-needle-accent", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle-accent.png", width: 1236, height: 1272 }) }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle-art" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-needle-accent)" })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-needle-accent)" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 310, cy: 224, r: 8, fill: accent, className: "sport-gauge-needle-dot" })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),

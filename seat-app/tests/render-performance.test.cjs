@@ -25,6 +25,56 @@ const hiddenDoor = {};
 Object.defineProperty(hiddenDoor, "fl", { value: true });
 assert.strictEqual(helperContext.hasOpenDoor(hiddenDoor), false);
 
+const lightsStart = source.indexOf("\tlet currentFrontLevel = 0;");
+const lightsEnd = source.indexOf("\n\t\tdispose() {", lightsStart);
+assert(lightsStart >= 0 && lightsEnd > lightsStart);
+class TestColor {
+  constructor(r, g, b) {
+    if (g === undefined) {
+      this.r = ((r >> 16) & 255) / 255;
+      this.g = ((r >> 8) & 255) / 255;
+      this.b = (r & 255) / 255;
+    } else Object.assign(this, { r, g, b });
+  }
+  copy(other) { Object.assign(this, { r: other.r, g: other.g, b: other.b }); return this; }
+  lerpColors(a, b, t) {
+    this.r = a.r + (b.r - a.r) * t;
+    this.g = a.g + (b.g - a.g) * t;
+    this.b = a.b + (b.b - a.b) * t;
+    return this;
+  }
+}
+const makeLight = () => ({
+  material: { color: new TestColor(0), emissive: new TestColor(0), opacity: 1, emissiveIntensity: 1, toneMapped: true },
+  isStandard: true, origColor: new TestColor(0), origEmissive: new TestColor(0),
+  origEmissiveIntensity: 1, origOpacity: 1, origMetalness: .2, origRoughness: .3, origToneMapped: true
+});
+const frontLight = makeLight();
+const rearLight = makeLight();
+const overlay = { mesh: {}, material: { color: new TestColor(0xffffff) }, originalColor: new TestColor(0xffffff), maxOpacity: 1 };
+const lightsContext = {
+  Color: TestColor, MathUtils: { lerp: (a, b, t) => a + (b - a) * t },
+  frontControlledMats: [frontLight], rearControlledMats: [rearLight], frontDrlOverlayLayers: [overlay]
+};
+vm.createContext(lightsContext);
+vm.runInContext(`globalThis.lights = (() => { ${source.slice(lightsStart, lightsEnd)}\n}; })();`, lightsContext);
+const lights = lightsContext.lights;
+lights.update(50, false, false, 1);
+assert.strictEqual(overlay.material.color.g, 1, "normal moving DRLs remain white");
+assert.strictEqual(lights.update(50, false, false, 1, true, 0), true);
+assert.strictEqual(overlay.material.color.b, 0, "warning changes the front DRL to orange");
+assert.strictEqual(rearLight.material.emissive.b, 0, "warning changes the rear light to orange");
+assert(rearLight.material.emissive.g > 0);
+assert.strictEqual(lights.update(50, false, false, 1, true, .6), true);
+assert.strictEqual(overlay.mesh.visible, false, "both warning lights switch off between flashes");
+assert.strictEqual(rearLight.material.emissive.g, 0);
+lights.update(50, false, true, 1, false, .6);
+assert.strictEqual(overlay.material.color.g, 1, "clearing the warning restores white DRLs");
+assert(rearLight.material.emissive.r > rearLight.material.emissive.g, "braking restores the red rear light");
+lights.update(0, true, false, 1, false, 1);
+assert.strictEqual(overlay.mesh.visible, false);
+assert.strictEqual(rearLight.material.emissive.r, 0);
+
 const roadStart = source.indexOf("function createRoadEnvironment(");
 const roadEnd = source.indexOf("\n// src/utils/renderSuspension.ts", roadStart);
 assert(roadStart >= 0 && roadEnd > roadStart);

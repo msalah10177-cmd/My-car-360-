@@ -1,4 +1,12 @@
-# SEAT v1.0.104
+# SEAT v1.0.105
+
+- Completes the illuminated ring around the sport-gauge logo and adds a small animated accent-colored dot at the needle tip.
+- Flashes detected front and rear lights orange on the uploaded 3D car during door, low-fuel or oil-service warnings, restoring normal lights when the warning clears. Detection depends on the GLB: individual triangles may not be identified, and textured rear lights may not appear orange.
+- Includes the split-screen ambient lighting alignment from v1.0.104.
+
+Check the gauge and 3D lights on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.104
 
 - Aligns split-screen ambient lighting with the doors and dashboard, and replaces the floor lines with colored floor and console reflections. Each zone follows its own color and brightness.
 - Reduces the fixed red lighting in the split artwork so other colors show more naturally. Full-screen artwork remains unchanged.

@@ -93,6 +93,8 @@
   will-change: transform;
 }
 .sport-gauge-day .sport-gauge-needle-art { filter: brightness(0); }
+.sport-gauge-needle-dot { animation: sport-needle-glow 2s ease-in-out infinite alternate; }
+@keyframes sport-needle-glow { from { opacity: .65; } to { opacity: 1; } }
 .sport-gauge-day .sport-gauge-fuel-art { filter: brightness(0); }
 .sport-gauge-fuel-segment { transition: opacity 350ms ease-out; }
 .sport-gauge-readout {
@@ -141,6 +143,7 @@
 .sport-warnings button { display: inline-block; }
 @media (prefers-reduced-motion: reduce) {
   .sport-gauge-needle, .sport-gauge-fuel-segment { transition: none; }
+  .sport-gauge-needle-dot { animation: none; }
 }
 
 .vehicle-info-views-open {
