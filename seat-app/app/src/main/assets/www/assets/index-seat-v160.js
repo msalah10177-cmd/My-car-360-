@@ -59360,7 +59360,7 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 				}, index))
 	] });
 });
-var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", dotColor = accent, doorAlert, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
 	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -59374,7 +59374,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-needle-accent", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle-accent.png", width: 1236, height: 1272 }) }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle-art" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-needle-accent)" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 310, cy: 224, r: 8, fill: accent, className: "sport-gauge-needle-dot" })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 310, cy: 224, r: 14, fill: dotColor, stroke: isDayMode ? "#111111" : "#ffffff", strokeWidth: 3, className: "sport-gauge-needle-dot" })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
@@ -59880,7 +59880,7 @@ function getAmbientWallpaperTheme(color, hour) {
 		hue < 70 ? "hero" : hue < 165 ? "green" :
 		hue < 205 ? "teal" : hue < 255 ? "blue" : "purple";
 	const day = hour >= 7 && hour < 17;
-	return { id: `ios27_${family}_${day || family === "hero" ? "light" : "dark"}`, day };
+	return { id: `ios27_${family === "hero" && !day ? "brown" : family}_${day ? "light" : "dark"}`, day };
 }
 function useDismissedAnimation(key, conditionCleared) {
 	const [dismissed, setDismissed] = (0, import_react.useState)(() => safeStorageGet(key) === "true");
@@ -60449,6 +60449,7 @@ function App() {
 			sportActive && !loading && !controlsVisible && !showModelPickerModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportCluster, {
 				gpsSpeed, gpsAvailable, speedUnit, isDayMode,
 				accent: ambientWallpaper?.enabled ? ambientWallpaper.color : customColorHex || currentTheme.accentTextColor,
+				dotColor: customColorHex || currentTheme.accentTextColor,
 				rangeKm: knownFuelRange ?? (isLowFuelAlert && Number.isFinite(fuelRemainingKm) ? fuelRemainingKm : null),
 				doorAlert: nativeCanbus.anyDoorOpen,
 				fuelAlert: activeFuelWarning,

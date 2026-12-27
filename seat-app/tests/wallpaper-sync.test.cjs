@@ -12,7 +12,7 @@ vm.runInContext(source.slice(mapperStart, mapperEnd), mapper);
 for (const color of ["#FF6000", "#FFA500", "#FFFF00"]) {
   for (const [hour, day] of [[6, false], [7, true], [16, true], [17, false]]) {
     const result = mapper.getAmbientWallpaperTheme(color, hour);
-    assert.strictEqual(result.id, "ios27_hero_light", `${color} uses the golden wallpaper at ${hour}:00`);
+    assert.strictEqual(result.id, day ? "ios27_hero_light" : "ios27_brown_dark", `${color} uses the golden day or bronze night wallpaper at ${hour}:00`);
     assert.strictEqual(result.day, day, "wallpaper choice does not change day/night mode");
   }
 }

@@ -52,17 +52,23 @@ assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56)
   !activity.includes("zoneChoiceButtons") && !activity.includes('text = "Change controller"'),
   "raised bottom bar scales its controls to fit without scrolling");
 assert(activity.includes("syncPreviewFromPreferences()") &&
-  activity.includes("ambientEditRevision++\n                syncPreviewFromPreferences()") &&
   activity.includes("ambientPreviewStatusRevision == ambientEditRevision") &&
   activity.includes("preferences.registerOnSharedPreferenceChangeListener(brightnessPreferenceListener)"),
-  "window resizes reload saved lighting and reject older status responses");
+  "shared preferences synchronize saved lighting and reject older status responses");
+const layoutStart = activity.indexOf("root.addOnLayoutChangeListener {");
+const layoutEnd = activity.indexOf("\n        ambientPanel = root", layoutStart);
+assert(layoutStart >= 0 && layoutEnd > layoutStart);
+const layoutHandler = activity.slice(layoutStart, layoutEnd);
+assert(layoutHandler.includes("preview.setSplitArtwork(full == false)") && layoutHandler.includes("ambientEditRevision++") &&
+  !layoutHandler.includes("syncPreviewFromPreferences()") && !layoutHandler.includes("brightness.progress ="),
+  "resizing preserves in-progress edits and invalidates older controller responses");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&
   activity.includes("!ambientCommandWritePending && ambientCommandQueue.isEmpty()") &&
   activity.includes("!ambientSliderEditing && ambientPreviewStatusRevision == ambientEditRevision") &&
   activity.includes("syncColorSlider()") && activity.includes("brightness.progress = levels[selectedZone]"),
-  "window changes restore the selected controls and recent commands are protected from stale status");
+  "controls follow saved settings and recent commands are protected from stale status");
 assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
 assert(activity.includes('contentDescription = "Close ambient controls"') && activity.includes("R.drawable.ambient_car"), "car icon closes the ambient screen");
 assert(interior.includes('assets.open("ambient-base-day.png")'), "daytime artwork is included");
