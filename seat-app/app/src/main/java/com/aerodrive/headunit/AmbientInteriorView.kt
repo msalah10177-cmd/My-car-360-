@@ -43,13 +43,14 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     }
     private val doorLights = Path().apply {
         moveTo(0f, 690f); cubicTo(35f, 675f, 75f, 659f, 104f, 650f)
-        moveTo(155f, 600f); lineTo(193f, 600f)
+        moveTo(155f, 600f); lineTo(199f, 600f)
         moveTo(434f, 600f); cubicTo(580f, 600f, 740f, 600f, 884f, 600f)
         moveTo(942f, 654f); cubicTo(970f, 666f, 998f, 681f, 1024f, 693f)
     }
     private val fullLights = Path().apply {
         moveTo(0f, 452f); cubicTo(90f, 418f, 180f, 380f, 267f, 355f)
-        moveTo(320f, 306f); lineTo(374f, 306f)
+        moveTo(308f, 311f); lineTo(323f, 311f)
+        moveTo(320f, 306f); lineTo(384f, 306f)
         moveTo(728f, 307f); cubicTo(940f, 307f, 1150f, 304f, 1345f, 302f)
         moveTo(1402f, 355f); cubicTo(1492f, 380f, 1582f, 418f, 1672f, 452f)
     }
@@ -59,10 +60,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         cubicTo(820f, 593f, 795f, 589f, 780f, 578f); close()
     }
     private val fullGearKnob = Path().apply { addOval(RectF(838f, 526f, 884f, 612f), Path.Direction.CW) }
+    private val fullSteeringWheel = Path().apply { addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.CW) }
     private val fullFootwellForeground = Path().apply {
         addRect(0f, 650f, 1672f, 941f, Path.Direction.CW)
         addRect(755f, 505f, 955f, 941f, Path.Direction.CW)
-        addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.CW)
+        addPath(fullSteeringWheel)
     }
     // Floor glow is clipped out of these so it never washes over the wheel or gear knob (artwork pixels).
     private val splitSteeringWheel = Path().apply { addOval(RectF(186f, 514f, 440f, 776f), Path.Direction.CW) }
@@ -82,8 +84,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         intArrayOf(Color.WHITE, 0xC0FFFFFF.toInt(), Color.TRANSPARENT),
         floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
     private val footwellWash = RadialGradient(0f, 0f, 1f,
-        intArrayOf(0xD8FFFFFF.toInt(), 0x80FFFFFF.toInt(), 0x28FFFFFF, Color.TRANSPARENT),
-        floatArrayOf(0f, .35f, .7f, 1f), Shader.TileMode.CLAMP)
+        intArrayOf(0x65FFFFFF, 0x4AFFFFFF, 0x18FFFFFF, Color.TRANSPARENT),
+        floatArrayOf(0f, .3f, .72f, 1f), Shader.TileMode.CLAMP)
     private val reflectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var colors = intArrayOf(initialColor, initialColor)
     private var intensities = floatArrayOf(initialLevel.coerceIn(0, 10) / 10f, initialLevel.coerceIn(0, 10) / 10f)
@@ -213,6 +215,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
             val visibleIntensity = AmbientPreviewLayout.lightingIntensity(intensity, zone == 1)
             reflectionPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
             if (zone == 0) {
+                canvas.save()
+                canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)
                 lightPaint.color = color
                 lightPaint.strokeWidth = 24f
                 lightPaint.alpha = (visibleIntensity * 45).toInt().coerceIn(0, 255)
@@ -223,6 +227,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 lightPaint.strokeWidth = 5f
                 lightPaint.alpha = (visibleIntensity * 255).toInt().coerceIn(0, 255)
                 canvas.drawPath(if (isSplitArtwork) doorLights else fullLights, lightPaint)
+                canvas.restore()
             } else {
                 canvas.save()
                 if (isSplitArtwork) {
@@ -241,8 +246,8 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                     canvas.restore()
                     canvas.clipOutPath(fullFootwellForeground)
                     reflectionPaint.shader = footwellWash
-                    drawFootwellWash(canvas, 550f, 535f, 300f, 240f)
-                    drawFootwellWash(canvas, 1130f, 535f, 330f, 240f)
+                    drawFootwellWash(canvas, 550f, 545f, 300f, 110f)
+                    drawFootwellWash(canvas, 1130f, 545f, 330f, 110f)
                 }
                 canvas.restore()
             }
@@ -252,7 +257,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
 
     // A short soft rise under the dash and a long fall toward the floor, so it never reads as a disc.
     private fun drawFootwellWash(canvas: Canvas, x: Float, y: Float, rx: Float, ry: Float) {
-        val rise = 28f
+        val rise = 48f
         canvas.save()
         canvas.clipRect(x - rx, y - rise, x + rx, y)
         drawReflection(canvas, x, y, rx, rise)

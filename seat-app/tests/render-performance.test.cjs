@@ -77,6 +77,9 @@ lights.update(50, false, false, 1);
 assert.strictEqual(overlay.material.color.g, 1, "normal moving DRLs remain white");
 assert.strictEqual(overlay.material.opacity, 1, "moving front LEDs use full brightness");
 assert.strictEqual(fill.material.opacity, .24, "the interior stays dimmer than the outline");
+assert.strictEqual(rearGlow.mesh.visible, true, "rear triangle is lit without braking");
+assert.strictEqual(rearGlow.material.opacity, .35, "rear running light is dimmer than braking");
+assert.strictEqual(rearLens.mesh.visible, false, "rear circles are off without braking");
 assert(!source.includes("IbizaFrontMovingLenses"), "front projector lens overlays are absent at all speeds");
 assert.strictEqual(lights.update(50, false, false, 1, true, 0), true);
 assert.strictEqual(overlay.material.color.b, 0, "warning changes the front DRL to orange");
@@ -92,11 +95,26 @@ lights.update(50, false, true, 1, false, .6);
 assert.strictEqual(overlay.material.color.g, 1, "clearing the warning restores white DRLs");
 assert(rearLight.material.emissive.r > rearLight.material.emissive.g, "braking restores the red rear light");
 assert.strictEqual(rearLens.mesh.visible, true, "braking lights the inner lenses");
+assert.strictEqual(rearGlow.material.opacity, 1, "braking brightens the rear triangle");
 lights.update(0, true, false, 1, false, 1);
 assert.strictEqual(overlay.mesh.visible, true, "front LEDs stay on while parked during the day");
 assert.strictEqual(overlay.material.opacity, .45, "parked front LEDs remain visible but dimmer");
 assert.strictEqual(fill.material.opacity, .108, "parked interior dims with the outline");
 assert.strictEqual(rearLight.material.emissive.r, 0);
+assert.strictEqual(rearGlow.material.opacity, .35, "releasing the brake restores the running light");
+assert.strictEqual(rearLens.mesh.visible, false, "releasing the brake turns the circles off");
+
+const tankStart = source.indexOf("\t\tconst tankCenterY =");
+const tankEnd = source.indexOf("\n", tankStart);
+assert(tankStart >= 0 && tankEnd > tankStart);
+for (const [bottom, height] of [[0, 2], [-3, 5]]) {
+  const tankY = vm.runInNewContext(source.slice(tankStart, tankEnd) + "\ntankCenterY", {
+    carBox: { min: { y: bottom } }, carSize: { y: height }
+  });
+  assert(tankY > bottom + height * .3 && tankY < bottom + height * .4,
+    "fuel-tank alert sits inside the lower car body relative to the model bounds");
+}
+assert(source.includes("fuelCoverGroup.position.set(carCenter.x, tankCenterY, tankCenterZ)"));
 
 const roadStart = source.indexOf("function createRoadEnvironment(");
 const roadEnd = source.indexOf("\n// src/utils/renderSuspension.ts", roadStart);
