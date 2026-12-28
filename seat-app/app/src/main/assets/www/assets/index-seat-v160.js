@@ -53315,6 +53315,76 @@ function normalizeAndCenterModel(model, targetSize = 3.8) {
 		size
 	};
 }
+
+function addIbizaSpoiler(model, wrapper) {
+	const glass = model.getObjectByName("trunk_glass");
+	if (!glass || !model.getObjectByName("trunk_panel_mesh") ||
+		!model.getObjectByName("EXT_CHAPA_ACC_M_IBIZAFR_CHAPA_ACC_0") ||
+		!model.getObjectByName("INT_FAROS_ACC_M_IBIZAFR_INT_FAROS_ACC_0") ||
+		wrapper.getObjectByName("IbizaCustomRearSpoiler")) return false;
+	let hasSpoiler = false;
+	model.traverse((child) => {
+		if (/spoiler|rear.?wing/i.test(child.name || "")) hasSpoiler = true;
+	});
+	if (hasSpoiler) return false;
+	model.updateMatrixWorld(true);
+	const glassBox = new Box3().setFromObject(glass);
+	if (glassBox.isEmpty()) return false;
+	const width = glassBox.max.x - glassBox.min.x;
+	if (width <= 0) return false;
+	const centerX = (glassBox.min.x + glassBox.max.x) / 2;
+	const baseY = glassBox.max.y + width * .055;
+	const frontZ = glassBox.max.z + width * .01;
+	const wingY = baseY + width * .16;
+	const material = new MeshStandardMaterial({ color: 0x181a1c, metalness: .12, roughness: .55, side: 2 });
+	const spoiler = new Group();
+	spoiler.name = "IbizaCustomRearSpoiler";
+	const addPrism = (points, offset, name, faces = null) => {
+		const vertices = points.flatMap((point) => point);
+		for (const point of points) vertices.push(point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]);
+		const indices = [];
+		const count = points.length;
+		const triangles = faces || Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]);
+		for (const [a, b, c] of triangles) indices.push(a, c, b, count + a, count + b, count + c);
+		for (let i = 0; i < count; i++) {
+			const next = (i + 1) % count;
+			indices.push(i, next, count + next, i, count + next, count + i);
+		}
+		const geometry = new BufferGeometry();
+		geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
+		geometry.setIndex(indices);
+		geometry.computeVertexNormals();
+		const mesh = new Mesh(geometry, material);
+		mesh.name = name;
+		spoiler.add(mesh);
+	};
+	addPrism([
+		[centerX - .60 * width, wingY, frontZ - .07 * width],
+		[centerX, wingY, frontZ - .035 * width],
+		[centerX + .60 * width, wingY, frontZ - .07 * width],
+		[centerX + .60 * width, wingY, frontZ - .25 * width],
+		[centerX, wingY, frontZ - .21 * width],
+		[centerX - .60 * width, wingY, frontZ - .25 * width]
+	], [0, -.025 * width, 0], "SpoilerBlade", [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]]);
+	for (const sign of [-1, 1]) {
+		const supportX = centerX + sign * .36 * width;
+		addPrism([
+			[supportX, baseY, frontZ + .02 * width],
+			[supportX, baseY, frontZ - .12 * width],
+			[supportX, wingY, frontZ - .22 * width],
+			[supportX, wingY, frontZ - .13 * width]
+		], [.025 * width, 0, 0], "SpoilerSupport");
+		const endX = centerX + sign * .61 * width;
+		addPrism([
+			[endX, wingY - .045 * width, frontZ - .03 * width],
+			[endX, wingY - .045 * width, frontZ - .29 * width],
+			[endX, wingY + .04 * width, frontZ - .28 * width],
+			[endX, wingY + .04 * width, frontZ - .04 * width]
+		], [.018 * width, 0, 0], "SpoilerEndplate");
+	}
+	wrapper.add(spoiler);
+	return true;
+}
 var WHEEL_NAME_INCLUDE_RE = /wheel|tire|tyre|rim|roue|roda|rad|felge|reifen|pneu|llanta|rueda|ruota|hubcap|spoke|lug|brakedisc|brake_disc|rotor/i;
 var WHEEL_STRICT_EXCLUDE_RE = /caliper|brembo|steer|volant|fender|arch|mudguard|well|house|susp|strut|shock|spring|knuckle|body|chassis|door|glass|window|windshield|bumper|hood|bonnet|trunk|boot|spoiler|wing|mirror|seat|interior|dash|console|exhaust|muffler|grille|headlight|taillight|lamp|light|plate|wiper|antenna|roof|floor|underbody|skirt/i;
 /**
@@ -56208,6 +56278,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 						wheelControllerRef.current = createWheelSpinController(wrapper);
 						carLightsControllerRef.current = createCarLightsController(wrapper);
 						carMaintenanceControllerRef.current = createCarMaintenanceAlertController(wrapper);
+						addIbizaSpoiler(rawModel, wrapper);
 						sceneRef.current.add(wrapper);
 						currentModelGroupRef.current = wrapper;
 						startWelcomeDriveInScene(wrapper);
@@ -59579,12 +59650,13 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 			value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-needle-accent", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle-accent.png", width: 1236, height: 1272 }) }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-needle-day", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, style: { maskType: "alpha" }, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272 }) }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("filter", { id: "sport-gauge-rim-blur", filterUnits: "userSpaceOnUse", x: 170, y: 90, width: 220, height: 200, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("feGaussianBlur", { stdDeviation: 10 }) }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("clipPath", { id: "sport-gauge-rim-clip", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: 618, cy: 600, rx: 558, ry: 553 }) })
 				] }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", { clipPath: "url(#sport-gauge-rim-clip)", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M 237.6 210.7 A 545 545 0 0 1 311 150.4", fill: "none", stroke: isDayMode ? "#111111" : accent, strokeWidth: 26, strokeLinecap: "round", opacity: .8, filter: "url(#sport-gauge-rim-blur)", className: "sport-gauge-needle-glow" }) }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle-art" }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-needle-accent)" })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", { clipPath: "url(#sport-gauge-rim-clip)", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M 237.6 210.7 A 545 545 0 0 1 311 150.4", fill: "none", stroke: accent, strokeWidth: 26, strokeLinecap: "round", opacity: .8, filter: "url(#sport-gauge-rim-blur)", className: "sport-gauge-needle-glow" }) }),
+				isDayMode ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-needle-day)" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-needle.png", width: 1236, height: 1272, className: "sport-gauge-needle-art" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-needle-accent)" })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { type: "button", className: "sport-gauge-readout", onClick: onToggleUnit, title: "Toggle speed unit", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),

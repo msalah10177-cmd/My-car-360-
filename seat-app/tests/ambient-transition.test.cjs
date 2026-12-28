@@ -19,7 +19,7 @@ assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
   interior.includes("if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
   interior.includes("drawStrip(canvas, if (isSplitArtwork) doorLights else fullLights, color, visibleIntensity)") &&
-  activity.includes("preview.setSplitArtwork(full == false)") &&
+  activity.includes("preview.setSplitArtwork(!full)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
   "both layouts share lighting controls, and zone selectors follow the image");
 assert(interior.includes("moveTo(188f, 464f); lineTo(280f, 464f)") &&
@@ -100,9 +100,13 @@ const layoutStart = activity.indexOf("root.addOnLayoutChangeListener {");
 const layoutEnd = activity.indexOf("\n        ambientPanel = root", layoutStart);
 assert(layoutStart >= 0 && layoutEnd > layoutStart);
 const layoutHandler = activity.slice(layoutStart, layoutEnd);
-assert(layoutHandler.includes("preview.setSplitArtwork(full == false)") && layoutHandler.includes("ambientEditRevision++") &&
+assert(layoutHandler.includes("preview.setSplitArtwork(!full)") && layoutHandler.includes("ambientEditRevision++") &&
   !layoutHandler.includes("syncPreviewFromPreferences()") && !layoutHandler.includes("brightness.progress ="),
   "resizing preserves in-progress edits and invalidates older controller responses");
+const windowMode = activity.slice(activity.indexOf("private fun dispatchWindowMode()"), activity.indexOf("override fun onDestroy()"));
+assert(windowMode.includes("if (full != null) ambientPreview?.setSplitArtwork(!full)") &&
+  windowMode.indexOf("ambientPreview?.setSplitArtwork(!full)") < windowMode.indexOf("if (!isWebReady) return"),
+  "window-mode updates synchronize the ambient artwork even when the WebView is not ready");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&
@@ -110,7 +114,7 @@ assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&
   activity.includes("!ambientSliderEditing && ambientPreviewStatusRevision == ambientEditRevision") &&
   activity.includes("syncColorSlider()") && activity.includes("brightness.progress = levels[selectedZone]"),
   "controls follow saved settings and recent commands are protected from stale status");
-assert(activity.includes("ambientPreviewStatusPending || ambientWarningRunning"), "warning snapshots wait for preview status requests");
+assert(activity.includes("ambientPreviewStatusPending || ambientSliderEditing || ambientWarningRunning"), "warning snapshots wait for preview status requests and active edits");
 assert(activity.includes('contentDescription = "Close ambient controls"') && activity.includes("R.drawable.ambient_car"), "car icon closes the ambient screen");
 assert(source.includes("updateAmbientDayMode?.(isDayMode)"), "full-screen ambient preview follows the actual day/night theme");
 assert(interior.includes("Color.rgb(255, 96, 0)") && activity.includes("updateAmbientWarningPreview(255)"), "warning preview shows orange");
