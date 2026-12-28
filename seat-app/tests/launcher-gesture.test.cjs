@@ -78,6 +78,11 @@ assert(!source.includes("installModelDoubleTap"), "GLB double-tap action must be
 assert(activity.includes("false -> launchSeatFromAndroidLauncher()"), "split-screen SEAT shortcut launches the app through Android");
 assert(activity.includes("private fun launchSeatFromAndroidLauncher()"));
 assert(activity.includes("packageManager.getLaunchIntentForPackage(packageName)"));
+const seatLaunch = activity.slice(activity.indexOf("private fun launchSeatFromAndroidLauncher()"), activity.indexOf("private fun openAbLauncher()"));
+assert(seatLaunch.includes("Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED"), "match factory launcher task flags");
+assert(seatLaunch.includes("ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)"), "target the main display rather than AB's virtual display");
+assert(seatLaunch.includes("startActivity(intent, options.toBundle())"), "pass the display options to Android");
+assert(seatLaunch.includes("hasWindowFocus() && isFullScreenWindow() == false") && seatLaunch.includes("use the factory app drawer"), "report an unsuccessful move when the split window remains focused");
 assert(!activity.includes("com.aibox.launcher.action.APPLY_PRESET"), "split-screen must not request an AB preset");
 assert(activity.includes('getLaunchIntentForPackage("com.aibox.launcher")'));
 assert(activity.includes("Display.DEFAULT_DISPLAY"), "compare virtual display with the primary display");

@@ -1,3 +1,10 @@
+# SEAT v1.0.123
+
+- The split-screen SEAT widget now requests the Android main display and uses the task flags found in both supplied factory launchers. The full-screen CarPlay shortcut is unchanged.
+- If SEAT remains focused in split-screen after the request, a message suggests using the factory app drawer.
+
+Test on the head unit while parked: Android and AB Launcher control whether the running task can move to the main display. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
 # SEAT v1.0.122
 
 - In split-screen, tapping the SEAT widget launches SEAT through its Android launcher intent instead of requesting AB Launcher's single-app preset.
