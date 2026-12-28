@@ -1,5 +1,6 @@
 # SEAT v1.0.121
 
+- Adds day and night scenery through the ambient preview's windows and a rear-seat mirror reflection, preserving the existing lighting controls.
 - Corrects the low-fuel highlight to the right rear fuel cover on the Ibiza v9 model, with a raised position and a closer-fitting rounded shape.
 - Flashes the printed sport-gauge pump symbol orange below 80 km and red below 20 km during an active warning. Restores the range icon and fuel segments to their normal appearance.
 

@@ -23,17 +23,10 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
     private val splitBase = context.assets.open("ambient-split-interior.png").use { BitmapFactory.decodeStream(it) }
+    private val splitDayBase by lazy { context.assets.open("ambient-split-interior-day.png").use { BitmapFactory.decodeStream(it) } }
     private val splitSource = Rect(0, 0, splitBase.width, splitBase.height)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val splitBackground by lazy { BitmapShader(splitBase, Shader.TileMode.MIRROR, Shader.TileMode.MIRROR) }
-    private val windshield = Path().apply {
-        fillType = Path.FillType.EVEN_ODD
-        moveTo(157f, 81f); cubicTo(365f, 83f, 800f, 80f, 1024f, 77f)
-        lineTo(1024f, 330f); cubicTo(800f, 325f, 485f, 325f, 282f, 335f)
-        lineTo(220f, 226f); close()
-        addRoundRect(RectF(606f, 124f, 868f, 194f), 24f, 24f, Path.Direction.CW)
-    }
-    private val windshieldPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -191,7 +184,9 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
         val bounds = imageBounds()
-        val base = if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase
+        val base = if (isSplitArtwork) {
+            if (dayMode) splitDayBase else splitBase
+        } else if (dayMode) dayBase else nightBase
         paint.alpha = 255
         if (isSplitArtwork) {
             val matrix = Matrix().apply {
@@ -209,7 +204,6 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
         canvas.scale(bounds.width() / base.width, bounds.height() / base.height)
-        if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)
         for (zone in 0..1) {
             val intensity = warningChannel?.let { it * .5f / 255f } ?: (intensities[zone] * breathingFactor)
             val color = if (warningChannel != null) Color.rgb(255, 96, 0) else colors[zone] or Color.BLACK

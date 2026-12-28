@@ -9,15 +9,17 @@ const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/
 assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)") &&
   interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
   interior.includes("Rect(0, 0, splitBase.width, splitBase.height)") &&
-  interior.includes("if (isSplitArtwork) splitBase else if (dayMode) dayBase else nightBase") &&
+  interior.includes("if (dayMode) splitDayBase else splitBase") &&
+  interior.includes("else if (dayMode) dayBase else nightBase") &&
   interior.includes("canvas.drawBitmap(base, null, bounds, paint)") &&
   interior.includes("canvas.scale(bounds.width() / base.width, bounds.height() / base.height)"),
   "split uses the portrait artwork and full screen restores the wide day and night artwork");
 assert(interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes('assets.open("ambient-base-day.png")') &&
+  interior.includes('assets.open("ambient-split-interior-day.png")') &&
   interior.includes("Shader.TileMode.MIRROR") &&
-  interior.includes("if (isSplitArtwork && dayMode) canvas.drawPath(windshield, windshieldPaint)") &&
+  !interior.includes("canvas.drawPath(windshield, windshieldPaint)") &&
   interior.includes("drawStrip(canvas, if (isSplitArtwork) doorLights else fullLights, color, visibleIntensity)") &&
   activity.includes("preview.setSplitArtwork(!full)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
@@ -64,9 +66,11 @@ assert(!interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
 assert(interior.includes("moveTo(0f, 450f); cubicTo(90f, 420f, 180f, 386f, 267f, 360f)") &&
   interior.includes("moveTo(1402f, 360f); cubicTo(1492f, 386f, 1582f, 420f, 1672f, 450f)"),
   "full-screen door lights follow the existing trim rather than a parallel line");
-const splitImage = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/ambient-split-interior.png"));
-assert.strictEqual(splitImage.readUInt32BE(16), 1024);
-assert.strictEqual(splitImage.readUInt32BE(20), 1536);
+for (const name of ["ambient-split-interior.png", "ambient-split-interior-day.png"]) {
+  const image = fs.readFileSync(path.join(__dirname, "../app/src/main/assets", name));
+  assert.strictEqual(image.readUInt32BE(16), 1024);
+  assert.strictEqual(image.readUInt32BE(20), 1536);
+}
 for (const [name, width] of [["ambient-base.png", 1672], ["ambient-base-day.png", 1671]]) {
   const image = fs.readFileSync(path.join(__dirname, "../app/src/main/assets", name));
   assert.strictEqual(image.readUInt32BE(16), width);
