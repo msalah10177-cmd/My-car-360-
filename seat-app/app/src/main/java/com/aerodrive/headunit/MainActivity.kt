@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var appLayout: FrameLayout
     private lateinit var canbusManager: FytCanbusManager
+    private var virtualDisplayTest: VirtualDisplayTest? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isWebReady: Boolean = false
     private var sceneActive = false
@@ -549,6 +550,14 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { openSavedAppOrPicker() }
         }
 
+        @JavascriptInterface
+        fun openVirtualDisplayTest() {
+            runOnUiThread {
+                virtualDisplayTest?.close()
+                virtualDisplayTest = VirtualDisplayTest(this@MainActivity).also { it.show() }
+            }
+        }
+
         private fun launchSeatFromAndroidLauncher() {
             val intent = packageManager.getLaunchIntentForPackage(packageName)
             if (intent == null) {
@@ -856,6 +865,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        virtualDisplayTest?.close()
+        virtualDisplayTest = null
         unregisterReceiver(screenWakeReceiver)
         closeAmbientControls(animate = false)
         bleMainHandler.removeCallbacks(ambientPreviewRefresh)

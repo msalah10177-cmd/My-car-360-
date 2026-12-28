@@ -193,8 +193,10 @@ const overlayContext = {
     jsxs: (type, props) => ({ type, props }),
     Fragment: "Fragment"
   },
-  serviceStatusLabel: context.serviceStatusLabel
+  serviceStatusLabel: context.serviceStatusLabel,
+  window: { AeroDriveNative: { openVirtualDisplayTest: () => displayTests++ } }
 };
+let displayTests = 0;
 for (const match of overlaySource.matchAll(/import_jsx_runtime\.jsxs?\)\(([A-Z]\w*),/g)) overlayContext[match[1]] = match[1];
 vm.createContext(overlayContext);
 vm.runInContext(overlaySource, overlayContext);
@@ -212,6 +214,12 @@ for (const vehicleService of [false, true]) {
     onSetServiceRemainingKm: km => { entered = km; return true; }
   });
   const nodes = descendants(overlay);
+  const displayTest = nodes.find(node => node.type === "button" && node.props.children === "Virtual display compatibility test");
+  assert.strictEqual(Boolean(displayTest), vehicleService, "virtual display test is available only in the native app");
+  if (displayTest) {
+    displayTest.props.onClick();
+    assert.strictEqual(displayTests, 1, "the native compatibility test opens when selected");
+  }
   assert.strictEqual(nodes.some(node => node.props?.["aria-label"] === "Oil service kilometres remaining"), !vehicleService, "manual entry is only available in standalone mode");
   const setButton = nodes.find(node => node.type === "button" && node.props.children === "Set KM");
   if (!vehicleService) {

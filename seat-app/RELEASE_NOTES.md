@@ -1,3 +1,10 @@
+# SEAT v1.0.124 — virtual display compatibility test
+
+- Adds a view-only virtual display test under Settings > Headunit. Choose the installed CarLink app and press **Start test**, then share a photo of the result.
+- Android may deny the launch, or the preview may remain black. Touch control is not implemented; this is not yet a replacement for AB Launcher.
+
+Test only while parked. Launching CarLink may interrupt its current AB session; closing the test removes the virtual display. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
 # SEAT v1.0.123
 
 - The split-screen SEAT widget now requests the Android main display and uses the task flags found in both supplied factory launchers. The full-screen CarPlay shortcut is unchanged.
