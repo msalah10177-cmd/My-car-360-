@@ -54544,10 +54544,10 @@ function createCarMaintenanceAlertController(wrapper) {
 			origOpacity: .92,
 			origEmissiveIntensity: 3.5
 		});
-		const coverY = carBox.min.y + carSize.y * .653;
+		const coverY = carBox.min.y + carSize.y * .668;
 		const coverZ = carCenter.z - carSize.z * .321;
 		const coverHeight = carSize.y * .062;
-		const coverWidth = carSize.z * .061;
+		const coverWidth = carSize.z * .054;
 		const meshes = [];
 		wrapper.traverse((child) => {
 			if (child instanceof Mesh && child.visible && child.geometry && child.name !== "ContactShadowDisc") meshes.push(child);
@@ -54556,11 +54556,13 @@ function createCarMaintenanceAlertController(wrapper) {
 		const targets = ibizaBody ? [ibizaBody] : meshes;
 		const positions = [];
 		const found = [];
-		const steps = 4;
+		const steps = 8;
 		for (let row = 0; row <= steps; row++) {
+			const edgeDistance = Math.min(row, steps - row) / steps;
+			const corner = Math.max(0, 1 - edgeDistance / .2);
+			const inset = .1 * (1 - Math.sqrt(1 - corner * corner));
 			for (let col = 0; col <= steps; col++) {
 				const y = coverY + (row / steps - .5) * coverHeight;
-				const inset = row === 0 || row === steps ? .1 : 0;
 				const z = coverZ + ((col / steps - .5) * (1 - 2 * inset)) * coverWidth;
 				const ray = new Ray(new Vector3(carBox.min.x - carSize.x, y, z), new Vector3(1, 0, 0));
 				const hits = [];
