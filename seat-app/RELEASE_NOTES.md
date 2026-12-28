@@ -1,3 +1,10 @@
+# SEAT v1.0.122
+
+- In split-screen, tapping the SEAT widget launches SEAT through its Android launcher intent instead of requesting AB Launcher's single-app preset.
+- Leaves the full-screen CarPlay shortcut behavior unchanged.
+
+Verify app-window behavior on the head unit; Android and the launcher control how an already-running SEAT task is brought forward. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
 # SEAT v1.0.121
 
 - Adds day and night scenery through the ambient preview's windows and a rear-seat mirror reflection, preserving the existing lighting controls.
