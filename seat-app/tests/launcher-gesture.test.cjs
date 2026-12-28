@@ -34,6 +34,8 @@ const context = {
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
 let activated = 0;
+let quickColors = 0;
+context.window.AeroDriveNative.showAmbientQuickColors = () => quickColors++;
 function render(fullScreen) {
   hook = 0;
   context.window.__aeroFullScreen = fullScreen;
@@ -42,6 +44,22 @@ function render(fullScreen) {
   });
   return bar.props.children[2].props.children[1];
 }
+function renderQuick(fullScreen) {
+  hook = 0;
+  context.window.__aeroFullScreen = fullScreen;
+  return context.QuickViewBar({ currentTheme: {}, onReturnHome() {}, onMenuStateChange() {} }).props.children[2].props.children[2];
+}
+const quick = renderQuick(false);
+assert.strictEqual(quick.props.label, "Quick ambient colors");
+assert.strictEqual(quick.props.compact, true);
+quick.props.onActivate();
+assert.strictEqual(quickColors, 1, "quick lamp opens the color menu");
+assert.strictEqual(renderQuick(true), false, "quick lamp is only shown in split screen");
+assert.strictEqual(renderQuick(null), false, "quick lamp is hidden while window mode is unknown");
+const quickMenu = activity.slice(activity.indexOf("private fun showAmbientQuickColorsMenu()"), activity.indexOf("private fun showAmbientLightControls()"));
+assert(quickMenu.includes("isOutsideTouchable = true") && quickMenu.includes("menu.dismiss()"), "menu closes on outside tap or selection");
+assert(quickMenu.includes("ambientWriteCharacteristic == null || !ambientNotificationsReady") && quickMenu.includes("ambientModeReady()"), "color commands require a connected and ready controller");
+assert(quickMenu.includes("AMBIENT_SELECTED_ZONE") && quickMenu.includes("AMBIENT_MATCH_ZONES") && quickMenu.includes("sendAmbientColor(color, zone,"), "quick colors respect the normal zone settings and command path");
 let shortcut = render(false);
 assert.strictEqual(shortcut.props.name, "SEAT");
 assert.strictEqual(shortcut.props.label, "Open SEAT full screen");
