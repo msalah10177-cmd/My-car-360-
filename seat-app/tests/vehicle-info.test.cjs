@@ -273,28 +273,40 @@ assert(context.SportGauge({ value: 12, unit: "KM/H", isDayMode: true }).props.cl
 assert(!context.SportGauge({ value: null, unit: "KM/H" }).props.children[5]);
 assert.strictEqual(warnings[1].props.children.props.children.type, "wrench-icon");
 let fuelToggles = 0;
-for (const rangeKm of [80, 10, 9.9, 0]) {
+for (const rangeKm of [81, 80, 79.9, 20, 19.9, 0]) {
   const lowGauge = context.SportGauge({ value: 0, unit: "KM/H", rangeKm, lowFuel: true, fuelAlert: true, onDismissFuel: () => fuelToggles++ });
   const fuelButton = lowGauge.props.children[3].props.children[0];
   const lowFace = context.SportGaugeFace(lowGauge.props.children[0].props.children[0].props).props.children;
   const lowSegments = lowFace.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
+  const pump = lowFace.find(child => child?.type === "svg" && child.props.x === 915);
   assert.strictEqual(fuelButton.props["aria-label"], "Clear fuel warning");
-  assert(fuelButton.props.className.includes("sport-fuel-low"));
-  assert.strictEqual(fuelButton.props.className.includes("sport-fuel-critical"), rangeKm < 10);
-  assert.strictEqual(lowSegments[0].props.style.opacity, 1);
-  assert.strictEqual(lowSegments[0].props.children.props.children[1].props.fill, "#ff3030");
-  assert.strictEqual(lowSegments[0].props.children.props.className.includes("sport-fuel-critical"), rangeKm < 10);
+  assert.strictEqual(fuelButton.props.className, undefined, "range icon keeps its normal color");
+  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 6), "range segment keeps its normal display");
+  assert.strictEqual(lowSegments[0].props.children.props.children[1].props.fill, "#ff3030", "segment uses the normal accent");
+  assert.strictEqual(Boolean(pump), rangeKm < 80);
+  if (pump) {
+    const warning = pump.props.children[2];
+    assert.strictEqual(warning.props.fill, rangeKm < 20 ? "#ff3030" : "#ff9f1c");
+    assert.strictEqual(warning.props.className, "sport-fuel-flash");
+  }
   assert.strictEqual(lowGauge.props.children[4].props.children.length, 2, "no separate fuel warning icon");
   fuelButton.props.onClick();
 }
-assert.strictEqual(fuelToggles, 4);
+assert.strictEqual(fuelToggles, 6);
+const dayWarning = context.SportGaugeFace({ rangeKm: 19, isDayMode: true, accent: "#2266ff", fuelAlert: true }).props.children.find(child => child?.type === "svg" && child.props.x === 915);
+assert.strictEqual(dayWarning.props.children[1].props.fill, "#ffffff");
+assert.strictEqual(dayWarning.props.children[2].props.fill, "#ff3030");
+for (const props of [{ rangeKm: 19, fuelAlert: false }, { rangeKm: null, fuelAlert: true }]) {
+  const children = context.SportGaugeFace({ ...props, isDayMode: false, accent: "#2266ff" }).props.children;
+  assert(!children.some(child => child?.type === "svg" && child.props.x === 915), "no pump warning when dismissed or range is unavailable");
+}
 const clearedGauge = context.SportGauge({ value: 0, unit: "KM/H", rangeKm: 5, lowFuel: true, fuelAlert: false, onDismissFuel: () => fuelToggles++ });
 assert.strictEqual(clearedGauge.props.children[3].props.children[0].props["aria-label"], "Restore fuel warning");
 clearedGauge.props.children[3].props.children[0].props.onClick();
-assert.strictEqual(fuelToggles, 5);
+assert.strictEqual(fuelToggles, 7);
 assert.strictEqual(context.SportGauge({ value: 0, unit: "KM/H", rangeKm: 81 }).props.children[3].props.children[0].props.disabled, true);
-assert.match(css, /\.sport-fuel-critical\s*\{\s*animation:\s*sport-fuel-flash/);
-assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\}[^}]*\.sport-fuel-critical\s*\{\s*animation:\s*none/s);
+assert.match(css, /\.sport-fuel-flash\s*\{\s*animation:\s*sport-fuel-flash/);
+assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\}[^}]*\.sport-fuel-flash\s*\{\s*animation:\s*none/s);
 const mphGauge = context.SportGauge({ value: 80 / 1.609344, unit: "MPH", rangeKm: null });
 assert.strictEqual(mphGauge.props.children[1].props.style.transform, "rotate(0deg)");
 assert(context.SportGaugeFace(mphGauge.props.children[0].props.children[0].props).props.children.filter(child => child?.props?.className === "sport-gauge-fuel-segment").every(segment => segment.props.style.opacity === 0));
