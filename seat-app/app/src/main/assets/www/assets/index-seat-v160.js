@@ -58176,6 +58176,12 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
+							vehicleService && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => window.AeroDriveNative?.openVirtualDisplayTest?.(),
+								className: "w-full p-2 rounded-lg bg-zinc-800 border border-white/15 text-xs text-white cursor-pointer",
+								children: "Virtual display compatibility test"
+							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
