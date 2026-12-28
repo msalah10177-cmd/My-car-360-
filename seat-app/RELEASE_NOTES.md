@@ -1,8 +1,8 @@
 # SEAT v1.0.119
 
-- Lowers the Ibiza spoiler onto the existing roof cap and removes the raised supports and endplates.
+- Removes the added Ibiza spoiler attachment. The original uploaded model remains unchanged.
 
-Check its appearance on the head unit. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
 ## Previous: v1.0.118
 
