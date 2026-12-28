@@ -22,7 +22,6 @@ import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -531,7 +530,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 when (isFullScreenWindow()) {
                     true -> openAbLauncher()
-                    false -> requestAbFullScreenPreset()
+                    false -> launchSeatFromAndroidLauncher()
                     null -> Toast.makeText(this@MainActivity, "Screen size unavailable; try again", Toast.LENGTH_LONG).show()
                 }
             }
@@ -550,21 +549,21 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { openSavedAppOrPicker() }
         }
 
-        private fun requestAbFullScreenPreset() {
-            val receiver = ComponentName("com.aibox.launcher", "com.aibox.launcher.external.ExternalApiReceiver")
+        private fun launchSeatFromAndroidLauncher() {
+            val intent = packageManager.getLaunchIntentForPackage(packageName)
+            if (intent == null) {
+                Log.e("AeroDrive", "SEAT launcher activity is unavailable")
+                Toast.makeText(this@MainActivity, "SEAT launcher unavailable", Toast.LENGTH_LONG).show()
+                return
+            }
             try {
-                val info = packageManager.getReceiverInfo(receiver, 0)
-                if (!info.enabled || !info.exported) {
-                    Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
-                    return
-                }
-                sendBroadcast(Intent("com.aibox.launcher.action.APPLY_PRESET").setComponent(receiver).putExtra("preset_index", 1))
-            } catch (error: PackageManager.NameNotFoundException) {
-                Log.w("AeroDrive", "AB Launcher preset receiver unavailable", error)
-                Toast.makeText(this@MainActivity, "AB Launcher preset control is unavailable", Toast.LENGTH_LONG).show()
+                startActivity(intent)
+            } catch (error: ActivityNotFoundException) {
+                Log.e("AeroDrive", "SEAT launcher activity is unavailable", error)
+                Toast.makeText(this@MainActivity, "SEAT launcher unavailable", Toast.LENGTH_LONG).show()
             } catch (error: SecurityException) {
-                Log.w("AeroDrive", "AB Launcher preset request denied", error)
-                Toast.makeText(this@MainActivity, "AB Launcher denied the preset request", Toast.LENGTH_LONG).show()
+                Log.e("AeroDrive", "SEAT launcher activity launch denied", error)
+                Toast.makeText(this@MainActivity, "Could not open SEAT", Toast.LENGTH_LONG).show()
             }
         }
 
