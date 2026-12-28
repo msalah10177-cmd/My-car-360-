@@ -44,9 +44,9 @@ const spoilerContext = {
   Float32BufferAttribute: class { constructor(values) { this.values = values; } },
   MeshStandardMaterial: class {},
   Box3: class {
-    setFromObject() {
+    setFromObject(object) {
       this.min = { x: -.55, y: 1.48, z: -1.67 };
-      this.max = { x: .55, y: 1.74, z: -1.24 };
+      this.max = { x: .55, y: object.name === "trunk_panel_mesh" ? 1.81 : 1.74, z: -1.24 };
       return this;
     }
     isEmpty() { return false; }
@@ -62,10 +62,12 @@ const wrapper = new Group();
 wrapper.add(ibiza);
 assert.strictEqual(spoilerContext.addIbizaSpoiler(ibiza, wrapper), true);
 const spoiler = wrapper.getObjectByName("IbizaCustomRearSpoiler");
-assert.strictEqual(spoiler.children.length, 5);
-assert.strictEqual(spoiler.children.filter(part => part.name === "SpoilerSupport").length, 2);
-assert.strictEqual(spoiler.children.filter(part => part.name === "SpoilerEndplate").length, 2);
-assert(spoiler.getObjectByName("SpoilerBlade").geometry.position.values[1] > 1.74);
+assert.strictEqual(spoiler.children.length, 1, "the spoiler has no raised supports or endplates");
+const bladeVertices = spoiler.getObjectByName("SpoilerBlade").geometry.position.values;
+const bladeY = bladeVertices.filter((_, index) => index % 3 === 1);
+const bladeX = bladeVertices.filter((_, index) => index % 3 === 0);
+assert(Math.max(...bladeY) <= 1.81 + .01 * 1.1, "the blade stays close to the existing roof cap");
+assert(Math.max(...bladeX) - Math.min(...bladeX) <= 1.1, "the blade fits within the cap width");
 assert.strictEqual(spoilerContext.addIbizaSpoiler(ibiza, wrapper), false);
 assert.strictEqual(spoilerContext.addIbizaSpoiler(new Group(), new Group()), false);
 ibiza.add(new Group("original_rear_wing"));

@@ -53318,7 +53318,8 @@ function normalizeAndCenterModel(model, targetSize = 3.8) {
 
 function addIbizaSpoiler(model, wrapper) {
 	const glass = model.getObjectByName("trunk_glass");
-	if (!glass || !model.getObjectByName("trunk_panel_mesh") ||
+	const trunk = model.getObjectByName("trunk_panel_mesh");
+	if (!glass || !trunk ||
 		!model.getObjectByName("EXT_CHAPA_ACC_M_IBIZAFR_CHAPA_ACC_0") ||
 		!model.getObjectByName("INT_FAROS_ACC_M_IBIZAFR_INT_FAROS_ACC_0") ||
 		wrapper.getObjectByName("IbizaCustomRearSpoiler")) return false;
@@ -53329,13 +53330,13 @@ function addIbizaSpoiler(model, wrapper) {
 	if (hasSpoiler) return false;
 	model.updateMatrixWorld(true);
 	const glassBox = new Box3().setFromObject(glass);
-	if (glassBox.isEmpty()) return false;
+	const trunkBox = new Box3().setFromObject(trunk);
+	if (glassBox.isEmpty() || trunkBox.isEmpty()) return false;
 	const width = glassBox.max.x - glassBox.min.x;
 	if (width <= 0) return false;
 	const centerX = (glassBox.min.x + glassBox.max.x) / 2;
-	const baseY = glassBox.max.y + width * .055;
-	const frontZ = glassBox.max.z + width * .01;
-	const wingY = baseY + width * .16;
+	const frontZ = glassBox.max.z - width * .015;
+	const wingY = trunkBox.max.y + width * .006;
 	const material = new MeshStandardMaterial({ color: 0x181a1c, metalness: .12, roughness: .55, side: 2 });
 	const spoiler = new Group();
 	spoiler.name = "IbizaCustomRearSpoiler";
@@ -53359,29 +53360,13 @@ function addIbizaSpoiler(model, wrapper) {
 		spoiler.add(mesh);
 	};
 	addPrism([
-		[centerX - .60 * width, wingY, frontZ - .07 * width],
-		[centerX, wingY, frontZ - .035 * width],
-		[centerX + .60 * width, wingY, frontZ - .07 * width],
-		[centerX + .60 * width, wingY, frontZ - .25 * width],
-		[centerX, wingY, frontZ - .21 * width],
-		[centerX - .60 * width, wingY, frontZ - .25 * width]
-	], [0, -.025 * width, 0], "SpoilerBlade", [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]]);
-	for (const sign of [-1, 1]) {
-		const supportX = centerX + sign * .36 * width;
-		addPrism([
-			[supportX, baseY, frontZ + .02 * width],
-			[supportX, baseY, frontZ - .12 * width],
-			[supportX, wingY, frontZ - .22 * width],
-			[supportX, wingY, frontZ - .13 * width]
-		], [.025 * width, 0, 0], "SpoilerSupport");
-		const endX = centerX + sign * .61 * width;
-		addPrism([
-			[endX, wingY - .045 * width, frontZ - .03 * width],
-			[endX, wingY - .045 * width, frontZ - .29 * width],
-			[endX, wingY + .04 * width, frontZ - .28 * width],
-			[endX, wingY + .04 * width, frontZ - .04 * width]
-		], [.018 * width, 0, 0], "SpoilerEndplate");
-	}
+		[centerX - .49 * width, wingY - .035 * width, frontZ],
+		[centerX, wingY, frontZ],
+		[centerX + .49 * width, wingY - .035 * width, frontZ],
+		[centerX + .47 * width, wingY - .050 * width, frontZ - .15 * width],
+		[centerX, wingY - .015 * width, frontZ - .15 * width],
+		[centerX - .47 * width, wingY - .050 * width, frontZ - .15 * width]
+	], [0, -.02 * width, 0], "SpoilerBlade", [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]]);
 	wrapper.add(spoiler);
 	return true;
 }
