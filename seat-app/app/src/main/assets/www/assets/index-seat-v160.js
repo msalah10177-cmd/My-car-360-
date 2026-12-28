@@ -54525,8 +54525,8 @@ function createCarMaintenanceAlertController(wrapper) {
 		carBox.getSize(carSize);
 		carBox.getCenter(carCenter);
 		fuelCoverGroup = new Group();
-		fuelCoverGroup.name = "MaintenanceRearFuelTankShape";
-		const tankBodyMat = new MeshStandardMaterial({
+		fuelCoverGroup.name = "MaintenanceRightFuelCover";
+		const coverMat = new MeshStandardMaterial({
 			color: 0xfacc15,
 			emissive: 0x854d0e,
 			emissiveIntensity: 3.5,
@@ -54534,87 +54534,32 @@ function createCarMaintenanceAlertController(wrapper) {
 			metalness: .2,
 			transparent: true,
 			opacity: .92,
-			depthWrite: false,
-			depthTest: false
+			depthWrite: false
 		});
-		const tankAccentMat = new MeshStandardMaterial({
-			color: 0xfde047,
-			emissive: 0xca8a04,
-			emissiveIntensity: 4.3,
-			roughness: .2,
-			metalness: .15,
-			transparent: true,
-			opacity: .96,
-			depthWrite: false,
-			depthTest: false
-		});
-		clonedMaterials.push(tankBodyMat, tankAccentMat);
+		clonedMaterials.push(coverMat);
 		fuelAlertMaterials.push({
-			material: tankBodyMat,
+			material: coverMat,
 			origColor: new Color(0xfacc15),
 			origEmissive: new Color(0x854d0e),
 			origOpacity: .92,
 			origEmissiveIntensity: 3.5
-		}, {
-			material: tankAccentMat,
-			origColor: new Color(0xfde047),
-			origEmissive: new Color(0xca8a04),
-			origOpacity: .96,
-			origEmissiveIntensity: 4.3
 		});
-		const tankCenterZ = carCenter.z - carSize.z * .235;
-		const tankCenterY = carBox.min.y + carSize.y * .33;
-		const tankWidth = Math.max(.52, carSize.x * .42);
-		const tankLength = Math.max(.46, carSize.z * .13);
-		const tankHeight = Math.max(.17, carSize.y * .135);
-		const mainTankGeo = new BoxGeometry(tankWidth * .84, tankHeight * .78, tankLength * .84);
-		helperGeometries.push(mainTankGeo);
-		const mainTankMesh = new Mesh(mainTankGeo, tankBodyMat);
-		mainTankMesh.position.set(0, 0, 0);
-		mainTankMesh.renderOrder = 25;
-		fuelCoverGroup.add(mainTankMesh);
-		const sideLobeGeo = new CylinderGeometry(tankHeight * .38, tankHeight * .38, tankWidth * .88, 16);
-		sideLobeGeo.rotateZ(Math.PI / 2);
-		helperGeometries.push(sideLobeGeo);
-		const frontLobeMesh = new Mesh(sideLobeGeo, tankBodyMat);
-		frontLobeMesh.position.set(0, 0, tankLength * .38);
-		frontLobeMesh.renderOrder = 25;
-		fuelCoverGroup.add(frontLobeMesh);
-		const rearLobeMesh = new Mesh(sideLobeGeo, tankBodyMat);
-		rearLobeMesh.position.set(0, 0, -tankLength * .38);
-		rearLobeMesh.renderOrder = 25;
-		fuelCoverGroup.add(rearLobeMesh);
-		const strapGeo = new BoxGeometry(tankWidth * .12, tankHeight * .88, tankLength * .94);
-		helperGeometries.push(strapGeo);
-		for (const side of [-1, 1]) {
-			const strapMesh = new Mesh(strapGeo, tankAccentMat);
-			strapMesh.position.set(side * tankWidth * .24, 0, 0);
-			strapMesh.renderOrder = 26;
-			fuelCoverGroup.add(strapMesh);
-		}
-		const pumpRingGeo = new CylinderGeometry(tankLength * .22, tankLength * .24, tankHeight * .22, 18);
-		helperGeometries.push(pumpRingGeo);
-		const pumpRingMesh = new Mesh(pumpRingGeo, tankAccentMat);
-		pumpRingMesh.position.set(0, tankHeight * .46, 0);
-		pumpRingMesh.renderOrder = 26;
-		fuelCoverGroup.add(pumpRingMesh);
-		const fillerPipeGeo = new CylinderGeometry(tankHeight * .14, tankHeight * .17, tankHeight * 1.45, 14);
-		helperGeometries.push(fillerPipeGeo);
-		const fillerPipeMesh = new Mesh(fillerPipeGeo, tankAccentMat);
-		fillerPipeMesh.position.set(tankWidth * .36, tankHeight * .62, -tankLength * .18);
-		fillerPipeMesh.rotation.z = -.52;
-		fillerPipeMesh.rotation.x = -.22;
-		fillerPipeMesh.renderOrder = 26;
-		fuelCoverGroup.add(fillerPipeMesh);
-		const fillerCapGeo = new CylinderGeometry(tankHeight * .22, tankHeight * .22, tankHeight * .16, 16);
-		helperGeometries.push(fillerCapGeo);
-		const fillerCapMesh = new Mesh(fillerCapGeo, tankAccentMat);
-		fillerCapMesh.position.set(tankWidth * .54, tankHeight * 1.18, -tankLength * .28);
-		fillerCapMesh.rotation.z = -.52;
-		fillerCapMesh.rotation.x = -.22;
-		fillerCapMesh.renderOrder = 27;
-		fuelCoverGroup.add(fillerCapMesh);
-		fuelCoverGroup.position.set(carCenter.x, tankCenterY, tankCenterZ);
+		const coverRadius = Math.min(carSize.y * .075, carSize.z * .035);
+		const coverGeometry = new CylinderGeometry(coverRadius, coverRadius, carSize.x * .012, 32);
+		coverGeometry.rotateZ(Math.PI / 2);
+		helperGeometries.push(coverGeometry);
+		const coverMesh = new Mesh(coverGeometry, coverMat);
+		coverMesh.renderOrder = 25;
+		fuelCoverGroup.add(coverMesh);
+		const coverY = carBox.min.y + carSize.y * .58;
+		const coverZ = carCenter.z - carSize.z * .28;
+		const raycaster = { ray: new Ray(new Vector3(carBox.max.x + carSize.x, coverY, coverZ), new Vector3(-1, 0, 0)), near: 0, far: carSize.x * 1.5 };
+		const hits = [];
+		wrapper.traverse((child) => {
+			if (child instanceof Mesh && child.visible && child.geometry && child.name !== "ContactShadowDisc") child.raycast(raycaster, hits);
+		});
+		hits.sort((a, b) => a.distance - b.distance);
+		fuelCoverGroup.position.set((hits[0]?.point.x ?? carBox.max.x) + carSize.x * .008, coverY, coverZ);
 		fuelCoverGroup.visible = false;
 		wrapper.add(fuelCoverGroup);
 		helperMeshes.push(fuelCoverGroup);
@@ -59524,8 +59469,9 @@ function sportGaugeAngleKmh(speed) {
 	}
 	return 96;
 }
-var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
+var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
+	const criticalFuel = fuelAlert && rangeFraction !== null && rangeKm < 10;
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
@@ -59540,10 +59486,10 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent }) => {
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
-					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+					style: { opacity: fuelAlert && index === 0 ? 1 : Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { className: fuelAlert && index === 0 ? `sport-fuel-low${criticalFuel ? " sport-fuel-critical" : ""}` : void 0, children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: fuelAlert && index === 0 ? "#ff3030" : isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
 					] })
 				}, index))
 	] });
@@ -59566,7 +59512,7 @@ var SportDoorIcon = ({ doors = {} }) => {
 		] })
 	});
 };
-var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, doors, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
+var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, accent = "#ff3030", doorAlert, doors, lowFuel, fuelAlert, oilAlert, onToggleUnit, onDismissFuel, onDismissOil }) => {
 	const gear = value == null ? null : Math.round(value) > 0 ? "D" : "P";
 	const angle = sportGaugeAngleKmh(unit === "MPH" ? (value ?? 0) * 1.609344 : value ?? 0) + 39.4;
 	const rangeFraction = sportRangeFraction(rangeKm);
@@ -59575,7 +59521,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGaugeFace, { rangeKm, isDayMode, accent })
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportGaugeFace, { rangeKm, isDayMode, accent, fuelAlert })
 			] }),
 			value != null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", className: "sport-gauge-needle", style: { transform: `rotate(${angle}deg)` }, children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
@@ -59593,12 +59539,11 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", disabled: !lowFuel, onClick: lowFuel ? onDismissFuel : void 0, "aria-label": lowFuel ? fuelAlert ? "Clear fuel warning" : "Restore fuel warning" : "Fuel range", className: fuelAlert ? `sport-fuel-low${rangeFraction !== null && rangeKm < 10 ? " sport-fuel-critical" : ""}` : "", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: doorAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SportDoorIcon, { doors }) }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: fuelAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onDismissFuel, title: "Clear fuel warning", "aria-label": "Clear fuel warning", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: oilAlert && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onDismissOil, title: "Clear oil warning", "aria-label": "Clear oil service warning", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wrench, { "aria-hidden": "true" }) }) })
 			] }),
 			gear && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `sport-gear sport-gear-${gear.toLowerCase()}`, "aria-label": gear === "D" ? "Gear D, moving" : "Gear P, stopped", children: gear })
@@ -60660,6 +60605,7 @@ function App() {
 				rangeKm: knownFuelRange ?? (isLowFuelAlert && Number.isFinite(fuelRemainingKm) ? fuelRemainingKm : null),
 				doorAlert: nativeCanbus.anyDoorOpen,
 				doors: nativeCanbus.snapshot.doors,
+				lowFuel: isLowFuelAlert,
 				fuelAlert: activeFuelWarning,
 				oilAlert: isServiceAlert && !serviceAnimationDismissed,
 				onToggleUnit: handleToggleSpeedUnit,

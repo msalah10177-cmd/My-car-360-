@@ -94,6 +94,12 @@
 }
 .sport-gauge-day .sport-gauge-fuel-art { filter: brightness(0); }
 .sport-gauge-fuel-segment { transition: opacity 350ms ease-out; }
+.sport-gauge .sport-fuel-low { color: #ff3030; }
+.sport-gauge .sport-fuel-low .sport-gauge-fuel-art { filter: brightness(0) saturate(100%) invert(26%) sepia(99%) saturate(2780%) hue-rotate(346deg) brightness(105%); }
+.sport-fuel-critical { animation: sport-fuel-flash 1s ease-in-out infinite; }
+@keyframes sport-fuel-flash {
+  50% { opacity: .2; }
+}
 .sport-gauge-readout {
   position: absolute;
   top: 55%;
@@ -133,13 +139,15 @@
   line-height: 1.1;
 }
 .sport-range svg { width: 1em; height: 1em; flex: none; }
+.sport-range button { color: inherit; }
+.sport-range button:not(:disabled) { pointer-events: auto; cursor: pointer; }
 .sport-warnings {
   position: absolute;
   top: 69%;
   left: 27%;
   width: 46%;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   text-align: center;
   font-size: clamp(6px, .75vw, 10px);
   font-weight: 900;
@@ -152,6 +160,7 @@
 .sport-gauge-day .sport-door-body { stroke: #141414; }
 @media (prefers-reduced-motion: reduce) {
   .sport-gauge-needle, .sport-gauge-fuel-segment { transition: none; }
+  .sport-fuel-critical { animation: none; }
 }
 
 .vehicle-info-views-open {
