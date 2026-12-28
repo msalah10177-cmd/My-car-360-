@@ -58362,7 +58362,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, children }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, compact = false, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58383,11 +58383,11 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`
 	} : {
 		[side]: `max(8px, env(safe-area-inset-${side}, 0px))`,
-		bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))"
+		...(initialTop ? { top: initialTop } : { bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))" })
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,
-		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${compact ? " hud-floating-shortcut-compact" : ""}`,
 		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
 			if (event.button !== 0) return;
@@ -58580,6 +58580,17 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M5 8h10a3 3 0 0 1 3 3v2H5v-2a3 3 0 0 1 3-3M7 13v2m9-2v2M8 11h.01M15 11h.01" }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M7 5c2-2 5-2 7 0" })
+							]
+					})
+				}),
+				fullScreen === false && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+						storageKey: "seat_ambient_quick_colors_position", label: "Quick ambient colors", side: "right", initialTop: "40vh", compact: true, isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+						onActivate: () => window.AeroDriveNative.showAmbientQuickColors(),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+							viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M9 18h6M10 22h4" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 14a6 6 0 1 0-6 0c.6.4 1 1 1 1.8V17h4v-1.2c0-.8.4-1.4 1-1.8Z" })
 							]
 					})
 				})

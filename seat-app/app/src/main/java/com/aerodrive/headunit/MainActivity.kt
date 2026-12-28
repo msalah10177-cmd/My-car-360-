@@ -63,6 +63,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -116,6 +117,14 @@ class MainActivity : ComponentActivity() {
     private var ambientNotificationsReady = false
     private var activeBleDeviceName: String? = null
     private var ambientPanel: View? = null
+    private var ambientQuickMenu: PopupWindow? = null
+    private val ambientColorPresets = listOf(
+        "Red" to Color.RED, "Green" to Color.GREEN, "Blue" to Color.BLUE,
+        "Orange" to Color.rgb(255, 96, 0), "Yellow" to Color.YELLOW, "Cyan" to Color.CYAN,
+        "Purple" to Color.MAGENTA, "Pink" to Color.rgb(255, 70, 145), "White" to Color.WHITE,
+        "Lime" to Color.rgb(160, 255, 0), "Teal" to Color.rgb(0, 170, 140),
+        "Sky blue" to Color.rgb(40, 140, 255), "Violet" to Color.rgb(130, 60, 255)
+    )
     private var ambientPreview: AmbientInteriorView? = null
     private var ambientDayMode = false
     private var ambientWarningChannel: Int? = null
@@ -581,6 +590,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { handleBleShortcut() }
         }
 
+        @JavascriptInterface
+        fun showAmbientQuickColors() {
+            runOnUiThread { showAmbientQuickColorsMenu() }
+        }
+
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -768,6 +782,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        ambientQuickMenu?.dismiss()
         activityStarted = false
         setSceneActive(false)
         super.onStop()
@@ -821,6 +836,7 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchWindowMode() {
         val full = isFullScreenWindow()
+        if (full != false) ambientQuickMenu?.dismiss()
         if (full != null) ambientPreview?.setSplitArtwork(!full)
         if (!isWebReady) return
         webView.evaluateJavascript(
@@ -902,6 +918,63 @@ class MainActivity : ComponentActivity() {
                 reconnectSavedAmbientDevice()
             }
         }
+    }
+
+    private fun showAmbientQuickColorsMenu() {
+        if (isFinishing || isDestroyed || isFullScreenWindow() != false || ambientPanel != null) return
+        ambientQuickMenu?.dismiss()
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        if (appLayout.width <= dp(16)) {
+            Toast.makeText(this, "Color menu unavailable; try again", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                setColor(0xF0222932.toInt())
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0x88FFFFFF.toInt())
+            }
+        }
+        val menu = PopupWindow(content, minOf(dp(296), appLayout.width - dp(16)), WindowManager.LayoutParams.WRAP_CONTENT, true).apply {
+            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
+            isOutsideTouchable = true
+            elevation = dp(8).toFloat()
+        }
+        ambientQuickMenu = menu
+        menu.setOnDismissListener { if (ambientQuickMenu === menu) ambientQuickMenu = null }
+        ambientColorPresets.chunked(7).forEach { row ->
+            val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.forEach { (name, color) ->
+                val cell = FrameLayout(this).apply {
+                    contentDescription = name
+                    isFocusable = true
+                    setOnClickListener {
+                        if (ambientWriteCharacteristic == null || !ambientNotificationsReady) {
+                            Toast.makeText(this@MainActivity, "Connect using Ambient Light first", Toast.LENGTH_SHORT).show()
+                        } else if (ambientModeReady()) {
+                            val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                            val zone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
+                            sendAmbientColor(color, zone, preferences.getBoolean(AMBIENT_MATCH_ZONES, true))
+                            menu.dismiss()
+                        }
+                    }
+                }
+                cell.addView(View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                        setStroke(dp(1), Color.WHITE)
+                    }
+                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                swatches.addView(cell, LinearLayout.LayoutParams(0, dp(40), 1f))
+            }
+            repeat(7 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(40), 1f)) }
+            content.addView(swatches)
+        }
+        menu.showAtLocation(appLayout, Gravity.TOP or Gravity.END, dp(8), dp(80))
     }
 
     private fun showAmbientLightControls() {
@@ -1037,21 +1110,7 @@ class MainActivity : ComponentActivity() {
             textSize = 12f
         })
         slidersColumn.addView(colorSlider, LinearLayout.LayoutParams(-1, dp(24)))
-        val colorPresets = listOf(
-            "Red" to Color.RED,
-            "Green" to Color.GREEN,
-            "Blue" to Color.BLUE,
-            "Orange" to Color.rgb(255, 96, 0),
-            "Yellow" to Color.YELLOW,
-            "Cyan" to Color.CYAN,
-            "Purple" to Color.MAGENTA,
-            "Pink" to Color.rgb(255, 70, 145),
-            "White" to Color.WHITE,
-            "Lime" to Color.rgb(160, 255, 0),
-            "Teal" to Color.rgb(0, 170, 140),
-            "Sky blue" to Color.rgb(40, 140, 255),
-            "Violet" to Color.rgb(130, 60, 255)
-        )
+        val colorPresets = ambientColorPresets
         val swatchRows = mutableListOf<LinearLayout>()
         val swatchDots = mutableListOf<View>()
         colorPresets.chunked(7).forEach { row ->

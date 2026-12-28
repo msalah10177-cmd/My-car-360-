@@ -422,6 +422,12 @@
   box-sizing: border-box;
 }
 
+.hud-floating-shortcut-compact {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
 @media (max-width: 720px) {
   .hud-floating-shortcut {
     gap: 3px;
@@ -435,6 +441,8 @@
   height: 20px;
   flex-shrink: 0;
 }
+
+.hud-floating-shortcut-compact svg { width: 20px; height: 20px; }
 
 .hud-model-alerts {
   margin-top: 4px;
