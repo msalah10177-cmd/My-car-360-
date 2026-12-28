@@ -14,64 +14,8 @@ assert(!source.includes("Cyber Coupe"));
 assert(!source.includes("Formula Racer"));
 assert(!source.includes("removeSavedSample"));
 
-const spoilerStart = source.indexOf("function addIbizaSpoiler(");
-const spoilerEnd = source.indexOf("\nvar WHEEL_NAME_INCLUDE_RE", spoilerStart);
-assert(spoilerStart >= 0 && spoilerEnd > spoilerStart);
-class Group {
-  constructor(name = "") { this.name = name; this.children = []; }
-  add(child) { this.children.push(child); }
-  getObjectByName(name) {
-    if (this.name === name) return this;
-    for (const child of this.children) {
-      const found = child.getObjectByName(name);
-      if (found) return found;
-    }
-    return null;
-  }
-  traverse(callback) { callback(this); this.children.forEach(child => child.traverse(callback)); }
-  updateMatrixWorld() {}
-}
-class Mesh extends Group {
-  constructor(geometry, material) { super(); this.geometry = geometry; this.material = material; }
-}
-class BufferGeometry {
-  setAttribute(name, attribute) { this[name] = attribute; }
-  setIndex(indices) { this.indices = indices; }
-  computeVertexNormals() {}
-}
-const spoilerContext = {
-  Group, Mesh, BufferGeometry,
-  Float32BufferAttribute: class { constructor(values) { this.values = values; } },
-  MeshStandardMaterial: class {},
-  Box3: class {
-    setFromObject(object) {
-      this.min = { x: -.55, y: 1.48, z: -1.67 };
-      this.max = { x: .55, y: object.name === "trunk_panel_mesh" ? 1.81 : 1.74, z: -1.24 };
-      return this;
-    }
-    isEmpty() { return false; }
-  }
-};
-vm.createContext(spoilerContext);
-vm.runInContext(source.slice(spoilerStart, spoilerEnd), spoilerContext);
-const ibiza = new Group();
-for (const name of ["trunk_glass", "trunk_panel_mesh", "EXT_CHAPA_ACC_M_IBIZAFR_CHAPA_ACC_0", "INT_FAROS_ACC_M_IBIZAFR_INT_FAROS_ACC_0"]) {
-  ibiza.add(new Group(name));
-}
-const wrapper = new Group();
-wrapper.add(ibiza);
-assert.strictEqual(spoilerContext.addIbizaSpoiler(ibiza, wrapper), true);
-const spoiler = wrapper.getObjectByName("IbizaCustomRearSpoiler");
-assert.strictEqual(spoiler.children.length, 1, "the spoiler has no raised supports or endplates");
-const bladeVertices = spoiler.getObjectByName("SpoilerBlade").geometry.position.values;
-const bladeY = bladeVertices.filter((_, index) => index % 3 === 1);
-const bladeX = bladeVertices.filter((_, index) => index % 3 === 0);
-assert(Math.max(...bladeY) <= 1.81 + .01 * 1.1, "the blade stays close to the existing roof cap");
-assert(Math.max(...bladeX) - Math.min(...bladeX) <= 1.1, "the blade fits within the cap width");
-assert.strictEqual(spoilerContext.addIbizaSpoiler(ibiza, wrapper), false);
-assert.strictEqual(spoilerContext.addIbizaSpoiler(new Group(), new Group()), false);
-ibiza.add(new Group("original_rear_wing"));
-assert.strictEqual(spoilerContext.addIbizaSpoiler(ibiza, new Group()), false);
+assert(!source.includes("addIbizaSpoiler") && !source.includes("IbizaCustomRearSpoiler"),
+  "uploaded models do not receive the extra Ibiza spoiler");
 
 const start = source.indexOf("\t(0, import_react.useEffect)(() => {\n\t\tlet isMounted = true;\n\t\tasync function loadPersistentModel()");
 const end = source.indexOf("\n\t(0, import_react.useEffect)", start + 10);

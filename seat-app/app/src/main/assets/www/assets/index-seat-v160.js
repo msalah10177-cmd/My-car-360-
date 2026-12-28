@@ -53316,60 +53316,6 @@ function normalizeAndCenterModel(model, targetSize = 3.8) {
 	};
 }
 
-function addIbizaSpoiler(model, wrapper) {
-	const glass = model.getObjectByName("trunk_glass");
-	const trunk = model.getObjectByName("trunk_panel_mesh");
-	if (!glass || !trunk ||
-		!model.getObjectByName("EXT_CHAPA_ACC_M_IBIZAFR_CHAPA_ACC_0") ||
-		!model.getObjectByName("INT_FAROS_ACC_M_IBIZAFR_INT_FAROS_ACC_0") ||
-		wrapper.getObjectByName("IbizaCustomRearSpoiler")) return false;
-	let hasSpoiler = false;
-	model.traverse((child) => {
-		if (/spoiler|rear.?wing/i.test(child.name || "")) hasSpoiler = true;
-	});
-	if (hasSpoiler) return false;
-	model.updateMatrixWorld(true);
-	const glassBox = new Box3().setFromObject(glass);
-	const trunkBox = new Box3().setFromObject(trunk);
-	if (glassBox.isEmpty() || trunkBox.isEmpty()) return false;
-	const width = glassBox.max.x - glassBox.min.x;
-	if (width <= 0) return false;
-	const centerX = (glassBox.min.x + glassBox.max.x) / 2;
-	const frontZ = glassBox.max.z - width * .015;
-	const wingY = trunkBox.max.y + width * .006;
-	const material = new MeshStandardMaterial({ color: 0x181a1c, metalness: .12, roughness: .55, side: 2 });
-	const spoiler = new Group();
-	spoiler.name = "IbizaCustomRearSpoiler";
-	const addPrism = (points, offset, name, faces = null) => {
-		const vertices = points.flatMap((point) => point);
-		for (const point of points) vertices.push(point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]);
-		const indices = [];
-		const count = points.length;
-		const triangles = faces || Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]);
-		for (const [a, b, c] of triangles) indices.push(a, c, b, count + a, count + b, count + c);
-		for (let i = 0; i < count; i++) {
-			const next = (i + 1) % count;
-			indices.push(i, next, count + next, i, count + next, count + i);
-		}
-		const geometry = new BufferGeometry();
-		geometry.setAttribute("position", new Float32BufferAttribute(vertices, 3));
-		geometry.setIndex(indices);
-		geometry.computeVertexNormals();
-		const mesh = new Mesh(geometry, material);
-		mesh.name = name;
-		spoiler.add(mesh);
-	};
-	addPrism([
-		[centerX - .49 * width, wingY - .035 * width, frontZ],
-		[centerX, wingY, frontZ],
-		[centerX + .49 * width, wingY - .035 * width, frontZ],
-		[centerX + .47 * width, wingY - .050 * width, frontZ - .15 * width],
-		[centerX, wingY - .015 * width, frontZ - .15 * width],
-		[centerX - .47 * width, wingY - .050 * width, frontZ - .15 * width]
-	], [0, -.02 * width, 0], "SpoilerBlade", [[0, 1, 4], [0, 4, 5], [1, 2, 3], [1, 3, 4]]);
-	wrapper.add(spoiler);
-	return true;
-}
 var WHEEL_NAME_INCLUDE_RE = /wheel|tire|tyre|rim|roue|roda|rad|felge|reifen|pneu|llanta|rueda|ruota|hubcap|spoke|lug|brakedisc|brake_disc|rotor/i;
 var WHEEL_STRICT_EXCLUDE_RE = /caliper|brembo|steer|volant|fender|arch|mudguard|well|house|susp|strut|shock|spring|knuckle|body|chassis|door|glass|window|windshield|bumper|hood|bonnet|trunk|boot|spoiler|wing|mirror|seat|interior|dash|console|exhaust|muffler|grille|headlight|taillight|lamp|light|plate|wiper|antenna|roof|floor|underbody|skirt/i;
 /**
@@ -56263,7 +56209,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 						wheelControllerRef.current = createWheelSpinController(wrapper);
 						carLightsControllerRef.current = createCarLightsController(wrapper);
 						carMaintenanceControllerRef.current = createCarMaintenanceAlertController(wrapper);
-						addIbizaSpoiler(rawModel, wrapper);
 						sceneRef.current.add(wrapper);
 						currentModelGroupRef.current = wrapper;
 						startWelcomeDriveInScene(wrapper);
