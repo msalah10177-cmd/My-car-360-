@@ -104,17 +104,53 @@ assert.strictEqual(rearLight.material.emissive.r, 0);
 assert.strictEqual(rearGlow.material.opacity, .35, "releasing the brake restores the running light");
 assert.strictEqual(rearLens.mesh.visible, false, "releasing the brake turns the circles off");
 
-const tankStart = source.indexOf("\t\tconst tankCenterY =");
-const tankEnd = source.indexOf("\n", tankStart);
-assert(tankStart >= 0 && tankEnd > tankStart);
-for (const [bottom, height] of [[0, 2], [-3, 5]]) {
-  const tankY = vm.runInNewContext(source.slice(tankStart, tankEnd) + "\ntankCenterY", {
-    carBox: { min: { y: bottom } }, carSize: { y: height }
-  });
-  assert(tankY > bottom + height * .3 && tankY < bottom + height * .4,
-    "fuel-tank alert sits inside the lower car body relative to the model bounds");
+const fuelStart = source.indexOf("\tconst ensureFuelInitialized = () => {");
+const fuelEnd = source.indexOf("\n\tconst ensureServiceInitialized", fuelStart);
+assert(fuelStart >= 0 && fuelEnd > fuelStart);
+class FuelVector {
+  constructor(x = 0, y = 0, z = 0) { this.set(x, y, z); }
+  set(x, y, z) { Object.assign(this, { x, y, z }); return this; }
+  clone() { return new FuelVector(this.x, this.y, this.z); }
+  copy(other) { return this.set(other.x, other.y, other.z); }
+  identity() { return this.set(0, 0, 0); }
 }
-assert(source.includes("fuelCoverGroup.position.set(carCenter.x, tankCenterY, tankCenterZ)"));
+class FuelMesh {
+  constructor(geometry, material) { this.geometry = geometry; this.material = material; this.visible = true; }
+  raycast(raycaster, hits) {
+    assert.strictEqual(raycaster.ray.direction.x, -1, "cast inward from the right side");
+    hits.push({ distance: 4, point: { x: .6 } }, { distance: 3, point: { x: .8 } });
+  }
+}
+const originalMesh = new FuelMesh({}, {});
+const fuelWrapper = {
+  position: new FuelVector(1, 2, 3), quaternion: new FuelVector(4, 5, 6), scale: new FuelVector(2, 2, 2),
+  updateMatrixWorld() {},
+  traverse(callback) { callback(originalMesh); },
+  add(group) { this.alert = group; }
+};
+const fuelContext = {
+  wrapper: fuelWrapper, isFuelInitialized: false, fuelCoverGroup: null, clonedMaterials: [], fuelAlertMaterials: [], helperGeometries: [], helperMeshes: [],
+  Vector3: FuelVector, Mesh: FuelMesh,
+  Box3: class {
+    constructor() { this.min = { y: 0 }; this.max = { x: 1 }; }
+    setFromObject() { return this; }
+    getSize(v) { v.set(2, 2, 4); }
+    getCenter(v) { v.set(0, 1, 0); }
+  },
+  Group: class { constructor() { this.children = []; this.position = new FuelVector(); } add(item) { this.children.push(item); } },
+  CylinderGeometry: class { rotateZ() {} },
+  MeshStandardMaterial: class { constructor(options) { Object.assign(this, options); } },
+  Color: class { constructor(value) { this.value = value; } },
+  Ray: class { constructor(origin, direction) { this.origin = origin; this.direction = direction; } }
+};
+vm.createContext(fuelContext);
+vm.runInContext(source.slice(fuelStart, fuelEnd) + "\nensureFuelInitialized();", fuelContext);
+assert.strictEqual(fuelWrapper.alert.name, "MaintenanceRightFuelCover");
+assert(Math.abs(fuelWrapper.alert.position.x - .816) < 1e-9, "marker uses the nearest body surface");
+assert(Math.abs(fuelWrapper.alert.position.y - 1.16) < 1e-9);
+assert(Math.abs(fuelWrapper.alert.position.z + 1.12) < 1e-9, "marker is at the rear");
+assert.strictEqual(fuelWrapper.alert.visible, false);
+assert.deepStrictEqual([fuelWrapper.position.x, fuelWrapper.position.y, fuelWrapper.position.z], [1, 2, 3], "model transform is restored");
 
 const roadStart = source.indexOf("function createRoadEnvironment(");
 const roadEnd = source.indexOf("\n// src/utils/renderSuspension.ts", roadStart);
