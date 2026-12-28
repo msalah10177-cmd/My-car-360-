@@ -16,12 +16,14 @@ public class AmbientArtworkTest {
             assertRedCount(image, 865, 531, 873, 590, 70, Integer.MAX_VALUE, "right gear knob accent");
             assertRedCount(image, 849, 606, 872, 719, 700, Integer.MAX_VALUE, "gear stitching");
         }
-        BufferedImage split = load("ambient-split-interior.png");
-        assertDarkPixel(split, 5, 607, 65, "removed split door highlight");
-        assertDarkPixel(split, 30, 592, 65, "removed split door highlight");
-        assertDarkPixel(split, 60, 574, 65, "removed split door highlight");
-        assertRedCount(split, 35, 680, 120, 742, 30, Integer.MAX_VALUE, "split window switches");
-        assertRedCount(split, 730, 810, 780, 910, 100, Integer.MAX_VALUE, "split gear stitching");
+        for (String name : new String[] {"ambient-split-interior.png", "ambient-split-interior-day.png"}) {
+            BufferedImage split = load(name);
+            assertDarkPixel(split, 5, 607, 65, "removed split door highlight");
+            assertDarkPixel(split, 30, 592, 65, "removed split door highlight");
+            assertDarkPixel(split, 60, 574, 65, "removed split door highlight");
+            assertRedCount(split, 35, 680, 120, 742, 30, Integer.MAX_VALUE, "split window switches");
+            assertRedCount(split, 730, 810, 780, 910, 100, Integer.MAX_VALUE, "split gear stitching");
+        }
         System.out.println("Ambient artwork checks passed");
     }
 
