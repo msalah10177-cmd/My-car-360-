@@ -152,12 +152,13 @@ vm.createContext(fuelContext);
 vm.runInContext(source.slice(fuelStart, fuelEnd) + "\nensureFuelInitialized();", fuelContext);
 assert.strictEqual(fuelWrapper.alert.name, "MaintenanceRightFuelCover");
 const cover = fuelWrapper.alert.children[0].geometry;
-assert.strictEqual(cover.position.array.length, 75);
-assert.strictEqual(cover.index.length, 96);
+assert.strictEqual(cover.position.array.length, 243);
+assert.strictEqual(cover.index.length, 384);
 assert(Math.abs(cover.position.array[0] + .804) < 1e-9, "marker follows the nearest body surface");
-assert(Math.abs(cover.position.array[37] - 1.306) < 1e-9);
-assert(Math.abs(cover.position.array[38] + 1.284) < 1e-9, "marker is at the right rear cover");
-assert.deepStrictEqual(Array.from(cover.index.slice(0, 3)), [0, 1, 5], "cover faces outward");
+assert(Math.abs(cover.position.array[121] - 1.336) < 1e-9, "marker is raised over the cover");
+assert(Math.abs(cover.position.array[122] + 1.284) < 1e-9, "marker is at the right rear cover");
+assert(cover.position.array[2] > cover.position.array[29], "cover corners are rounded inward");
+assert.deepStrictEqual(Array.from(cover.index.slice(0, 3)), [0, 1, 9], "cover faces outward");
 assert.strictEqual(fuelWrapper.alert.visible, false);
 assert.deepStrictEqual([fuelWrapper.position.x, fuelWrapper.position.y, fuelWrapper.position.z], [1, 2, 3], "model transform is restored");
 

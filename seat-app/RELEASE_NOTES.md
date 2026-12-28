@@ -1,6 +1,6 @@
 # SEAT v1.0.121
 
-- Corrects the low-fuel highlight to the right rear fuel cover on the Ibiza v9 model.
+- Corrects the low-fuel highlight to the right rear fuel cover on the Ibiza v9 model, with a raised position and a closer-fitting rounded shape.
 - Flashes the printed sport-gauge pump symbol orange below 80 km and red below 20 km during an active warning. Restores the range icon and fuel segments to their normal appearance.
 
 Check the marker position and gauge on the head unit while parked; placement depends on the uploaded model. Vehicle range may be outdated and should be compared with the factory display. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
