@@ -557,13 +557,24 @@ class MainActivity : ComponentActivity() {
                 return
             }
             try {
-                startActivity(intent)
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
+                startActivity(intent, options.toBundle())
+                appLayout.postDelayed({
+                    if (!isFinishing && !isDestroyed && hasWindowFocus() && isFullScreenWindow() == false) {
+                        Log.w("AeroDrive", "SEAT is still in a split window after the main display launch")
+                        Toast.makeText(this@MainActivity, "SEAT could not open full screen; use the factory app drawer", Toast.LENGTH_LONG).show()
+                    }
+                }, 2500L)
             } catch (error: ActivityNotFoundException) {
                 Log.e("AeroDrive", "SEAT launcher activity is unavailable", error)
                 Toast.makeText(this@MainActivity, "SEAT launcher unavailable", Toast.LENGTH_LONG).show()
             } catch (error: SecurityException) {
-                Log.e("AeroDrive", "SEAT launcher activity launch denied", error)
-                Toast.makeText(this@MainActivity, "Could not open SEAT", Toast.LENGTH_LONG).show()
+                Log.e("AeroDrive", "SEAT main display launch denied", error)
+                Toast.makeText(this@MainActivity, "Could not open SEAT on the main display", Toast.LENGTH_LONG).show()
+            } catch (error: IllegalArgumentException) {
+                Log.e("AeroDrive", "SEAT main display launch unavailable", error)
+                Toast.makeText(this@MainActivity, "Main display unavailable", Toast.LENGTH_LONG).show()
             }
         }
 
