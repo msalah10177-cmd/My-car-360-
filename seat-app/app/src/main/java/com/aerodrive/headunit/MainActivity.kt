@@ -149,6 +149,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var ambientStatusPending = false
+    private var ambientStatusRevision = 0
     private var ambientPreviewStatusPending = false
     private var ambientEditRevision = 0
     private var ambientSliderEditing = false
@@ -819,8 +820,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispatchWindowMode() {
-        if (!isWebReady) return
         val full = isFullScreenWindow()
+        if (full != null) ambientPreview?.setSplitArtwork(!full)
+        if (!isWebReady) return
         webView.evaluateJavascript(
             "window.__aeroFullScreen = $full; document.documentElement.dataset.aeroFullScreen = String($full); window.dispatchEvent(new Event('aerodrive:window-mode'));",
             null
@@ -1096,6 +1098,7 @@ class MainActivity : ComponentActivity() {
                     syncPreviewFromPreferences()
                     syncColorSlider()
                 }
+                maybeStartAmbientWarning()
             }
         })
         val brightnessLabel = TextView(this).apply {
@@ -1207,6 +1210,7 @@ class MainActivity : ComponentActivity() {
                     syncPreviewFromPreferences()
                     bar.progress = levels[selectedZone]
                 } else if (!autoBrightness.isChecked) sendAmbientZoneBrightness(bar.progress, selectedZone, matchZones)
+                maybeStartAmbientWarning()
             }
         })
         autoBrightness.setOnCheckedChangeListener { _, checked ->
@@ -1312,7 +1316,7 @@ class MainActivity : ComponentActivity() {
             val width = right - left
             val height = bottom - top
             val full = isFullScreenWindow()
-            if (width > 0 && height > 0) preview.setSplitArtwork(full == false)
+            if (width > 0 && height > 0 && full != null) preview.setSplitArtwork(!full)
             if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight || full != previousFull)) {
                 previousWidth = width
                 previousHeight = height
@@ -1477,7 +1481,12 @@ class MainActivity : ComponentActivity() {
                 } else if (status != null && ambientStatusPending) {
                     ambientStatusPending = false
                     bleMainHandler.removeCallbacks(ambientStatusTimeout)
-                    startAmbientWarning(status)
+                    if (ambientStatusRevision == ambientEditRevision && !ambientSliderEditing &&
+                        ambientCommandQueue.isEmpty()) {
+                        startAmbientWarning(status)
+                    } else {
+                        maybeStartAmbientWarning()
+                    }
                 } else if (status != null && ambientPreviewStatusPending) {
                     ambientPreviewStatusPending = false
                     bleMainHandler.removeCallbacks(ambientPreviewStatusTimeout)
@@ -1617,13 +1626,14 @@ class MainActivity : ComponentActivity() {
 
     private fun maybeStartAmbientWarning() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        if (ambientStatusPending || ambientPreviewStatusPending || ambientWarningRunning || ambientWarningRestoring || !sceneActive || reverseActive ||
+        if (ambientStatusPending || ambientPreviewStatusPending || ambientSliderEditing || ambientWarningRunning || ambientWarningRestoring || !sceneActive || reverseActive ||
             activeGatt == null || ambientWriteCharacteristic == null || !ambientNotificationsReady ||
             ambientCommandWritePending || ambientCommandQueue.isNotEmpty() ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             preferences.getBoolean(AMBIENT_WARNING_RESTORE, false) ||
             !ambientWarningGate.hasPending()) return
         ambientStatusPending = true
+        ambientStatusRevision = ambientEditRevision
         ambientNotificationBuffer.clear()
         enqueueAmbientCommand("0A01")
         bleMainHandler.postDelayed(ambientStatusTimeout, 4000L)

@@ -1,4 +1,13 @@
-# SEAT v1.0.117
+# SEAT v1.0.118
+
+- Adds a raised black spoiler to the recognized Ibiza model when it does not already have one.
+- Synchronizes the ambient interior artwork with full/split window changes.
+- Colors the daytime sport-gauge needle and rim glow to match the selected accent.
+- Retries the pre-warning light snapshot if lighting settings change while the controller status is being requested.
+
+Check the spoiler, gauge and window transitions on the head unit. Verify ambient warning restoration with the controller; Bluetooth timing and firmware behavior may vary. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+## Previous: v1.0.117
 
 - Aligns the split dashboard strip with the vent and its visible continuation behind the steering wheel. Only a narrow gap is visible between the wheel and instrument cluster at that height.
 

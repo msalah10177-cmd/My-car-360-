@@ -43,6 +43,13 @@ assert(tick.includes("!sceneActive") && tick.includes("reverseActive") && tick.i
 assert(!tick.includes("9_000L") && !activity.includes("ambientWarningStartedAt"), "do not stop an active warning after a fixed duration");
 const eligibility = activity.slice(activity.indexOf("private fun maybeStartAmbientWarning()"), activity.indexOf("private fun startAmbientWarning("));
 assert(eligibility.includes("!ambientWarningGate.hasPending()") && eligibility.includes("!sceneActive") && eligibility.includes("reverseActive"), "pending alarms can start without GPS while preserving lifecycle guards");
+assert(eligibility.includes("ambientSliderEditing") && eligibility.includes("ambientStatusRevision = ambientEditRevision"),
+  "warning snapshots wait for active edits and record their revision");
+const statusResponse = activity.slice(activity.indexOf("} else if (status != null && ambientStatusPending)"), activity.indexOf("} else if (status != null && ambientPreviewStatusPending)"));
+assert(statusResponse.includes("ambientStatusRevision == ambientEditRevision") &&
+  statusResponse.includes("!ambientSliderEditing") &&
+  statusResponse.includes("ambientCommandQueue.isEmpty()") && statusResponse.includes("maybeStartAmbientWarning()"),
+  "a snapshot made stale by edits or pending writes is retried rather than restoring an old mode");
 const warningStart = activity.slice(activity.indexOf("private fun startAmbientWarning("), activity.indexOf("private fun stopAmbientWarning("));
 assert(warningStart.includes("status.withColors(") &&
   warningStart.includes("preferences.getInt(AMBIENT_ZONE1_COLOR, status.color1)") &&
