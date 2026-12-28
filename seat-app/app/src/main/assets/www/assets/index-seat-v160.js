@@ -54544,22 +54544,49 @@ function createCarMaintenanceAlertController(wrapper) {
 			origOpacity: .92,
 			origEmissiveIntensity: 3.5
 		});
-		const coverRadius = Math.min(carSize.y * .075, carSize.z * .035);
-		const coverGeometry = new CylinderGeometry(coverRadius, coverRadius, carSize.x * .012, 32);
-		coverGeometry.rotateZ(Math.PI / 2);
-		helperGeometries.push(coverGeometry);
-		const coverMesh = new Mesh(coverGeometry, coverMat);
-		coverMesh.renderOrder = 25;
-		fuelCoverGroup.add(coverMesh);
-		const coverY = carBox.min.y + carSize.y * .58;
-		const coverZ = carCenter.z - carSize.z * .28;
-		const raycaster = { ray: new Ray(new Vector3(carBox.max.x + carSize.x, coverY, coverZ), new Vector3(-1, 0, 0)), near: 0, far: carSize.x * 1.5 };
-		const hits = [];
+		const coverY = carBox.min.y + carSize.y * .653;
+		const coverZ = carCenter.z - carSize.z * .321;
+		const coverHeight = carSize.y * .062;
+		const coverWidth = carSize.z * .061;
+		const meshes = [];
 		wrapper.traverse((child) => {
-			if (child instanceof Mesh && child.visible && child.geometry && child.name !== "ContactShadowDisc") child.raycast(raycaster, hits);
+			if (child instanceof Mesh && child.visible && child.geometry && child.name !== "ContactShadowDisc") meshes.push(child);
 		});
-		hits.sort((a, b) => a.distance - b.distance);
-		fuelCoverGroup.position.set((hits[0]?.point.x ?? carBox.max.x) + carSize.x * .008, coverY, coverZ);
+		const ibizaBody = meshes.find((mesh) => mesh.name === "EXT_CHAPA_ACC_M_IBIZAFR_CHAPA_ACC_0");
+		const targets = ibizaBody ? [ibizaBody] : meshes;
+		const positions = [];
+		const found = [];
+		const steps = 4;
+		for (let row = 0; row <= steps; row++) {
+			for (let col = 0; col <= steps; col++) {
+				const y = coverY + (row / steps - .5) * coverHeight;
+				const inset = row === 0 || row === steps ? .1 : 0;
+				const z = coverZ + ((col / steps - .5) * (1 - 2 * inset)) * coverWidth;
+				const ray = new Ray(new Vector3(carBox.min.x - carSize.x, y, z), new Vector3(1, 0, 0));
+				const hits = [];
+				for (const mesh of targets) mesh.raycast({ ray, near: 0, far: carSize.x * 1.5 }, hits);
+				hits.sort((a, b) => a.distance - b.distance);
+				const point = hits[0]?.point;
+				found.push(Boolean(point));
+				positions.push(point ? point.x - carSize.x * .002 : carBox.min.x, y, z);
+			}
+		}
+		const indices = [];
+		for (let row = 0; row < steps; row++) for (let col = 0; col < steps; col++) {
+			const a = row * (steps + 1) + col, b = a + 1, c = a + steps + 1, d = c + 1;
+			if (found[a] && found[b] && found[c]) indices.push(a, b, c);
+			if (found[b] && found[c] && found[d]) indices.push(b, d, c);
+		}
+		if (indices.length) {
+			const coverGeometry = new BufferGeometry();
+			coverGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+			coverGeometry.setIndex(indices);
+			coverGeometry.computeVertexNormals();
+			helperGeometries.push(coverGeometry);
+			const coverMesh = new Mesh(coverGeometry, coverMat);
+			coverMesh.renderOrder = 25;
+			fuelCoverGroup.add(coverMesh);
+		} else console.warn("Could not locate a surface for the fuel-cover alert");
 		fuelCoverGroup.visible = false;
 		wrapper.add(fuelCoverGroup);
 		helperMeshes.push(fuelCoverGroup);
@@ -59471,7 +59498,7 @@ function sportGaugeAngleKmh(speed) {
 }
 var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
-	const criticalFuel = fuelAlert && rangeFraction !== null && rangeKm < 10;
+	const fuelWarning = fuelAlert && rangeFraction !== null && rangeKm < 80;
 	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
@@ -59483,13 +59510,18 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert 
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: accent, mask: "url(#sport-gauge-face-accent)" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: 628, cy: 600, r: 91, fill: "none", stroke: accent, strokeWidth: 3, className: "sport-gauge-logo-ring" }),
+				fuelWarning && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { x: 915, y: 889, width: 62, height: 68, viewBox: "915 889 62 68", overflow: "hidden", children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-pump-mask", maskUnits: "userSpaceOnUse", x: 915, y: 889, width: 62, height: 68, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272 }) }) }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 915, y: 889, width: 62, height: 68, fill: isDayMode ? "#ffffff" : "#000000" }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 915, y: 889, width: 62, height: 68, fill: rangeKm < 20 ? "#ff3030" : "#ff9f1c", mask: "url(#sport-gauge-pump-mask)", className: "sport-fuel-flash" })
+				] }),
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
-					style: { opacity: fuelAlert && index === 0 ? 1 : Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { className: fuelAlert && index === 0 ? `sport-fuel-low${criticalFuel ? " sport-fuel-critical" : ""}` : void 0, children: [
+					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: fuelAlert && index === 0 ? "#ff3030" : isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
 					] })
 				}, index))
 	] });
@@ -59539,7 +59571,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", disabled: !lowFuel, onClick: lowFuel ? onDismissFuel : void 0, "aria-label": lowFuel ? fuelAlert ? "Clear fuel warning" : "Restore fuel warning" : "Fuel range", className: fuelAlert ? `sport-fuel-low${rangeFraction !== null && rangeKm < 10 ? " sport-fuel-critical" : ""}` : "", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", disabled: !lowFuel, onClick: lowFuel ? onDismissFuel : void 0, "aria-label": lowFuel ? fuelAlert ? "Clear fuel warning" : "Restore fuel warning" : "Fuel range", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-warnings", children: [

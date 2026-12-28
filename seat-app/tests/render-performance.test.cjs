@@ -117,8 +117,8 @@ class FuelVector {
 class FuelMesh {
   constructor(geometry, material) { this.geometry = geometry; this.material = material; this.visible = true; }
   raycast(raycaster, hits) {
-    assert.strictEqual(raycaster.ray.direction.x, -1, "cast inward from the right side");
-    hits.push({ distance: 4, point: { x: .6 } }, { distance: 3, point: { x: .8 } });
+    assert.strictEqual(raycaster.ray.direction.x, 1, "cast inward from the right side");
+    hits.push({ distance: 4, point: { x: -.6 } }, { distance: 3, point: { x: -.8 } });
   }
 }
 const originalMesh = new FuelMesh({}, {});
@@ -132,13 +132,18 @@ const fuelContext = {
   wrapper: fuelWrapper, isFuelInitialized: false, fuelCoverGroup: null, clonedMaterials: [], fuelAlertMaterials: [], helperGeometries: [], helperMeshes: [],
   Vector3: FuelVector, Mesh: FuelMesh,
   Box3: class {
-    constructor() { this.min = { y: 0 }; this.max = { x: 1 }; }
+    constructor() { this.min = { x: -1, y: 0 }; this.max = { x: 1 }; }
     setFromObject() { return this; }
     getSize(v) { v.set(2, 2, 4); }
     getCenter(v) { v.set(0, 1, 0); }
   },
   Group: class { constructor() { this.children = []; this.position = new FuelVector(); } add(item) { this.children.push(item); } },
-  CylinderGeometry: class { rotateZ() {} },
+  BufferGeometry: class {
+    setAttribute(name, value) { this[name] = value; }
+    setIndex(value) { this.index = value; }
+    computeVertexNormals() {}
+  },
+  Float32BufferAttribute: class { constructor(array) { this.array = array; } },
   MeshStandardMaterial: class { constructor(options) { Object.assign(this, options); } },
   Color: class { constructor(value) { this.value = value; } },
   Ray: class { constructor(origin, direction) { this.origin = origin; this.direction = direction; } }
@@ -146,9 +151,13 @@ const fuelContext = {
 vm.createContext(fuelContext);
 vm.runInContext(source.slice(fuelStart, fuelEnd) + "\nensureFuelInitialized();", fuelContext);
 assert.strictEqual(fuelWrapper.alert.name, "MaintenanceRightFuelCover");
-assert(Math.abs(fuelWrapper.alert.position.x - .816) < 1e-9, "marker uses the nearest body surface");
-assert(Math.abs(fuelWrapper.alert.position.y - 1.16) < 1e-9);
-assert(Math.abs(fuelWrapper.alert.position.z + 1.12) < 1e-9, "marker is at the rear");
+const cover = fuelWrapper.alert.children[0].geometry;
+assert.strictEqual(cover.position.array.length, 75);
+assert.strictEqual(cover.index.length, 96);
+assert(Math.abs(cover.position.array[0] + .804) < 1e-9, "marker follows the nearest body surface");
+assert(Math.abs(cover.position.array[37] - 1.306) < 1e-9);
+assert(Math.abs(cover.position.array[38] + 1.284) < 1e-9, "marker is at the right rear cover");
+assert.deepStrictEqual(Array.from(cover.index.slice(0, 3)), [0, 1, 5], "cover faces outward");
 assert.strictEqual(fuelWrapper.alert.visible, false);
 assert.deepStrictEqual([fuelWrapper.position.x, fuelWrapper.position.y, fuelWrapper.position.z], [1, 2, 3], "model transform is restored");
 
