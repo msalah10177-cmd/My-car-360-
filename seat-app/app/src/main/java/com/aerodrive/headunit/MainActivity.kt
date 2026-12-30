@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private var activityStarted = false
     private var reverseActive = false
     private var floatingReturnButton: View? = null
+    private var appWidget: AppWidgetPanel? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
@@ -703,6 +704,11 @@ class MainActivity : ComponentActivity() {
             runOnUiThread { openSavedAppOrPicker() }
         }
 
+        @JavascriptInterface
+        fun openAppWidget() {
+            runOnUiThread { this@MainActivity.openAppWidget() }
+        }
+
         private fun launchSeatFromAndroidLauncher() {
             val intent = packageManager.getLaunchIntentForPackage(packageName)
             if (intent == null) {
@@ -903,6 +909,9 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
+        if (getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(APP_WIDGET_OPEN, false)) {
+            showSavedAppInWidget()
+        }
         val wakeFilter = IntentFilter()
         listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
         ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
@@ -1005,6 +1014,7 @@ class MainActivity : ComponentActivity() {
         val full = isFullScreenWindow()
         if (full != false) ambientQuickMenu?.dismiss()
         if (full != null) ambientPreview?.setSplitArtwork(!full)
+        appLayout.post { layoutAppWidget() }
         if (!isWebReady) return
         webView.evaluateJavascript(
             "window.__aeroFullScreen = $full; document.documentElement.dataset.aeroFullScreen = String($full); window.dispatchEvent(new Event('aerodrive:window-mode'));",
@@ -1015,6 +1025,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         unregisterReceiver(screenWakeReceiver)
         cancelWakeCheck()
+        appWidget?.release()
         wakeHandler.removeCallbacks(hideBarsAfterWake)
         bleMainHandler.removeCallbacks(applyAmbientRestore)
         bleMainHandler.removeCallbacks(applyAmbientRestoreAgain)
@@ -2292,7 +2303,98 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun openAppWidget() {
+        if (appWidget == null) showSavedAppInWidget() else pickWidgetApp()
+    }
+
+    private fun showSavedAppInWidget() {
+        val saved = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getString(APP_WIDGET_PACKAGE, null)
+        if (saved == null) {
+            pickWidgetApp()
+            return
+        }
+        val label = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(saved, 0)).toString()
+        } catch (error: PackageManager.NameNotFoundException) {
+            Log.w("AeroDrive", "Widget app $saved is no longer installed", error)
+            pickWidgetApp()
+            return
+        }
+        showInWidget(LaunchableApp(saved, label))
+    }
+
+    private fun pickWidgetApp() {
+        showAppList("Show app in widget") { app -> showInWidget(app) }
+    }
+
+    private fun showInWidget(app: LaunchableApp) {
+        val panel = appWidget ?: AppWidgetPanel(this, ::pickWidgetApp, ::closeAppWidget, ::resizeAppWidget).also {
+            it.visibility = View.INVISIBLE
+            // Index 1 keeps the ambient panel and other overlays above the widget.
+            appLayout.addView(it, 1, FrameLayout.LayoutParams(0, -1, Gravity.END))
+            appWidget = it
+        }
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putString(APP_WIDGET_PACKAGE, app.packageName)
+            .putBoolean(APP_WIDGET_OPEN, true)
+            .apply()
+        panel.show(app.packageName, app.label)
+        layoutAppWidget()
+    }
+
+    private fun closeAppWidget() {
+        val panel = appWidget ?: return
+        appWidget = null
+        panel.release()
+        appLayout.removeView(panel)
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(APP_WIDGET_OPEN, false).apply()
+        setDashboardRightMargin(0)
+    }
+
+    private fun resizeAppWidget(fingerScreenX: Float) {
+        if (appLayout.width <= 0) return
+        val location = IntArray(2)
+        appLayout.getLocationOnScreen(location)
+        val fraction = (location[0] + appLayout.width - fingerScreenX) / appLayout.width
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putFloat(APP_WIDGET_WIDTH, fraction.coerceIn(APP_WIDGET_MIN_WIDTH, APP_WIDGET_MAX_WIDTH))
+            .apply()
+        layoutAppWidget()
+    }
+
+    private fun layoutAppWidget() {
+        val panel = appWidget ?: return
+        val full = isFullScreenWindow() ?: return
+        val fraction = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+            .getFloat(APP_WIDGET_WIDTH, APP_WIDGET_DEFAULT_WIDTH)
+        val width = if (full) (appLayout.width * fraction).toInt() else 0
+        panel.visibility = if (full) View.VISIBLE else View.INVISIBLE
+        val params = panel.layoutParams as FrameLayout.LayoutParams
+        if (full && params.width != width) {
+            params.width = width
+            panel.layoutParams = params
+        }
+        setDashboardRightMargin(width)
+    }
+
+    private fun setDashboardRightMargin(margin: Int) {
+        val params = webView.layoutParams as FrameLayout.LayoutParams
+        if (params.rightMargin == margin) return
+        params.rightMargin = margin
+        webView.layoutParams = params
+    }
+
     private fun showLaunchableApps() {
+        showAppList("Open app in floating window") { app ->
+            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+                .edit()
+                .putString(SELECTED_APP_PACKAGE, app.packageName)
+                .apply()
+            launchAppInFreeformWindow(app)
+        }
+    }
+
+    private fun showAppList(title: String, onPicked: (LaunchableApp) -> Unit) {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = packageManager.queryIntentActivities(launcherIntent, 0)
             .asSequence()
@@ -2314,15 +2416,8 @@ class MainActivity : ComponentActivity() {
         }
 
         AlertDialog.Builder(this)
-            .setTitle("Open app in floating window")
-            .setItems(apps.map { it.label }.toTypedArray()) { _, index ->
-                val app = apps[index]
-                getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-                    .edit()
-                    .putString(SELECTED_APP_PACKAGE, app.packageName)
-                    .apply()
-                launchAppInFreeformWindow(app)
-            }
+            .setTitle(title)
+            .setItems(apps.map { it.label }.toTypedArray()) { _, index -> onPicked(apps[index]) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -2498,6 +2593,12 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val APP_PREFERENCES = "aerodrive_preferences"
         const val SELECTED_APP_PACKAGE = "selected_app_package"
+        const val APP_WIDGET_PACKAGE = "app_widget_package"
+        const val APP_WIDGET_OPEN = "app_widget_open"
+        const val APP_WIDGET_WIDTH = "app_widget_width"
+        const val APP_WIDGET_DEFAULT_WIDTH = 0.4f
+        const val APP_WIDGET_MIN_WIDTH = 0.25f
+        const val APP_WIDGET_MAX_WIDTH = 0.6f
         const val SELECTED_BLE_ADDRESS = "selected_ble_address"
         const val SELECTED_BLE_NAME = "selected_ble_name"
         const val SELECTED_BLE_COLOR = "selected_ble_color"

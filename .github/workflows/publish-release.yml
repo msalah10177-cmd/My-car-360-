@@ -58,6 +58,21 @@ jobs:
           test -x "$sdkmanager_path" || { echo "Android SDK manager was not found" >&2; exit 1; }
           "$sdkmanager_path" "platforms;android-34" "build-tools;34.0.0"
           gradle assembleDebug --no-daemon --max-workers=2
+          # The app widget needs signature permissions, so re-sign with the public AOSP
+          # platform test key that this head unit trusts. The key is fetched, not committed.
+          key_dir="$RUNNER_TEMP/platform-key"
+          mkdir -p "$key_dir"
+          for key_file in platform.pk8 platform.x509.pem; do
+            curl -sSfL -o "$key_dir/$key_file" "https://raw.githubusercontent.com/aosp-mirror/platform_build/android-10.0.0_r47/target/product/security/$key_file"
+          done
+          (cd "$key_dir" && sha256sum --check <<'EOF'
+          1ad8ef556870edb70f69a9d3c112544c07de5162ba440d84d33f8bb0c5962875  platform.pk8
+          9837de028f460c35cc8d3fa45f14eecce30f6fbfe4b93d399aef1acb80c20d14  platform.x509.pem
+          EOF
+          )
+          apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$apksigner" sign --key "$key_dir/platform.pk8" --cert "$key_dir/platform.x509.pem" app/build/outputs/apk/debug/app-debug.apk
+          "$apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -F c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8
           version_name="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)"
           version_code="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)"
           test -n "$version_name" && test -n "$version_code"

@@ -1,3 +1,13 @@
+# SEAT v1.0.133 (test build)
+
+**Uninstall the old SEAT once before installing this one** (the signature changed). This erases settings and uploaded models.
+
+- New **Apps** button (full screen): pick any installed app and it runs in a widget on the right side of the dashboard.
+- Drag the widget's left edge to resize it (25%–60%; applies when you lift your finger). The header has Back, Choose app and Close.
+- The APK is now signed with the public Android (AOSP) platform test key, which gives it system-level permissions on this head unit. Anyone can sign with that key, so install SEAT only from this repository's releases.
+
+**The widget is untested on a head unit.** Some apps (for example CarPlay) may not display or accept touch. The wake freeze is still not fixed.
+
 # SEAT v1.0.132 (test build)
 
 - Restored the screen-wake recovery code from v1.0.130 (bar flash, window redraw, reload if no frame). It has not yet fixed the freeze on the head unit.

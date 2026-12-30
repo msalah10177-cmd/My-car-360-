@@ -58614,7 +58614,18 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 14a6 6 0 1 0-6 0c.6.4 1 1 1 1.8V17h4v-1.2c0-.8.4-1.4 1-1.8Z" })
 							]
 					})
-				}), document.body)
+				}), document.body),
+				fullScreen === true && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_app_widget_button_position", label: "Show an app in a widget", name: "Apps", side: "left", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					onActivate: () => window.AeroDriveNative.openAppWidget(),
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+						viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M13 4v16" })
+						]
+					})
+				})
 			]
 		}), fullScreen === false ? shortcutTarget : document.body)
 		]
