@@ -1,3 +1,11 @@
+# SEAT v1.0.131 (test build)
+
+- Ambient alarm: keeps breathing orange on every screen until the alarm clears, then restores your last color.
+- Ibiza brake lights: five red circles above and five below the bar inside each rear triangle.
+- Removed the added screen-wake recovery code (bar flash, window redraw, reload). **The freeze after wake is not fixed.** Ambient lights are still restored after wake.
+
+Untested on a head unit. Installing may require uninstalling the previous app, which erases settings and uploaded models.
+
 # SEAT v1.0.130 (test build)
 
 - Ambient controls: an active warning breathes twice, restores the previous state, and re-arms when returning to the main screen. The physical response depends on the controller and needs head-unit testing.

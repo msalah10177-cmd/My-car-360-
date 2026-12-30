@@ -4,17 +4,8 @@ import java.util.Locale;
 
 /** Tracks warning conditions already shown until they clear. */
 final class AmbientWarningGate {
-    private static final int[] PANEL_PULSE_LEVELS = {0, 2, 4, 5, 4, 2, 0, 2, 4, 5, 4, 2, 0};
     private int alarms;
     private int handled;
-
-    static int panelPulseCount() {
-        return PANEL_PULSE_LEVELS.length;
-    }
-
-    static int panelPulseLevel(int index) {
-        return PANEL_PULSE_LEVELS[index];
-    }
 
     void alarms(int value) {
         alarms = value;

@@ -53622,28 +53622,14 @@ function createIbizaTriangleGeometry(source) {
 }
 // Round soft lights filling the area inside each rear triangle, in the LED mesh's own units.
 function createIbizaRearLensGeometry() {
-	// Inner edge of the LED rim as [across, height], measured on the Ibiza GLB.
-	const outline = [[-38.2, 89.4], [-36.4, 87.2], [-30, 85.9], [-22, 84.6], [-13.6, 83.4], [-14.8, 87], [-16.6, 91.6], [-17.6, 91.9], [-24, 91.3], [-31, 90.3]];
-	// The soft edge (.82) stays under half the spacing so each circle reads separately.
-	const coreRadius = .65;
-	const spacing = 2;
-	const edgeDistance = (u, z) => {
-		let inside = false;
-		let nearest = Infinity;
-		for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-			const [au, az] = outline[i], [bu, bz] = outline[j];
-			if (az > z !== bz > z && u < (bu - au) * (z - az) / (bz - az) + au) inside = !inside;
-			const t = Math.max(0, Math.min(1, ((u - au) * (bu - au) + (z - az) * (bz - az)) / ((bu - au) ** 2 + (bz - az) ** 2)));
-			nearest = Math.min(nearest, Math.hypot(u - au - t * (bu - au), z - az - t * (bz - az)));
-		}
-		return inside ? nearest : -nearest;
-	};
-	const centers = [];
-	for (let row = 0, z = 83.9; z < 92; row++, z += spacing * .866) {
-		for (let u = -38 + (row % 2) * spacing / 2; u < -13; u += spacing) {
-			if (edgeDistance(u, z) >= coreRadius * .8) centers.push([u, z]);
-		}
-	}
+	// [across, height] measured on the Ibiza GLB: five circles above the bar that
+	// crosses the inside of the LED triangle (height ~88) and five below it.
+	const centers = [
+		[-29, 89.6], [-26.2, 89.8], [-23.4, 89.95], [-20.6, 90.05], [-17.8, 90.15],
+		[-29, 86.75], [-26.2, 86.5], [-23.4, 86.2], [-20.6, 86], [-17.8, 85.75]
+	];
+	const coreRadius = .7;
+	const softRadius = .92;
 	const positions = [];
 	const colors = [];
 	const indices = [];
@@ -53661,7 +53647,7 @@ function createIbizaRearLensGeometry() {
 			const base = positions.length / 3;
 			positions.push(...center);
 			colors.push(1, 1, 1, 1);
-			for (const [radius, alpha] of [[coreRadius, 1], [.82, 0]]) {
+			for (const [radius, alpha] of [[coreRadius, 1], [softRadius, 0]]) {
 				for (let s = 0; s < segments; s++) {
 					const angle = s / segments * Math.PI * 2;
 					const across = Math.cos(angle) * radius;

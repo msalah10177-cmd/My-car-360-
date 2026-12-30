@@ -6,11 +6,6 @@ public class AmbientWarningGateTest {
     }
 
     public static void main(String[] args) {
-        int[] levels = {0, 2, 4, 5, 4, 2, 0, 2, 4, 5, 4, 2, 0};
-        check(AmbientWarningGate.panelPulseCount() == levels.length, "two panel breathing cycles");
-        for (int i = 0; i < levels.length; i++) {
-            check(AmbientWarningGate.panelPulseLevel(i) == levels[i], "panel pulse level " + i);
-        }
         AmbientWarningGate gate = new AmbientWarningGate();
         gate.alarms(1);
         check(gate.hasPending(), "a new alarm is eligible without GPS");

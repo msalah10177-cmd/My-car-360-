@@ -39,7 +39,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
@@ -102,101 +101,11 @@ class MainActivity : ComponentActivity() {
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
-                    screenWasOff = true
-                    cancelWakeCheck()
-                }
-                Intent.ACTION_SCREEN_ON, FYT_ACC_ON -> {
-                    if (activityStarted) recoverFromWake()
-                    scheduleAmbientRestore()
-                }
+            if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
+                recoverVisibleWebView()
             }
+            scheduleAmbientRestore()
         }
-    }
-    private var screenWasOff = false
-    private val wakeHandler = Handler(Looper.getMainLooper())
-    private var wakeRecoveryStep = 0
-    @Volatile
-    private var wakeFramePending = false
-    private val hideBarsAfterWake = Runnable {
-        applyImmersiveFullscreen()
-        webView.requestLayout()
-        webView.invalidate()
-    }
-    // After sleep the window can keep showing a stale frame while touches still work. Leaving the
-    // app and coming back fixes it, so do the same here: drop the window surface and build a new one.
-    private val dropSurfaceAfterWake = Runnable {
-        if (!activityStarted || !getSystemService(PowerManager::class.java).isInteractive) return@Runnable
-        setSceneActive(false)
-        webView.onPause()
-        window.decorView.visibility = View.INVISIBLE
-        scheduleWakeSurfaceRestore()
-    }
-    private val restoreSurfaceAfterWake: Runnable = Runnable {
-        window.decorView.visibility = View.VISIBLE
-        webView.onResume()
-        applyImmersiveFullscreen()
-        if (activityStarted) {
-            setSceneActive(true)
-            recoverVisibleWebView()
-            scheduleWakeProbe()
-        }
-    }
-    private val probeWakeFrame = Runnable {
-        wakeFramePending = true
-        webView.evaluateJavascript("requestAnimationFrame(() => window.AeroDriveNative.onRendererFrame());", null)
-        scheduleWakeCheck()
-    }
-    // Reload, then recreate, at most once each per wake so recovery can never loop.
-    private val checkWakeFrame: Runnable = Runnable {
-        if (!wakeFramePending || !activityStarted || !getSystemService(PowerManager::class.java).isInteractive) return@Runnable
-        Log.w("AeroDrive", "No frame after wake; recovery step $wakeRecoveryStep")
-        if (wakeRecoveryStep++ == 0) {
-            webView.reload()
-            wakeHandler.postDelayed(probeWakeFrame, WAKE_FRAME_TIMEOUT_MS)
-        } else {
-            recreate()
-        }
-    }
-
-    private fun cancelWakeCheck() {
-        wakeFramePending = false
-        wakeHandler.removeCallbacks(probeWakeFrame)
-        wakeHandler.removeCallbacks(checkWakeFrame)
-        wakeHandler.removeCallbacks(dropSurfaceAfterWake)
-        wakeHandler.removeCallbacks(restoreSurfaceAfterWake)
-        if (window.decorView.visibility != View.VISIBLE) {
-            window.decorView.visibility = View.VISIBLE
-            if (::webView.isInitialized) webView.onResume()
-        }
-    }
-
-    private fun scheduleWakeSurfaceRestore() = wakeHandler.postDelayed(restoreSurfaceAfterWake, WAKE_SURFACE_GAP_MS)
-    private fun scheduleWakeProbe() = wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
-    private fun scheduleWakeCheck() = wakeHandler.postDelayed(checkWakeFrame, WAKE_FRAME_TIMEOUT_MS)
-
-    @Suppress("DEPRECATION")
-    private fun recoverFromWake() {
-        if (!::webView.isInitialized) return
-        screenWasOff = false
-        cancelWakeCheck()
-        wakeRecoveryStep = 0
-        // Showing and re-hiding the system bars forces the same window re-layout as opening the toolbar.
-        if (isFullScreenWindow() != false) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.insetsController?.show(WindowInsets.Type.systemBars())
-            } else {
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-            }
-            wakeHandler.removeCallbacks(hideBarsAfterWake)
-            wakeHandler.postDelayed(hideBarsAfterWake, WAKE_BARS_VISIBLE_MS)
-        }
-        setSceneActive(true)
-        recoverVisibleWebView()
-        // Delayed and re-armed so several wake signals rebuild the surface only once.
-        wakeHandler.removeCallbacks(dropSurfaceAfterWake)
-        wakeHandler.postDelayed(dropSurfaceAfterWake, WAKE_SURFACE_DELAY_MS)
     }
 
     private val applyAmbientRestore = Runnable { restoreAmbientState() }
@@ -290,7 +199,6 @@ class MainActivity : ComponentActivity() {
     private var ambientCommandWritePending = false
     private val ambientWarningGate = AmbientWarningGate()
     private var ambientWarningRunning = false
-    private var ambientPanelPulseIndex = -1
     private var ambientWarningRestoring = false
     private var ambientRestoreVerifying = false
     private var ambientControllerGeneration: Int? = null
@@ -352,14 +260,6 @@ class MainActivity : ComponentActivity() {
                 activeGatt == null || !ambientNotificationsReady) {
                 stopAmbientWarning()
                 return
-            }
-            if (ambientPanelPulseIndex >= 0 && !ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
-                if (ambientPanelPulseIndex == AmbientWarningGate.panelPulseCount()) {
-                    stopAmbientWarning(rearm = false)
-                    return
-                }
-                val level = AmbientWarningGate.panelPulseLevel(ambientPanelPulseIndex++)
-                enqueueAmbientCommand("0200%02X".format(Locale.ROOT, level))
             }
             bleMainHandler.postDelayed(this, 400L)
         }
@@ -648,11 +548,6 @@ class MainActivity : ComponentActivity() {
         fun isNativeApk(): Boolean = true
 
         @JavascriptInterface
-        fun onRendererFrame() {
-            wakeFramePending = false
-        }
-
-        @JavascriptInterface
         fun isFytBound(): Boolean = canbusManager.isSyuBound
 
         @JavascriptInterface
@@ -913,7 +808,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
         val wakeFilter = IntentFilter()
-        listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
+        listOf(Intent.ACTION_SCREEN_ON, FYT_ACC_ON).forEach(wakeFilter::addAction)
         ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
         applyImmersiveFullscreen()
         canbusManager.start()
@@ -944,7 +839,7 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(retryAmbientConnection)
         removeFloatingReturnButton()
         applyImmersiveFullscreen()
-        if (screenWasOff) recoverFromWake() else recoverVisibleWebView()
+        recoverVisibleWebView()
         scheduleAmbientRestore()
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
@@ -959,7 +854,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         ambientQuickMenu?.dismiss()
         activityStarted = false
-        cancelWakeCheck()
         setSceneActive(false)
         super.onStop()
     }
@@ -1023,8 +917,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(screenWakeReceiver)
-        cancelWakeCheck()
-        wakeHandler.removeCallbacks(hideBarsAfterWake)
         bleMainHandler.removeCallbacks(applyAmbientRestore)
         bleMainHandler.removeCallbacks(applyAmbientRestoreAgain)
         closeAmbientControls(animate = false)
@@ -1618,7 +1510,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         ambientPanel = root
-        if (ambientWarningRunning) startAmbientPanelPulse()
         bleMainHandler.post(ambientPreviewRefresh)
         ambientPanelCleanup = {
             bleMainHandler.removeCallbacks(ambientPreviewRefresh)
@@ -1677,9 +1568,6 @@ class MainActivity : ComponentActivity() {
             appLayout.removeView(panel)
             ambientPanel = null
             ambientClosing = false
-            if (ambientWarningRunning && ambientPanelPulseIndex >= 0) stopAmbientWarning()
-            ambientWarningGate.rearm()
-            if (!isFinishing && !isDestroyed) maybeStartAmbientWarning()
         }
         if (animate && !isDestroyed) {
             animateAmbientPanel(0f, finish)
@@ -1911,34 +1799,22 @@ class MainActivity : ComponentActivity() {
         }
         ambientWarningGate.markHandled()
         ambientWarningRunning = true
-        ambientPanelPulseIndex = -1
         updateAmbientWarningPreview(255)
         enqueueAmbientCommand("0700")
         enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, 0))
         enqueueAmbientColor(Color.rgb(255, 96, 0))
-        if (ambientPanel == null) {
-            enqueueAmbientCommand("020005")
-            enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
-        } else {
-            ambientPanelPulseIndex = 0
-        }
+        enqueueAmbientCommand("020005")
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
         enqueueAmbientCommand("0701")
         bleMainHandler.post(ambientWarningTick)
     }
 
-    private fun startAmbientPanelPulse() {
-        val generation = ambientControllerGeneration ?: return
-        ambientPanelPulseIndex = 0
-        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, 0))
-    }
-
-    private fun stopAmbientWarning(rearm: Boolean = true) {
+    private fun stopAmbientWarning() {
         ambientStatusPending = false
         bleMainHandler.removeCallbacks(ambientStatusTimeout)
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
-        if (rearm) ambientWarningGate.rearm()
-        ambientPanelPulseIndex = -1
+        ambientWarningGate.rearm()
         ambientNotificationBuffer.clear()
         updateAmbientWarningPreview(null)
         bleMainHandler.removeCallbacks(ambientWarningTick)
@@ -2543,13 +2419,7 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_RESTORE_DELAY_MS = 1_500L
         const val AMBIENT_RESTORE_REPEAT_MS = 6_000L
         const val AMBIENT_WARNING_RESTORE_ATTEMPTS = 3
-        const val WAKE_BARS_VISIBLE_MS = 600L
-        const val WAKE_PROBE_DELAY_MS = 1_500L
-        const val WAKE_SURFACE_DELAY_MS = 1_500L
-        const val WAKE_SURFACE_GAP_MS = 250L
-        const val WAKE_FRAME_TIMEOUT_MS = 6_000L
         const val FYT_ACC_ON = "com.fyt.boot.ACCON"
-        const val FYT_ACC_OFF = "com.fyt.boot.ACCOFF"
         const val AMBIENT_WARNING_COLOR = "ambient_warning_color"
         const val AMBIENT_WARNING_LEVEL = "ambient_warning_level"
         const val AMBIENT_WARNING_POWER = "ambient_warning_power"
