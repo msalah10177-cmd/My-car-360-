@@ -385,6 +385,16 @@
   border-radius: 999px;
 }
 
+/* Equal halves keep the Apps button centred under the remaining range. */
+.hud-dock-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
 .hud-controls-shell {
   display: contents;
 }

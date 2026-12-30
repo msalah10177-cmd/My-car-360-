@@ -2,6 +2,7 @@
 
 - Crash fix attempt: removed the hidden CarLink background feed and the automatic CarLink start after launch/wake. CarLink starts when you press CarPlay.
 - New Camera button opens a camera preview in the right 60%. It closes when reverse engages; the factory reverse screen is unchanged.
+- The app drawer button is now in the bottom bar, centred under the remaining range.
 - If SEAT crashes, the next launch shows the error. Please photograph it.
 
 **Not tested on the head unit.** The crash cause is not confirmed. The camera may show black or be unavailable if the head unit does not expose it to Android.

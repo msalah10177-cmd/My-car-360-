@@ -34,9 +34,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
 let activated = 0;
-let drawerOpened = 0;
 let closed = 0;
-context.window.AeroDriveNative.openAppWidget = () => drawerOpened++;
 context.window.AeroDriveNative.closePane = () => closed++;
 function render(pane) {
   hook = 0;
@@ -48,8 +46,7 @@ function render(pane) {
 }
 let shortcuts = render("home");
 assert.strictEqual(shortcuts[1].props.label, "Open CarPlay");
-assert.strictEqual(shortcuts[2].props.label, "Open app drawer");
-assert.strictEqual(shortcuts[3], false, "return to full screen is hidden at home");
+assert.strictEqual(shortcuts[2], false, "return to full screen is hidden at home");
 hook = 0;
 const button = context.FloatingShortcut(shortcuts[1].props);
 button.props.onClick({ stopPropagation() {} });
@@ -57,13 +54,11 @@ assert.strictEqual(activated, 1, "one tap activates the shortcut");
 shortcuts = render("carlink");
 assert.strictEqual(shortcuts[1], false, "CarPlay shortcut is hidden while open");
 shortcuts[2].props.onActivate();
-shortcuts[3].props.onActivate();
-assert.strictEqual(drawerOpened, 1, "drawer is accessible from the pane");
 assert.strictEqual(closed, 1, "full screen closes the pane");
 assert.strictEqual(render("ambient")[0], false, "ambient shortcut is hidden while open");
-assert.strictEqual(render("drawer")[2], false, "drawer shortcut is hidden while open");
-assert.strictEqual(render("home")[4].props.label, "Open camera");
-assert.strictEqual(render("camera")[4], false, "camera shortcut is hidden while open");
+assert.strictEqual(render("home")[3].props.label, "Open camera");
+assert.strictEqual(render("camera")[3], false, "camera shortcut is hidden while open");
+assert(source.includes("window.AeroDriveNative.openAppWidget()"), "dock opens the app drawer");
 assert(!source.includes("installModelDoubleTap"), "GLB double-tap action must be removed");
 assert(activity.includes("runOnUiThread { showCarLink() }") && activity.includes('const val CARLINK_PACKAGE = "com.syu.carlink"'));
 assert(source.includes("activateWindowShortcut()") && source.includes("aerodrive:pane"));

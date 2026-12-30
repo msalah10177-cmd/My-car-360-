@@ -70,8 +70,9 @@ assert(!source.slice(source.indexOf("var ClockHUD ="), end).includes("useVehicle
 const shell = hud.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
 const dock = shell.props.children[1];
 assert(dock);
-assert.strictEqual(dock.props.children.length, 6);
-assert.strictEqual(dock.props.children[0], quickViews);
+const dockItems = bar => [...bar.props.children[0].props.children, ...bar.props.children[2].props.children];
+assert.strictEqual(dockItems(dock).length, 6);
+assert.strictEqual(dockItems(dock)[0], quickViews);
 const nativeHud = context.ClockHUD({
   currentTheme: { accentTextColor: "#fff" },
   showSpeedometer: false,
@@ -83,9 +84,9 @@ const nativeHud = context.ClockHUD({
   onToggleSettings() {}
 });
 const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-controls-shell")).props.children[1];
-assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
-assert.strictEqual(nativeDock.props.children[4], quickViews, "Quick Views should be between info and settings");
-const modeContainer = dock.props.children[2];
+assert.strictEqual(dockItems(nativeDock)[0].type, context.MuteButton);
+assert.strictEqual(dockItems(nativeDock)[4], quickViews, "Quick Views should be between info and settings");
+const modeContainer = dockItems(dock)[2];
 assert(modeContainer.props.className.includes("hud-mode-container"));
 const mode = modeContainer.props.children;
 const rangeElement = { type: "range" };
@@ -99,8 +100,8 @@ const rangeShell = hudWithRange.props.children.find(child => child && child.prop
 assert.strictEqual(rangeShell.props.children[0], rangeElement, "range stays available beside the dock");
 assert(!hudCss.includes('html[data-aero-full-screen="false"] .hud-shortcut-row'), "legacy launcher split bar is removed");
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
-const infoButton = dock.props.children[3];
-const settingsButton = dock.props.children[5];
+const infoButton = dockItems(dock)[3];
+const settingsButton = dockItems(dock)[5];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
 mode.props.onClick(event);
 assert.strictEqual(modes, 1);
@@ -111,7 +112,7 @@ assert.strictEqual(infoButton.props["aria-pressed"], false);
 infoButton.props.onClick(event);
 assert.strictEqual(infoToggles, 1);
 const openInfo = context.ClockHUD({ currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false, infoOpen: true, onToggleInfo() {} });
-assert.strictEqual(openInfo.props.children.find(child => child && child.props.className?.includes("hud-controls-shell")).props.children[1].props.children[3].props["aria-pressed"], true);
+assert.strictEqual(dockItems(openInfo.props.children.find(child => child && child.props.className?.includes("hud-controls-shell")).props.children[1])[3].props["aria-pressed"], true);
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 

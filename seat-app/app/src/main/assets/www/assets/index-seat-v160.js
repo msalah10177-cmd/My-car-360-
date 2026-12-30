@@ -57462,6 +57462,9 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hud-dock-side",
+			children: [
 			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : quickViews,
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -57480,7 +57483,23 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "text-[9px] font-mono font-extrabold tracking-wide", children: appMode === "showroom" ? "3D" : "ROAD" })
 				]
 				})
+			})
+			]
 			}),
+			typeof window !== "undefined" && window.AeroDriveNative && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				onClick: (e) => { e.stopPropagation(); window.AeroDriveNative.openAppWidget(); },
+				title: "Open app drawer",
+				"aria-label": "Open app drawer",
+				className: "hud-dock-button hud-apps-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+					viewBox: "0 0 24 24", fill: "currentColor", className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0", "aria-hidden": true,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z" })
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hud-dock-side",
+			children: [
 			onToggleInfo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => { e.stopPropagation(); onToggleInfo(); },
@@ -57502,6 +57521,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				"aria-label": "Open settings",
 				className: "hud-dock-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+			})]
 			})]
 			})
 			]
@@ -58590,17 +58610,6 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M8 5v14l11-7z", fill: "#34d399", stroke: "none" })
 							]
-					})
-				}),
-				pane !== "drawer" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_app_widget_button_position", label: "Open app drawer", name: "Apps", side: "left", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
-					onActivate: () => window.AeroDriveNative.openAppWidget(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-						viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 3, y: 4, width: 18, height: 16, rx: 2 }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M13 4v16" })
-						]
 					})
 				}),
 				pane !== "home" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
