@@ -1,5 +1,6 @@
-# SEAT v1.0.128 (test build)
+# SEAT v1.0.129 (test build)
 
+- Ibiza rear lights: fewer, separate red circles inside each triangle instead of a solid red shape.
 - Car model door and warning animations flash orange again in day mode, not the wallpaper color. The sport gauge is unchanged.
 - Screen wake: about 1.5 seconds after waking, the app blinks once and rebuilds its drawing surface, like leaving through CarPlay and returning.
 - Removed an extra full-screen GPU layer around the 3D view.

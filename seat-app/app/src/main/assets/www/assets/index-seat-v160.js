@@ -53624,8 +53624,9 @@ function createIbizaTriangleGeometry(source) {
 function createIbizaRearLensGeometry() {
 	// Inner edge of the LED rim as [across, height], measured on the Ibiza GLB.
 	const outline = [[-38.2, 89.4], [-36.4, 87.2], [-30, 85.9], [-22, 84.6], [-13.6, 83.4], [-14.8, 87], [-16.6, 91.6], [-17.6, 91.9], [-24, 91.3], [-31, 90.3]];
-	const coreRadius = .5;
-	const spacing = 1.15;
+	// The soft edge (.82) stays under half the spacing so each circle reads separately.
+	const coreRadius = .65;
+	const spacing = 2;
 	const edgeDistance = (u, z) => {
 		let inside = false;
 		let nearest = Infinity;
