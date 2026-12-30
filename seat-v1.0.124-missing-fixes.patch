@@ -1,0 +1,631 @@
+From 4e3e0b671478fc2eb070739aac63c20dd9a34fd3 Mon Sep 17 00:00:00 2001
+From: msalahh177-svg <375263397+msalahh177-svg@users.noreply.github.com>
+Date: Wed, 30 Dec 2026 00:23:52 +0000
+Subject: [PATCH] Fix SEAT wake recovery and ambient restore
+
+Add full-screen-only renderer recovery, replay saved ambient controller settings after wake, and improve the Ibiza brake-light and sport-gauge indicators.
+
+Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>
+Agent-Logs-Url: https://github.com/copilot/tasks/a1f10222-1271-41a5-a28c-2bb8a4706efa
+---
+ seat-app/README.md                            |   6 +-
+ seat-app/RELEASE_NOTES.md                     |  11 +-
+ .../main/assets/www/assets/index-seat-v160.js |  57 ++++-
+ .../com/aerodrive/headunit/MainActivity.kt    | 225 +++++++++++++++++-
+ seat-app/tests/render-performance.test.cjs    |   8 +-
+ seat-app/tests/render-suspension.test.cjs     |   8 +-
+ seat-app/tests/vehicle-info.test.cjs          |   6 +-
+ 7 files changed, 292 insertions(+), 29 deletions(-)
+
+diff --git a/seat-app/README.md b/seat-app/README.md
+index 6127f8b..5467516 100644
+--- a/seat-app/README.md
++++ b/seat-app/README.md
+@@ -15,17 +15,17 @@ This directory is the release source. The root `AeroDrive-3D-Native-APK-Project.
+ - **Dashboard**: More opaque glass-inspired cards use wallpaper-colored tints in day and night modes and static highlights rather than live blur to reduce GPU load. Day and date align with time and greeting, with weather opposite the day/night button. A full-width bottom dock groups quick views, 3D/Road mode and settings; in wider windows the fuel range sits above 3D/Road except in sport. The shortcut widgets appear after the loading screen and hide with the range while bottom menus are open. At 80 km or less, tap the fuel range to clear or restore the app's flashing icon, 3D animation, sound and ambient warning. In sport, tap the range's fuel icon to clear or restore it. The 3D warning marks the right rear fuel-cover position fitted to the Ibiza v9 model; placement depends on the uploaded model. The distance remains visible and the factory warning is unaffected. A confirmed range above 80 km re-arms the warning for the next low-fuel event.
+ - **Oil service**: The native app displays the last valid vehicle service distance received during the current FYT connection. For selected Golf/MQB profiles it requests missing data using the bundled factory app's maintenance refresh, retrying once per minute until a valid reading arrives. Other or unknown profiles do not send this request; the factory vehicle-settings screen may still be needed. If unavailable, Car info can show a saved value marked as potentially outdated; saved values are not used for alerts. `--` remains until a valid value has been received at least once. It warns below 2,000 km or when overdue. The wrench appears below the speedometer alongside any door warning; tap it or tap **Oil service distance** in Car info to hide the icon, animation and sound. Tap the info row again to restore the alarm. Clearing persists until restored, even across restarts or future service warnings, and does not reset the car's interval. Compare against the factory display before relying on it. Standalone web mode retains its manual GPS estimate and settings.
+ - **FYT volume (experimental)**: The dock has volume-down and volume-up buttons, a reported volume level, and a speaker button to toggle mute at the left. Quick Views is beside Settings and opens centered above its button, clamped to the screen. Each tap sends one FYT command immediately; the displayed level and mute icon follow FYT updates, including steering-wheel changes. If sound access is unavailable the controls are disabled. The original FYT volume overlay may still appear. Button behavior and feedback require testing on the head unit; no root or additional permission is expected for supported firmware.
+-- **Ambient-light controls**: Tap the lamp shortcut to connect the controller. A translucent horizontal settings bar sits above the bottom edge and scales its contents to fit without scrolling; controls become smaller on short screens. Saved lighting is reloaded when switching window sizes, and the car icon closes the view. Select circle 1 for doors/dashboard or either circle 2 for the shared floor/console zone. Icon toggles control power, auto brightness, matching zones, matching wallpaper and the orange warning; a highlighted icon is enabled. Long-press an icon to see its label. **Match both zones** copies the selected zone to both. While the panel is open, SEAT periodically requests controller status and updates the preview and matching wallpaper when a valid response arrives. External changes may not be reported or may be delayed, especially if another app takes the Bluetooth connection. The preview approximates the two areas; actual zone wiring may differ. Automatic brightness controls both at 100% from 07:00 to 17:00 and 30% otherwise; moving brightness disables Auto. Commands and zone mapping require controller testing.
++- **Ambient-light controls**: Tap the lamp shortcut to connect the controller. A translucent horizontal settings bar sits above the bottom edge and scales its contents to fit without scrolling; controls become smaller on short screens. Saved lighting is reloaded when switching window sizes, and colors, per-zone brightness, power, and breathing mode are replayed after wake or controller reconnection unless a warning restore is active. The car icon closes the view. Select circle 1 for doors/dashboard or either circle 2 for the shared floor/console zone. Icon toggles control power, auto brightness, matching zones, matching wallpaper and the orange warning; a highlighted icon is enabled. Long-press an icon to see its label. **Match both zones** copies the selected zone to both. While the panel is open, SEAT periodically requests controller status and updates the preview and matching wallpaper when a valid response arrives. External changes may not be reported or may be delayed, especially if another app takes the Bluetooth connection. The preview approximates the two areas; actual zone wiring may differ. Automatic brightness controls both at 100% from 07:00 to 17:00 and 30% otherwise; moving brightness disables Auto. Commands and zone mapping require controller testing.
+ - **Matching orange wallpaper**: When wallpaper matching is enabled, orange and yellow lighting use the golden wallpaper during the day and the dark bronze wallpaper at night. Day/night mode follows the time.
+ - **Ambient warning (experimental)**: Enable **Orange breathing warning** for door, live low-fuel and oil-service warnings. The warning does not depend on GPS or speed and can activate while driving. SEAT requests controller status, turns the lights off while setting orange and single-color breathing, and keeps the mode active until the alarm clears. It then restores each zone's last saved color and the reported brightness, mode and power independently of Auto brightness, and verifies the returned status; unsuccessful restores remain pending and are retried while connected or after reconnecting. If status cannot be read, the warning is skipped. The ambient preview also breathes orange; its timing is approximate and not synchronized with the physical controller. The app wallpaper does not change. Warnings pause when the app backgrounds or reverse engages and may resume after restoration if the alarm remains; after a controller disconnect, that alarm must clear before triggering again. Controller behavior requires verification; test while parked and disable the warning if it distracts the driver.
+ - **Ambient layout**: Full-screen uses the wide interior. Split-screen uses an AI-generated driver-focused interior with the driver seat, door, mirror, windshield and center console; the passenger-side dashboard vent is outside the picture. It fits without stretching, with mirrored edge extensions where needed. The windshield is white in day mode and dark at night. Both layouts have door/dashboard strips and footwell wash driven by each zone's reported color, brightness, power and warning state, and share controls and settings; resizing preserves adjustments in progress. The hue bar is taller in full-screen only. The controls form a compact horizontal bar at the bottom in both modes.
+ - **Ambient preview brightness**: Door, dashboard and floor lighting are visually boosted for readability, especially at lower brightness; this does not change the physical lights or brightness commands. A softer floor glow spreads across the footwells while avoiding the steering wheel and foreground.
+ - **Ambient artwork**: Day and night scenery appears through the windows, with a rear-seat reflection in the interior mirror. In split-screen, the floating lamp opens quick color presets; tap outside to close. Colors apply to the selected zone and match-zones setting from the full Ambient Light controls, which remain available separately. Full-screen door lights follow the existing trim, and the console recess lights with the floor zone. In both layouts the dashboard strip continues into the visible gap behind the wheel, and the split door uses a single strip. In split view the wheel and instrument cluster leave only a narrow visible segment at the strip's height. Split-screen window switches remain red independently of the ambient setting. The generated split image is an approximation, not an exact reproduction of the full-screen interior.
+-- **3D lights**: Front triangle LEDs stay dimly visible in white while parked and brighten when moving. The Ibiza model also has a softer light inside each front triangle. At the rear, the triangle outline stays dim red and brightens under braking, when four round lenses also light up. Door, low-fuel or oil-service warnings flash the triangle amber-orange without the lenses. Other uploaded models use geometry and material detection, which may not identify individual triangles. These are visual effects, not vehicle lights; check the result on the head unit.
++- **3D lights**: Front triangle LEDs stay dimly visible in white while parked and brighten when moving. The Ibiza model also has a softer light inside each front triangle. At the rear, the triangle outline stays dim red and brightens under braking, when eight round LEDs inside each triangle also light up. Door, low-fuel or oil-service warnings flash the triangle amber-orange without the LEDs. Other uploaded models use geometry and material detection, which may not identify individual triangles. These are visual effects, not vehicle lights; check the result on the head unit.
+ - **Sport gauge**: The small car icon marks each open door. The D/P letter is derived from speed (moving shows D, 0 km/h shows P), not from the gearbox.
+ - **Multitasking**: Allow SEAT to display over other apps to show a floating return button. The head unit or selected app may restrict floating/resizable behavior.
+ - **Virtual display compatibility test**: In Settings > Headunit, select **Virtual display compatibility test**, choose the installed CarLink app and tap **Start test** while parked. This is a view-only diagnostic, not a split-screen implementation; touch forwarding is not implemented. Android may deny the launch or show a black preview. Starting CarLink may interrupt its AB Launcher session, and closing the test removes the virtual display. Share a photo of the result.
+-- **Factory camera and background rendering**: The app does not open or control cameras, parking sensors, or CarPlay. During reverse, the FYT signal hides the 3D canvas and stops its render loop without unloading the app or resetting the view. Rendering resumes when reverse ends and the app is visible. The same renderer pause is used when Android reports the app is covered or stopped. On resume or screen-on, the visible WebView is refreshed and its renderer is rescheduled without reloading the app; long-sleep behavior still needs head-unit testing. The model and GPU resources remain allocated, so memory is not freed; actual performance benefits require head-unit testing.
++- **Factory camera and background rendering**: The app does not open or control cameras, parking sensors, or CarPlay. During reverse, the FYT signal hides the 3D canvas and stops its render loop without unloading the app or resetting the view. Rendering resumes when reverse ends and the app is visible. The same renderer pause is used when Android reports the app is covered or stopped. In full-screen mode, the SEAT logo appears for at least two seconds on wake while the renderer recovers; a missing rendered frame triggers a WebView reload and then an activity restart. Split-screen behavior is unchanged. The model and GPU resources remain allocated, so memory is not freed; wake recovery and performance need head-unit testing.
+ - **Headunit GPU Mode**: WebGL defaults to high-quality rendering with antialiasing and a device pixel ratio up to 1.35; the graphics setting can still be changed manually.
+ - **Frame rate**: Active animations render at the display's available frame rate without the former 30 FPS limit. Speed changes update the scene without rerendering it through React, and the dashboard and static sport-gauge face are isolated from speed updates. A stable model-error callback avoids unnecessary canvas updates; the FPS HUD and simulated GPS mode have been removed. Graphics settings and individual model parts are unchanged. Actual performance depends on the head unit, model and other running apps; an FPS improvement is not guaranteed. Idle, background and reverse rendering pauses remain in place; slow frames no longer automatically hide the scene.
+ - **Native `.glb` / `.gltf` File Picker & Speedometer**: Pick Draco/ETC1S compressed `.glb` cars straight from head-unit storage or USB. The speedometer uses profile-160 CANBus speed when available, with GPS fallback.
+diff --git a/seat-app/RELEASE_NOTES.md b/seat-app/RELEASE_NOTES.md
+index 44089d4..7997a98 100644
+--- a/seat-app/RELEASE_NOTES.md
++++ b/seat-app/RELEASE_NOTES.md
+@@ -1,9 +1,12 @@
+-# SEAT v1.0.124 — virtual display compatibility test
++# SEAT v1.0.124
+ 
+-- Adds a view-only virtual display test under Settings > Headunit. Choose the installed CarLink app and press **Start test**, then share a photo of the result.
+-- Android may deny the launch, or the preview may remain black. Touch control is not implemented; this is not yet a replacement for AB Launcher.
++- Adds a view-only virtual display test under Settings > Headunit. Choose the installed CarLink app and press **Start test**, then share a photo of the result. Android may deny the launch or show a black preview; touch forwarding is not implemented, and this is not yet a replacement for AB Launcher. Test only while parked; launching CarLink may interrupt its current AB session.
++- In full-screen mode, shows the SEAT logo briefly after screen wake, waits for a rendered frame, and reloads/restarts the WebView if it does not recover. Split-screen behavior is unchanged.
++- Restores saved two-zone ambient colors, brightness, power, and breathing mode after wake or controller reconnection without overriding an active warning restore.
++- Fills the Ibiza rear triangle with eight round red brake LEDs and expands the sport-gauge range indicator to eight estimated segments.
++- Colors daytime 3D fuel, service, and open-panel alerts to match the selected wallpaper accent.
+ 
+-Test only while parked. Launching CarLink may interrupt its current AB session; closing the test removes the virtual display. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
++Test wake recovery on the head unit while parked, verify ambient-light restoration through ignition and door cycles, and check the brake LEDs and day/night alerts. Eight gauge segments estimate range relative to 640 km; they do not measure fuel level. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+ 
+ # SEAT v1.0.123
+ 
+diff --git a/seat-app/app/src/main/assets/www/assets/index-seat-v160.js b/seat-app/app/src/main/assets/www/assets/index-seat-v160.js
+index cec9b7f..e861c95 100644
+--- a/seat-app/app/src/main/assets/www/assets/index-seat-v160.js
++++ b/seat-app/app/src/main/assets/www/assets/index-seat-v160.js
+@@ -53620,9 +53620,16 @@ function createIbizaTriangleGeometry(source) {
+ 	geometry.setIndex(triangles);
+ 	return geometry;
+ }
+-// Four round soft lights on the lens cups inside each rear triangle, in the LED mesh's own units.
++// Eight round brake LEDs fill each rear triangle, in the LED mesh's own units.
+ function createIbizaRearLensGeometry() {
+-	const centers = [[180, 63.63, 86.91], [178.23, 65.29, 86.8], [176.35, 66.95, 86.69], [174.8, 68.72, 86.47]];
++	const centers = Array.from({ length: 8 }, (_, index) => {
++		const t = index / 7;
++		return [
++			180 + (174.8 - 180) * t,
++			63.63 + (68.72 - 63.63) * t,
++			86.91 + (86.47 - 86.91) * t
++		];
++	});
+ 	const positions = [];
+ 	const colors = [];
+ 	const indices = [];
+@@ -54712,6 +54719,10 @@ function createCarMaintenanceAlertController(wrapper) {
+ 	const doorPartMaterials = { fl: [], fr: [], rl: [], rr: [], hood: [], trunk: [] };
+ 	const doorHighlightColor = new Color(0xfacc15);
+ 	const doorHighlightEmissive = new Color(0x854d0e);
++	const alertAccentColor = new Color(0xfacc15);
++	const alertAccentEmissive = new Color(0x854d0e);
++	const defaultDoorHighlightColor = new Color(0xfacc15);
++	const defaultDoorHighlightEmissive = new Color(0x854d0e);
+ 	const getDoorKey = (mesh) => {
+ 		const names = [];
+ 		let node = mesh;
+@@ -54803,7 +54814,11 @@ function createCarMaintenanceAlertController(wrapper) {
+ 		wrapper.updateMatrixWorld(true);
+ 	};
+ 	return {
+-		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}) {
++		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}, accent = "#facc15", isDayMode = false) {
++			alertAccentColor.set(accent);
++			alertAccentEmissive.copy(alertAccentColor).multiplyScalar(.35);
++			doorHighlightColor.copy(isDayMode ? alertAccentColor : defaultDoorHighlightColor);
++			doorHighlightEmissive.copy(isDayMode ? alertAccentEmissive : defaultDoorHighlightEmissive);
+ 			const anyDoorOpen = hasOpenDoor(doors);
+ 			const hoodOpen = Boolean(doors.hood);
+ 			const hasActiveAlert = lowFuelAlert || serviceAlert;
+@@ -54820,6 +54835,10 @@ function createCarMaintenanceAlertController(wrapper) {
+ 			};
+ 			if (fuelCoverGroup) {
+ 				fuelCoverGroup.visible = lowFuelAlert;
++				for (const alert of fuelAlertMaterials) {
++					alert.material.color.copy(isDayMode ? alertAccentColor : alert.origColor);
++					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : alert.origEmissive);
++				}
+ 				pulseAlertMaterials(fuelAlertMaterials, lowFuelAlert);
+ 			}
+ 			if (engineHoodGroup) {
+@@ -54827,8 +54846,8 @@ function createCarMaintenanceAlertController(wrapper) {
+ 				const useHoodColors = hoodOpen && !serviceAlert;
+ 				engineHoodGroup.visible = showEngine;
+ 				for (const alert of engineAlertMaterials) {
+-					alert.material.color.copy(useHoodColors ? alert.hoodColor : alert.origColor);
+-					alert.material.emissive.copy(useHoodColors ? alert.hoodEmissive : alert.origEmissive);
++					alert.material.color.copy(isDayMode ? alertAccentColor : useHoodColors ? alert.hoodColor : alert.origColor);
++					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : useHoodColors ? alert.hoodEmissive : alert.origEmissive);
+ 				}
+ 				pulseAlertMaterials(engineAlertMaterials, showEngine);
+ 			}
+@@ -55467,6 +55486,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 	const speedRef = (0, import_react.useRef)(initialSpeed);
+ 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
+ 	const isDayModeRef = (0, import_react.useRef)(isDayMode);
++	const alertAccentRef = (0, import_react.useRef)(customColorHex || currentTheme?.accentTextColor || "#facc15");
++	const lastNativeFrameHeartbeatRef = (0, import_react.useRef)(0);
+ 	const lowFuelAlertRef = (0, import_react.useRef)(lowFuelAlert);
+ 	const serviceAlertRef = (0, import_react.useRef)(serviceAlert);
+ 	const doorStatesRef = (0, import_react.useRef)(doorStates);
+@@ -55481,6 +55502,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 	headingRef.current = heading;
+ 	speedUnitRef.current = speedUnit;
+ 	isDayModeRef.current = isDayMode;
++	alertAccentRef.current = customColorHex || currentTheme?.accentTextColor || "#facc15";
+ 	lowFuelAlertRef.current = lowFuelAlert;
+ 	serviceAlertRef.current = serviceAlert;
+ 	doorStatesRef.current = doorStates;
+@@ -55775,7 +55797,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta, lowFuelAlertRef.current || serviceAlertRef.current || hasOpenDoor(doorStatesRef.current), currentTime / 1e3) || isBraking) hasActiveAnimation = true;
+ 				}
+ 				if (carMaintenanceControllerRef.current) {
+-					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES)) hasActiveAnimation = true;
++					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES, alertAccentRef.current, isDayModeRef.current)) hasActiveAnimation = true;
+ 				}
+ 				if (appModeRef.current === "road") {
+ 					let steerAngleRad = 0;
+@@ -55830,6 +55852,10 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 				controls.update();
+ 			}
+ 			renderer.render(scene, camera);
++			if (currentTime - lastNativeFrameHeartbeatRef.current >= 500) {
++				lastNativeFrameHeartbeatRef.current = currentTime;
++				window.AeroDriveNative?.onRendererFrame?.();
++			}
+ 			if (!isSuspendedRef.current && hasActiveAnimation) animationFrameId = requestAnimationFrame(animate);
+ 			else {
+ 				animationFrameId = 0;
+@@ -55927,7 +55953,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 		const curSpeedKmh = speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current;
+ 		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+ 		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05, lowFuelAlert || serviceAlert || hasOpenDoor(doorStatesRef.current), nowMs / 1e3);
+-		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
++		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {}, alertAccentRef.current, isDayMode);
+ 		wakeRenderLoopRef.current?.();
+ 	}, [
+ 		autoRotate,
+@@ -55937,6 +55963,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
+ 		rotationSpeed,
+ 		rotationDirection,
+ 		isDayMode,
++		currentTheme,
++		customColorHex,
+ 		lowFuelAlert,
+ 		serviceAlert,
+ 		doorStates
+@@ -59518,7 +59546,16 @@ function sportGaugeAngleKmh(speed) {
+ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert }) => {
+ 	const rangeFraction = sportRangeFraction(rangeKm);
+ 	const fuelWarning = fuelAlert && rangeFraction !== null && rangeKm < 80;
+-	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
++	const baseSegmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
++	const segmentBoxes = Array.from({ length: 8 }, (_, index) => {
++		const position = index * (baseSegmentBoxes.length - 1) / 7;
++		const lower = Math.floor(position);
++		const upper = Math.min(baseSegmentBoxes.length - 1, lower + 1);
++		const fraction = position - lower;
++		return baseSegmentBoxes[lower].map((value, coordinate) =>
++			value + (baseSegmentBoxes[upper][coordinate] - value) * fraction
++		);
++	});
+ 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+ 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
+ 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
+@@ -59537,7 +59574,7 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert
+ 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+ 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
+ 					className: "sport-gauge-fuel-segment",
+-					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
++					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 8 - index)) },
+ 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
+ 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
+ 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
+@@ -59589,7 +59626,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
+ 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
+ 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
+ 			] }),
+-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children: [
++			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Eight range segments are estimated relative to 640 km, not a direct fuel-level reading", children: [
+ 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", disabled: !lowFuel, onClick: lowFuel ? onDismissFuel : void 0, "aria-label": lowFuel ? fuelAlert ? "Clear fuel warning" : "Restore fuel warning" : "Fuel range", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }),
+ 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
+ 			] }),
+diff --git a/seat-app/app/src/main/java/com/aerodrive/headunit/MainActivity.kt b/seat-app/app/src/main/java/com/aerodrive/headunit/MainActivity.kt
+index d21bec9..6c12870 100644
+--- a/seat-app/app/src/main/java/com/aerodrive/headunit/MainActivity.kt
++++ b/seat-app/app/src/main/java/com/aerodrive/headunit/MainActivity.kt
+@@ -94,16 +94,62 @@ class MainActivity : ComponentActivity() {
+     private var virtualDisplayTest: VirtualDisplayTest? = null
+     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
+     private var isWebReady: Boolean = false
++    private var ambientRestoreRetries = 0
++    @Volatile
++    private var wakeRecoveryPending = false
++    private var screenWakePending = false
++    private var wakeRecoveryAttempts = 0
++    private var wakeRecoveryStartedAt = 0L
++    private var wakeRecoveryFrameReceived = false
++    private var wakeSplashView: View? = null
++    private val wakeRecoveryHandler = Handler(Looper.getMainLooper())
++    private val finishWakeSplashAfterMinimum = Runnable { completeWakeRecovery() }
++    private val wakeRenderTimeout = object : Runnable {
++        override fun run() {
++            if (!wakeRecoveryPending || !isPrimaryFullscreen()) return
++            if (wakeRecoveryAttempts == 0) {
++                wakeRecoveryAttempts++
++                webView.reload()
++                wakeRecoveryHandler.postDelayed(this, WAKE_RENDER_TIMEOUT_MS)
++            } else {
++                getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
++                    .putBoolean(WAKE_RECOVERY_ON_START, true)
++                    .apply()
++                wakeRecoveryPending = false
++                recreate()
++            }
++        }
++    }
+     private var sceneActive = false
+     private var activityStarted = false
+     private var reverseActive = false
+     private var floatingReturnButton: View? = null
+     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
+     private val bleMainHandler = Handler(Looper.getMainLooper())
++    private val restoreAmbientAfterWake = Runnable { restoreAmbientState() }
+     private val screenWakeReceiver = object : BroadcastReceiver() {
+         override fun onReceive(context: Context, intent: Intent) {
+-            if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
+-                recoverVisibleWebView()
++            when (intent.action) {
++                Intent.ACTION_SCREEN_OFF -> {
++                    if (!isPrimaryFullscreen()) return
++                    screenWakePending = isWebReady
++                    getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
++                        .putBoolean(WAKE_RECOVERY_ON_START, screenWakePending)
++                        .apply()
++                    wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
++                    wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
++                    wakeRecoveryPending = false
++                    setSceneActive(false)
++                    if (::webView.isInitialized) webView.onPause()
++                }
++                Intent.ACTION_SCREEN_ON -> {
++                    if (isPrimaryFullscreen() && screenWakePending) {
++                        beginWakeRecovery()
++                    } else if (activityStarted && sceneActive) {
++                        recoverVisibleWebView()
++                    }
++                    scheduleAmbientRestore()
++                }
+             }
+         }
+     }
+@@ -229,6 +275,150 @@ class MainActivity : ComponentActivity() {
+         }
+     }
+ 
++    private fun isPrimaryFullscreen(): Boolean {
++        val onDefaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++            display?.displayId == Display.DEFAULT_DISPLAY
++        } else {
++            true
++        }
++        return onDefaultDisplay && !isInMultiWindowMode &&
++            ::appLayout.isInitialized && windowWidthFraction(appLayout.width) > .85f
++    }
++
++    private fun beginWakeRecovery() {
++        if (!isPrimaryFullscreen() || isFinishing || isDestroyed) return
++        if (!isWebReady) {
++            screenWakePending = true
++            return
++        }
++        screenWakePending = false
++        wakeRecoveryPending = true
++        wakeRecoveryAttempts = 0
++        wakeRecoveryStartedAt = SystemClock.elapsedRealtime()
++        wakeRecoveryFrameReceived = false
++        showWakeSplash()
++        setSceneActive(true)
++        webView.onResume()
++        webView.evaluateJavascript(
++            "window.__aeroWakeRecoveryPending = true; window.dispatchEvent(new Event('aerodrive:screen-wake'));",
++            null
++        )
++        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
++        wakeRecoveryHandler.postDelayed(wakeRenderTimeout, WAKE_RENDER_TIMEOUT_MS)
++    }
++
++    private fun scheduleAmbientRestore() {
++        ambientRestoreRetries = 0
++        bleMainHandler.removeCallbacks(restoreAmbientAfterWake)
++        bleMainHandler.postDelayed(restoreAmbientAfterWake, AMBIENT_RESTORE_DELAY_MS)
++    }
++
++    private fun restoreAmbientState() {
++        if (activeGatt == null || !ambientNotificationsReady) return
++        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
++        if (preferences.getBoolean(AMBIENT_WARNING_RESTORE, false)) {
++            restoreAmbientAfterWarning()
++            return
++        }
++        if (ambientWarningRunning || ambientWarningRestoring) return
++        val generation = ambientControllerGeneration
++        if (generation == null) {
++            if (ambientRestoreRetries < AMBIENT_RESTORE_MAX_RETRIES) {
++                if (ambientRestoreRetries == 0) {
++                    ambientNotificationBuffer.clear()
++                    enqueueAmbientCommand("0A01")
++                }
++                ambientRestoreRetries++
++                bleMainHandler.postDelayed(restoreAmbientAfterWake, AMBIENT_RESTORE_RETRY_MS)
++            }
++            return
++        }
++        val selectedZone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
++        val fallbackColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
++        val color1 = preferences.getInt(AMBIENT_ZONE1_COLOR, fallbackColor)
++        val color2 = preferences.getInt(AMBIENT_ZONE2_COLOR, fallbackColor)
++        val savedPower = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
++        enqueueAmbientCommand(if (savedPower) "0701" else "0700")
++        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, 0))
++        enqueueAmbientColor(color1, "10")
++        enqueueAmbientColor(color2, "09")
++        if (preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)) {
++            lastAutoBrightnessPeriod = null
++            sendAmbientBrightness(defaultAmbientBrightness())
++        } else {
++            val defaultLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
++            sendAmbientZoneBrightness(
++                preferences.getInt(AMBIENT_ZONE1_LEVEL, defaultLevel),
++                0,
++                false
++            )
++            sendAmbientZoneBrightness(
++                preferences.getInt(AMBIENT_ZONE2_LEVEL, defaultLevel),
++                1,
++                false
++            )
++        }
++        if (preferences.getBoolean(AMBIENT_BREATHING, false)) {
++            enqueueAmbientCommand(
++                AmbientControllerStatus.modeCommand(
++                    generation,
++                    AmbientControllerStatus.breathingMode(generation)
++                )
++            )
++        }
++        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
++            .putInt(SELECTED_BLE_COLOR, if (selectedZone == 0) color1 else color2)
++            .apply()
++        dispatchAmbientWallpaper()
++    }
++
++    private fun finishWakeRecovery() {
++        if (!wakeRecoveryPending) return
++        wakeRecoveryFrameReceived = true
++        val remainingSplashTime = WAKE_SPLASH_MINIMUM_MS -
++            (SystemClock.elapsedRealtime() - wakeRecoveryStartedAt)
++        if (remainingSplashTime > 0) {
++            wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
++            wakeRecoveryHandler.postDelayed(finishWakeSplashAfterMinimum, remainingSplashTime)
++            return
++        }
++        completeWakeRecovery()
++    }
++
++    private fun completeWakeRecovery() {
++        if (!wakeRecoveryPending || !wakeRecoveryFrameReceived) return
++        wakeRecoveryPending = false
++        screenWakePending = false
++        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
++        wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
++        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
++            .putBoolean(WAKE_RECOVERY_ON_START, false)
++            .apply()
++        webView.evaluateJavascript("window.__aeroWakeRecoveryPending = false;", null)
++        val splash = wakeSplashView ?: return
++        wakeSplashView = null
++        appLayout.removeView(splash)
++    }
++
++    private fun showWakeSplash() {
++        if (wakeSplashView != null || !::appLayout.isInitialized) return
++        val density = resources.displayMetrics.density
++        val splash = FrameLayout(this).apply {
++            setBackgroundColor(Color.BLACK)
++            isClickable = true
++            addView(
++                ImageView(this@MainActivity).apply {
++                    setImageResource(R.mipmap.ic_launcher)
++                    contentDescription = "SEAT"
++                    scaleType = ImageView.ScaleType.FIT_CENTER
++                },
++                FrameLayout.LayoutParams((144 * density).toInt(), (144 * density).toInt(), Gravity.CENTER)
++            )
++        }
++        wakeSplashView = splash
++        appLayout.addView(splash, FrameLayout.LayoutParams(-1, -1))
++    }
++
+     private val ambientServiceUuid = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb")
+     private val ambientResponseUuid = UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb")
+     private val ambientWriteUuid = UUID.fromString("0000ffe2-0000-1000-8000-00805f9b34fb")
+@@ -483,6 +673,7 @@ class MainActivity : ComponentActivity() {
+                 showAmbientLightControls()
+             }
+             maybeStartAmbientWarning()
++            scheduleAmbientRestore()
+         }
+     }
+ 
+@@ -490,6 +681,12 @@ class MainActivity : ComponentActivity() {
+         @JavascriptInterface
+         fun isNativeApk(): Boolean = true
+ 
++        @JavascriptInterface
++        fun onRendererFrame() {
++            if (!wakeRecoveryPending || !isPrimaryFullscreen()) return
++            runOnUiThread { finishWakeRecovery() }
++        }
++
+         @JavascriptInterface
+         fun isFytBound(): Boolean = canbusManager.isSyuBound
+ 
+@@ -619,6 +816,8 @@ class MainActivity : ComponentActivity() {
+     @SuppressLint("SetJavaScriptEnabled")
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
++        screenWakePending = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
++            .getBoolean(WAKE_RECOVERY_ON_START, false)
+ 
+         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+         requestLocationPermissionsIfNeeded()
+@@ -696,6 +895,7 @@ class MainActivity : ComponentActivity() {
+                     dispatchWindowMode()
+                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
+                     dispatchAmbientWallpaper()
++                    if (screenWakePending && isPrimaryFullscreen()) beginWakeRecovery()
+                 }
+             }
+ 
+@@ -759,7 +959,11 @@ class MainActivity : ComponentActivity() {
+         })
+         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
+         setContentView(appLayout)
+-        registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
++        if (screenWakePending) showWakeSplash()
++        registerReceiver(screenWakeReceiver, IntentFilter().apply {
++            addAction(Intent.ACTION_SCREEN_OFF)
++            addAction(Intent.ACTION_SCREEN_ON)
++        })
+         applyImmersiveFullscreen()
+         canbusManager.start()
+         webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
+@@ -784,12 +988,14 @@ class MainActivity : ComponentActivity() {
+         super.onResume()
+         setSceneActive(true)
+         bleMainHandler.removeCallbacks(ambientSchedule)
++        bleMainHandler.removeCallbacks(restoreAmbientAfterWake)
+         bleMainHandler.post(ambientSchedule)
+         bleMainHandler.removeCallbacks(retryAmbientConnection)
+         bleMainHandler.post(retryAmbientConnection)
+         removeFloatingReturnButton()
+         applyImmersiveFullscreen()
+-        recoverVisibleWebView()
++        if (screenWakePending && isPrimaryFullscreen()) beginWakeRecovery() else recoverVisibleWebView()
++        scheduleAmbientRestore()
+         if (isWebReady) {
+             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
+         }
+@@ -867,6 +1073,11 @@ class MainActivity : ComponentActivity() {
+     override fun onDestroy() {
+         virtualDisplayTest?.close()
+         virtualDisplayTest = null
++        wakeRecoveryPending = false
++        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
++        wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
++        wakeSplashView?.let(appLayout::removeView)
++        wakeSplashView = null
+         unregisterReceiver(screenWakeReceiver)
+         closeAmbientControls(animate = false)
+         bleMainHandler.removeCallbacks(ambientPreviewRefresh)
+@@ -2361,6 +2572,12 @@ class MainActivity : ComponentActivity() {
+         const val BLE_SCAN_DURATION_MS = 12_000L
+         const val BLE_RETRY_INTERVAL_MS = 10_000L
+         const val BLE_CONNECT_TIMEOUT_MS = 20_000L
++        const val WAKE_RENDER_TIMEOUT_MS = 8_000L
++        const val WAKE_SPLASH_MINIMUM_MS = 2_000L
++        const val AMBIENT_RESTORE_DELAY_MS = 1_500L
++        const val AMBIENT_RESTORE_RETRY_MS = 1_000L
++        const val AMBIENT_RESTORE_MAX_RETRIES = 6
++        const val WAKE_RECOVERY_ON_START = "wake_recovery_on_start"
+     }
+ 
+     private fun guessMimeType(path: String): String {
+diff --git a/seat-app/tests/render-performance.test.cjs b/seat-app/tests/render-performance.test.cjs
+index ff1adfb..0f9caf5 100644
+--- a/seat-app/tests/render-performance.test.cjs
++++ b/seat-app/tests/render-performance.test.cjs
+@@ -205,6 +205,7 @@ const end = source.indexOf("\n\t\tlet suspensionControllerRef = null;", start);
+ assert(start >= 0 && end > start);
+ let renders = 0;
+ let scheduled = 0;
++let nativeFrameHeartbeats = 0;
+ const ref = current => ({ current });
+ const context = {
+   isDisposed: false,
+@@ -213,6 +214,7 @@ const context = {
+   animationFrameId: 1,
+   lastTime: 0,
+   lastFpsUpdate: 0,
++  lastNativeFrameHeartbeatRef: ref(0),
+   frameCount: 0,
+   isWelcomeIntroRef: ref(false),
+   speedRef: ref(0),
+@@ -236,13 +238,15 @@ const context = {
+   showFpsRef: ref(false),
+   onFpsUpdate: null,
+   suspensionControllerRef: null,
+-  requestAnimationFrame: () => ++scheduled
++  requestAnimationFrame: () => ++scheduled,
++  window: { AeroDriveNative: { onRendererFrame() { nativeFrameHeartbeats++; } } }
+ };
+ vm.createContext(context);
+ vm.runInContext(source.slice(start, end) + "\nglobalThis.runFrame = animate;", context);
+ for (let frame = 1; frame <= 120; frame++) context.runFrame(frame * 1000 / 120);
+ assert.strictEqual(renders, 120, "active rendering must not cap a 120 Hz callback stream");
+ assert.strictEqual(scheduled, 120);
++assert.strictEqual(nativeFrameHeartbeats, 2, "native wake-frame checks are throttled while rendering");
+ context.isPointerOrbiting = false;
+ context.runFrame(1010);
+ assert.strictEqual(renders, 121);
+@@ -263,7 +267,7 @@ const updateContext = {
+   carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref(null),
+   doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
+   autoRotate: false, appMode: "showroom", heading: 0, rotationSpeed: 0,
+-  rotationDirection: 1, isDayMode: false, doorStates: {},
++  rotationDirection: 1, isDayMode: false, currentTheme: {}, customColorHex: null, doorStates: {},
+   wakeRenderLoopRef: ref(() => { wakes++; }),
+   rendererRef: ref({ render() { throw new Error("speed update rendered outside the frame loop"); } })
+ };
+diff --git a/seat-app/tests/render-suspension.test.cjs b/seat-app/tests/render-suspension.test.cjs
+index 85e6e25..a640236 100644
+--- a/seat-app/tests/render-suspension.test.cjs
++++ b/seat-app/tests/render-suspension.test.cjs
+@@ -140,10 +140,12 @@ rendererContext.isSuspendedRef.current = true;
+ rendererContext.wake();
+ assert.strictEqual(starts, 2, "wake must not bypass suspension");
+ const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+-assert(activity.includes("intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive") &&
+-  activity.includes("registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))") &&
++assert(activity.includes("Intent.ACTION_SCREEN_ON ->") &&
++  activity.includes("if (isPrimaryFullscreen() && screenWakePending)") &&
++  activity.includes("addAction(Intent.ACTION_SCREEN_ON)") &&
++  activity.includes("addAction(Intent.ACTION_SCREEN_OFF)") &&
+   activity.includes("unregisterReceiver(screenWakeReceiver)") &&
+   activity.includes("window.dispatchEvent(new Event('aerodrive:screen-wake'))") &&
+-  activity.includes("if (activityStarted && sceneActive && isWebReady) recoverVisibleWebView()"), "visible activity and screen wake trigger recovery");
++  activity.includes("else if (activityStarted && sceneActive) {\n                        recoverVisibleWebView()"), "visible activity and fullscreen screen wake trigger recovery");
+ assert(source.includes('renderer.domElement.addEventListener("webglcontextrestored", handleScreenWake)'));
+ console.log("Renderer suspension checks passed");
+diff --git a/seat-app/tests/vehicle-info.test.cjs b/seat-app/tests/vehicle-info.test.cjs
+index cff7658..6e567b9 100644
+--- a/seat-app/tests/vehicle-info.test.cjs
++++ b/seat-app/tests/vehicle-info.test.cjs
+@@ -210,9 +210,9 @@ assert.strictEqual(dayFace[1].props.fill, "#ffffff");
+ assert.strictEqual(dayFace[3].props.fill, "#2266ff");
+ assert.match(css, /\.sport-gauge-day \.sport-gauge-face-art\s*\{\s*filter:\s*invert\(1\)/);
+ const segments = face.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
+-assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
++assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 1, 0, 0, 0, 0]);
+ const daySegments = dayFace.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
+-assert.deepStrictEqual(Array.from(daySegments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
++assert.deepStrictEqual(Array.from(daySegments, segment => segment.props.style.opacity), [1, 1, 1, 1, 0, 0, 0, 0]);
+ assert(daySegments.every(segment => segment.props.children.props.children[1].props.fill === "#111111"));
+ assert(daySegments.every(segment => segment.props.children.props.children[0].props.className === "sport-gauge-fuel-art"));
+ assert.match(css, /\.sport-gauge-day \.sport-gauge-fuel-art\s*\{\s*filter:\s*brightness\(0\)/);
+@@ -281,7 +281,7 @@ for (const rangeKm of [81, 80, 79.9, 20, 19.9, 0]) {
+   const pump = lowFace.find(child => child?.type === "svg" && child.props.x === 915);
+   assert.strictEqual(fuelButton.props["aria-label"], "Clear fuel warning");
+   assert.strictEqual(fuelButton.props.className, undefined, "range icon keeps its normal color");
+-  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 6), "range segment keeps its normal display");
++  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 8), "range segment keeps its normal display");
+   assert.strictEqual(lowSegments[0].props.children.props.children[1].props.fill, "#ff3030", "segment uses the normal accent");
+   assert.strictEqual(Boolean(pump), rangeKm < 80);
+   if (pump) {
+-- 
+2.56.1
+
