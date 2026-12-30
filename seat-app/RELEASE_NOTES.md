@@ -1,3 +1,10 @@
+# SEAT v1.0.132 (test build)
+
+- Restored the screen-wake recovery code from v1.0.130 (bar flash, window redraw, reload if no frame). It has not yet fixed the freeze on the head unit.
+- Keeps the v1.0.131 ambient alarm and rear-light changes.
+
+Installing may require uninstalling the previous app, which erases settings and uploaded models.
+
 # SEAT v1.0.131 (test build)
 
 - Ambient alarm: keeps breathing orange on every screen until the alarm clears, then restores your last color.
