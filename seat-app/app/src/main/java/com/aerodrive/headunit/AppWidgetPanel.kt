@@ -5,14 +5,10 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.hardware.input.InputManager
-import android.media.ImageReader
 import android.os.Bundle
-import android.os.Handler
-import android.os.HandlerThread
 import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
@@ -32,12 +28,9 @@ internal fun fullscreenLaunchOptions(displayId: Int): Bundle =
 class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
     private val surface = SurfaceView(activity)
     private var display: VirtualDisplay? = null
-    private var backgroundFrames: ImageReader? = null
     private var visibleSurface = false
     private var widthPixels = 0
     private var heightPixels = 0
-    private val frameThread = HandlerThread("seat-carlink-frames").apply { start() }
-    private val frameHandler = Handler(frameThread.looper)
 
     init {
         setBackgroundColor(android.graphics.Color.BLACK)
@@ -55,7 +48,7 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
 
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 visibleSurface = false
-                display?.surface = backgroundFrames?.surface
+                display?.surface = null
             }
         })
         surface.setOnTouchListener { view, event ->
@@ -69,45 +62,30 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
         if (width <= 0 || height <= 0) return false
         if (display != null && widthPixels == width && heightPixels == height) return true
 
-        val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-        reader.setOnImageAvailableListener({
-            try {
-                it.acquireLatestImage()?.close()
-            } catch (error: IllegalStateException) {
-                Log.d("AeroDrive", "CarLink background frame reader closed", error)
-            }
-        }, frameHandler)
         val densityDpi = (resources.displayMetrics.densityDpi * 1.2f).toInt()
+        val target = surface.holder.surface.takeIf { visibleSurface && it.isValid }
         try {
             val current = display
             if (current == null) {
                 display = activity.getSystemService(DisplayManager::class.java).createVirtualDisplay(
-                    "SEAT CarLink", width, height, densityDpi, reader.surface,
+                    "SEAT CarLink", width, height, densityDpi, target,
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or FLAG_SUPPORTS_TOUCH
                 )
                 if (display == null) {
                     Log.e("AeroDrive", "Could not create the CarLink display")
-                    display?.surface = backgroundFrames?.surface
-                    reader.close()
                     return false
                 }
             } else {
-                current.surface = reader.surface
                 current.resize(width, height, densityDpi)
             }
-            val oldReader = backgroundFrames
-            backgroundFrames = reader
             widthPixels = width
             heightPixels = height
-            if (visibleSurface && surface.holder.surface.isValid) display?.surface = surface.holder.surface
-            oldReader?.close()
             return true
         } catch (error: SecurityException) {
             Log.e("AeroDrive", "CarLink display permission denied", error)
         } catch (error: IllegalArgumentException) {
             Log.e("AeroDrive", "Invalid CarLink display size", error)
         }
-        reader.close()
         return false
     }
 
@@ -133,9 +111,6 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
     fun release() {
         display?.release()
         display = null
-        backgroundFrames?.close()
-        backgroundFrames = null
-        frameThread.quitSafely()
     }
 
     private fun forwardTouch(event: MotionEvent) {

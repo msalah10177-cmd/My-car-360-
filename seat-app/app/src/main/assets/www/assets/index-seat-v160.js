@@ -58607,6 +58607,17 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					storageKey: "seat_fullscreen_button_position", label: "Return to full screen", name: "Full screen", side: "right", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.closePane(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, children: "⛶" })
+				}),
+				pane !== "camera" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_camera_button_position", label: "Open camera", name: "Camera", side: "left", initialTop: "65vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					onActivate: () => window.AeroDriveNative.openCamera(),
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+						viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 6, width: 14, height: 12, rx: 2 }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "m16 10 6-3v10l-6-3" })
+						]
+					})
 				})
 			]
 		}), document.body)

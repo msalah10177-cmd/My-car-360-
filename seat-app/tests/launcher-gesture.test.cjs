@@ -62,6 +62,8 @@ assert.strictEqual(drawerOpened, 1, "drawer is accessible from the pane");
 assert.strictEqual(closed, 1, "full screen closes the pane");
 assert.strictEqual(render("ambient")[0], false, "ambient shortcut is hidden while open");
 assert.strictEqual(render("drawer")[2], false, "drawer shortcut is hidden while open");
+assert.strictEqual(render("home")[4].props.label, "Open camera");
+assert.strictEqual(render("camera")[4], false, "camera shortcut is hidden while open");
 assert(!source.includes("installModelDoubleTap"), "GLB double-tap action must be removed");
 assert(activity.includes("runOnUiThread { showCarLink() }") && activity.includes('const val CARLINK_PACKAGE = "com.syu.carlink"'));
 assert(source.includes("activateWindowShortcut()") && source.includes("aerodrive:pane"));

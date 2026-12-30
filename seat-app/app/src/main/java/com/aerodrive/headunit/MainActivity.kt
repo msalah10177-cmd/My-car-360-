@@ -79,7 +79,7 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
 
-    private enum class Pane { HOME, CARLINK, AMBIENT, DRAWER }
+    private enum class Pane { HOME, CARLINK, AMBIENT, DRAWER, CAMERA }
     private data class BleDeviceEntry(
         val device: BluetoothDevice,
         val name: String?,
@@ -98,12 +98,10 @@ class MainActivity : ComponentActivity() {
     private var appWidget: AppWidgetPanel? = null
     private var activePane = Pane.HOME
     private var appDrawer: View? = null
-    private val warmCarLink = Runnable {
-        if (!::appLayout.isInitialized || isFinishing || isDestroyed || !activityStarted) return@Runnable
-        if (activePane == Pane.CARLINK) return@Runnable
-        val panel = ensureCarLinkPanel()
-        if (panel.prepare((appLayout.width * .6f).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
-    }
+    private var cameraPanel: CameraPanel? = null
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { if (activePane == Pane.CAMERA && activityStarted) cameraPanel?.start() }
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
@@ -121,10 +119,7 @@ class MainActivity : ComponentActivity() {
                         maybeStartAmbientWarning()
                     }
                     scheduleAmbientRestore()
-                    if (activityStarted) {
-                        showHomePane()
-                        scheduleCarLinkWarmup()
-                    }
+                    if (activityStarted) showHomePane()
                 }
             }
         }
@@ -713,6 +708,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun openCamera() {
+            runOnUiThread { showCamera() }
+        }
+
+        @JavascriptInterface
         fun closePane() {
             runOnUiThread { showHomePane() }
         }
@@ -727,6 +727,7 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        reportPreviousCrash()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestLocationPermissionsIfNeeded()
@@ -736,6 +737,8 @@ class MainActivity : ComponentActivity() {
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
             { active ->
                 reverseActive = active
+                // Free the camera so the factory reverse screen can use it.
+                if (active && activePane == Pane.CAMERA) showHomePane()
                 if (active) stopAmbientWarning() else maybeStartAmbientWarning()
                 dispatchSceneActive()
             }
@@ -867,7 +870,6 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
-        appLayout.postDelayed({ scheduleCarLinkWarmup() }, 500)
         val wakeFilter = IntentFilter()
         listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
         ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
@@ -889,6 +891,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         activityStarted = true
         setSceneActive(true)
+        cameraPanel?.start()
     }
 
     override fun onResume() {
@@ -908,6 +911,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         activityStarted = false
+        cameraPanel?.stop()
         cancelWakeCheck()
         setSceneActive(false)
         super.onStop()
@@ -965,7 +969,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         unregisterReceiver(screenWakeReceiver)
         cancelWakeCheck()
-        wakeHandler.removeCallbacks(warmCarLink)
+        cameraPanel?.stop()
         appWidget?.release()
         wakeHandler.removeCallbacks(hideBarsAfterWake)
         bleMainHandler.removeCallbacks(applyAmbientRestore)
@@ -2182,9 +2186,45 @@ class MainActivity : ComponentActivity() {
         appWidget = it
     }
 
-    private fun scheduleCarLinkWarmup() {
-        wakeHandler.removeCallbacks(warmCarLink)
-        wakeHandler.postDelayed(warmCarLink, 4000L)
+    private fun showCamera() {
+        if (reverseActive) return
+        setPane(Pane.CAMERA)
+        val panel = cameraPanel ?: CameraPanel(this).also {
+            appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
+            cameraPanel = it
+        }
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            panel.start()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    // The head unit has no debugger, so show the last crash on screen where it can be photographed.
+    private fun reportPreviousCrash() {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous !is CrashRecorder) {
+            Thread.setDefaultUncaughtExceptionHandler(CrashRecorder(applicationContext, previous))
+        }
+        val report = preferences.getString(LAST_CRASH, null) ?: return
+        preferences.edit().remove(LAST_CRASH).apply()
+        AlertDialog.Builder(this)
+            .setTitle("SEAT crashed last time. Please photograph this.")
+            .setMessage(report)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    private class CrashRecorder(
+        private val context: Context,
+        private val next: Thread.UncaughtExceptionHandler?
+    ) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(thread: Thread, error: Throwable) {
+            val report = "${BuildConfig.VERSION_NAME} on ${thread.name}\n${Log.getStackTraceString(error)}".take(2500)
+            context.getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putString(LAST_CRASH, report).commit()
+            next?.uncaughtException(thread, error)
+        }
     }
 
     private fun showCarLink() {
@@ -2200,6 +2240,13 @@ class MainActivity : ComponentActivity() {
         if (pane != Pane.AMBIENT) closeAmbientControls(animate = false)
         appDrawer?.let { appLayout.removeView(it) }
         appDrawer = null
+        if (pane != Pane.CAMERA) {
+            cameraPanel?.let {
+                it.stop()
+                appLayout.removeView(it)
+            }
+            cameraPanel = null
+        }
         activePane = pane
         layoutAppWidget()
         dispatchPane()
@@ -2225,7 +2272,7 @@ class MainActivity : ComponentActivity() {
                 panel.layoutParams = params
             }
         }
-        listOfNotNull(ambientPanel, appDrawer).forEach { view ->
+        listOfNotNull(ambientPanel, appDrawer, cameraPanel).forEach { view ->
             val params = view.layoutParams as FrameLayout.LayoutParams
             if (params.width != width) {
                 params.width = width
@@ -2332,6 +2379,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val APP_PREFERENCES = "aerodrive_preferences"
+        const val LAST_CRASH = "last_crash"
         const val CARLINK_PACKAGE = "com.syu.carlink"
         const val SELECTED_BLE_ADDRESS = "selected_ble_address"
         const val SELECTED_BLE_NAME = "selected_ble_name"
