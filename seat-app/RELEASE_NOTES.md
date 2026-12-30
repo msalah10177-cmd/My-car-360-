@@ -1,3 +1,11 @@
+# SEAT v1.0.128 (test build)
+
+- Car model door and warning animations flash orange again in day mode, not the wallpaper color. The sport gauge is unchanged.
+- Screen wake: about 1.5 seconds after waking, the app blinks once and rebuilds its drawing surface, like leaving through CarPlay and returning.
+- Removed an extra full-screen GPU layer around the 3D view.
+
+**The wake fix is untested on a head unit.** Installing may require uninstalling the previous app, which erases settings and uploaded models.
+
 # SEAT v1.0.127 (test build)
 
 Built from v1.0.123.

@@ -54736,10 +54736,6 @@ function createCarMaintenanceAlertController(wrapper) {
 	const doorPartMaterials = { fl: [], fr: [], rl: [], rr: [], hood: [], trunk: [] };
 	const doorHighlightColor = new Color(0xfacc15);
 	const doorHighlightEmissive = new Color(0x854d0e);
-	const alertAccentColor = new Color(0xfacc15);
-	const alertAccentEmissive = new Color(0x854d0e);
-	const defaultDoorHighlightColor = new Color(0xfacc15);
-	const defaultDoorHighlightEmissive = new Color(0x854d0e);
 	const getDoorKey = (mesh) => {
 		const names = [];
 		let node = mesh;
@@ -54831,11 +54827,7 @@ function createCarMaintenanceAlertController(wrapper) {
 		wrapper.updateMatrixWorld(true);
 	};
 	return {
-		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}, accent = "#facc15", isDayMode = false) {
-			alertAccentColor.set(accent);
-			alertAccentEmissive.copy(alertAccentColor).multiplyScalar(.35);
-			doorHighlightColor.copy(isDayMode ? alertAccentColor : defaultDoorHighlightColor);
-			doorHighlightEmissive.copy(isDayMode ? alertAccentEmissive : defaultDoorHighlightEmissive);
+		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}) {
 			const anyDoorOpen = hasOpenDoor(doors);
 			const hoodOpen = Boolean(doors.hood);
 			const hasActiveAlert = lowFuelAlert || serviceAlert;
@@ -54852,10 +54844,6 @@ function createCarMaintenanceAlertController(wrapper) {
 			};
 			if (fuelCoverGroup) {
 				fuelCoverGroup.visible = lowFuelAlert;
-				for (const alert of fuelAlertMaterials) {
-					alert.material.color.copy(isDayMode ? alertAccentColor : alert.origColor);
-					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : alert.origEmissive);
-				}
 				pulseAlertMaterials(fuelAlertMaterials, lowFuelAlert);
 			}
 			if (engineHoodGroup) {
@@ -54863,8 +54851,8 @@ function createCarMaintenanceAlertController(wrapper) {
 				const useHoodColors = hoodOpen && !serviceAlert;
 				engineHoodGroup.visible = showEngine;
 				for (const alert of engineAlertMaterials) {
-					alert.material.color.copy(isDayMode ? alertAccentColor : useHoodColors ? alert.hoodColor : alert.origColor);
-					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : useHoodColors ? alert.hoodEmissive : alert.origEmissive);
+					alert.material.color.copy(useHoodColors ? alert.hoodColor : alert.origColor);
+					alert.material.emissive.copy(useHoodColors ? alert.hoodEmissive : alert.origEmissive);
 				}
 				pulseAlertMaterials(engineAlertMaterials, showEngine);
 			}
@@ -55503,7 +55491,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const speedRef = (0, import_react.useRef)(initialSpeed);
 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
 	const isDayModeRef = (0, import_react.useRef)(isDayMode);
-	const alertAccentRef = (0, import_react.useRef)(customColorHex || currentTheme?.accentTextColor || "#facc15");
 	const lowFuelAlertRef = (0, import_react.useRef)(lowFuelAlert);
 	const serviceAlertRef = (0, import_react.useRef)(serviceAlert);
 	const doorStatesRef = (0, import_react.useRef)(doorStates);
@@ -55518,7 +55505,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	headingRef.current = heading;
 	speedUnitRef.current = speedUnit;
 	isDayModeRef.current = isDayMode;
-	alertAccentRef.current = customColorHex || currentTheme?.accentTextColor || "#facc15";
 	lowFuelAlertRef.current = lowFuelAlert;
 	serviceAlertRef.current = serviceAlert;
 	doorStatesRef.current = doorStates;
@@ -55813,7 +55799,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta, lowFuelAlertRef.current || serviceAlertRef.current || hasOpenDoor(doorStatesRef.current), currentTime / 1e3) || isBraking) hasActiveAnimation = true;
 				}
 				if (carMaintenanceControllerRef.current) {
-					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES, alertAccentRef.current, isDayModeRef.current)) hasActiveAnimation = true;
+					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES)) hasActiveAnimation = true;
 				}
 				if (appModeRef.current === "road") {
 					let steerAngleRad = 0;
@@ -55965,7 +55951,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		const curSpeedKmh = speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current;
 		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05, lowFuelAlert || serviceAlert || hasOpenDoor(doorStatesRef.current), nowMs / 1e3);
-		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {}, alertAccentRef.current, isDayMode);
+		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
 		wakeRenderLoopRef.current?.();
 	}, [
 		autoRotate,
@@ -55975,8 +55961,6 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		rotationSpeed,
 		rotationDirection,
 		isDayMode,
-		currentTheme,
-		customColorHex,
 		lowFuelAlert,
 		serviceAlert,
 		doorStates

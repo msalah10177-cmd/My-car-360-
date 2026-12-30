@@ -124,6 +124,25 @@ class MainActivity : ComponentActivity() {
         webView.requestLayout()
         webView.invalidate()
     }
+    // After sleep the window can keep showing a stale frame while touches still work. Leaving the
+    // app and coming back fixes it, so do the same here: drop the window surface and build a new one.
+    private val dropSurfaceAfterWake = Runnable {
+        if (!activityStarted || !getSystemService(PowerManager::class.java).isInteractive) return@Runnable
+        setSceneActive(false)
+        webView.onPause()
+        window.decorView.visibility = View.INVISIBLE
+        wakeHandler.postDelayed(restoreSurfaceAfterWake, WAKE_SURFACE_GAP_MS)
+    }
+    private val restoreSurfaceAfterWake: Runnable = Runnable {
+        window.decorView.visibility = View.VISIBLE
+        webView.onResume()
+        applyImmersiveFullscreen()
+        if (activityStarted) {
+            setSceneActive(true)
+            recoverVisibleWebView()
+            wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
+        }
+    }
     private val probeWakeFrame = Runnable {
         wakeFramePending = true
         webView.evaluateJavascript("requestAnimationFrame(() => window.AeroDriveNative.onRendererFrame());", null)
@@ -165,7 +184,9 @@ class MainActivity : ComponentActivity() {
         }
         setSceneActive(true)
         recoverVisibleWebView()
-        wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
+        // Delayed and re-armed so several wake signals rebuild the surface only once.
+        wakeHandler.removeCallbacks(dropSurfaceAfterWake)
+        wakeHandler.postDelayed(dropSurfaceAfterWake, WAKE_SURFACE_DELAY_MS)
     }
 
     private val applyAmbientRestore = Runnable { restoreAmbientState() }
@@ -774,7 +795,6 @@ class MainActivity : ComponentActivity() {
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
             settings.apply {
                 javaScriptEnabled = true
@@ -2481,6 +2501,8 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_WARNING_RESTORE_ATTEMPTS = 3
         const val WAKE_BARS_VISIBLE_MS = 600L
         const val WAKE_PROBE_DELAY_MS = 1_500L
+        const val WAKE_SURFACE_DELAY_MS = 1_500L
+        const val WAKE_SURFACE_GAP_MS = 250L
         const val WAKE_FRAME_TIMEOUT_MS = 6_000L
         const val FYT_ACC_ON = "com.fyt.boot.ACCON"
         const val FYT_ACC_OFF = "com.fyt.boot.ACCOFF"

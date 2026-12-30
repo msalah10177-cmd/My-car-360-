@@ -262,7 +262,6 @@ const updateContext = {
   speedRef: ref(30), speedUnit: "kmh", prevSpeedKmhRef: ref(30),
   performance: { now: () => 100 }, brakeHoldUntilRef: ref(0),
   carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref({ update(...args) { maintenanceUpdates.push(args); } }),
-  alertAccentRef: ref("#2266ff"),
   doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
   autoRotate: false, appMode: "showroom", heading: 0, rotationSpeed: 0,
   rotationDirection: 1, isDayMode: true, currentTheme: {}, customColorHex: "#2266ff", doorStates: {},
@@ -272,8 +271,7 @@ const updateContext = {
 vm.createContext(updateContext);
 vm.runInContext(source.slice(effectStart, effectEnd), updateContext);
 assert.strictEqual(wakes, 1, "speed updates request a frame instead of rendering a duplicate");
-assert.strictEqual(maintenanceUpdates[0][4], "#2266ff");
-assert.strictEqual(maintenanceUpdates[0][5], true);
+assert.strictEqual(maintenanceUpdates[0].length, 4, "car model alerts keep their orange colors, not the wallpaper's");
 
 const effectsStart = source.indexOf('\t(0, import_react.useEffect)(() => {\n\t\tif (rendererRef.current) {\n\t\t\tconst targetPR');
 const effectsEnd = source.indexOf('\n\t(0, import_react.useEffect)(() => {\n\t\tif (!cameraRef.current || !controlsRef.current)', effectsStart);
