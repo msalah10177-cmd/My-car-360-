@@ -53,6 +53,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -789,6 +790,16 @@ class MainActivity : ComponentActivity() {
             addJavascriptInterface(NativeJsBridge(), "AeroDriveNative")
 
             webViewClient = object : WebViewClient() {
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putString(
+                        LAST_CRASH,
+                        "${BuildConfig.VERSION_NAME}: web view renderer stopped (crashed=${detail.didCrash()})"
+                    ).apply()
+                    appLayout.removeView(view)
+                    recreate()
+                    return true
+                }
+
                 override fun shouldInterceptRequest(
                     view: WebView,
                     request: WebResourceRequest
