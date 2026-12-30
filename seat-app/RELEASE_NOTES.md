@@ -1,3 +1,10 @@
+# SEAT v1.0.135 (test build)
+
+- CarLink and apps opened from the drawer now request fullscreen window mode, to remove the title bar with close/minimize buttons.
+- Restart the head unit after installing, so an already open CarLink window is closed.
+
+**Not tested on the head unit.** Installs over v1.0.134.
+
 # SEAT v1.0.134 (test build)
 
 - CarPlay opens CarLink 2.0 in the right 60%; SEAT remains on the left. Ambient controls use the same pane.

@@ -10,6 +10,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.hardware.input.InputManager
 import android.media.ImageReader
+import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -20,6 +21,12 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
+
+// The head unit otherwise opens apps as freeform windows with a title bar.
+internal fun fullscreenLaunchOptions(displayId: Int): Bundle =
+    ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle().apply {
+        putInt("android.activity.windowingMode", 1)
+    }
 
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
@@ -113,7 +120,7 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
         }
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            activity.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
+            activity.startActivity(intent, fullscreenLaunchOptions(displayId))
         } catch (error: ActivityNotFoundException) {
             Log.e("AeroDrive", "CarLink activity is unavailable", error)
         } catch (error: SecurityException) {

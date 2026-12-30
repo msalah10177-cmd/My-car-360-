@@ -6,7 +6,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
-import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -2266,8 +2265,10 @@ class MainActivity : ComponentActivity() {
                         } else {
                             try {
                                 showHomePane()
-                                val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
+                                startActivity(
+                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    fullscreenLaunchOptions(Display.DEFAULT_DISPLAY)
+                                )
                             } catch (error: ActivityNotFoundException) {
                                 Log.e("AeroDrive", "Could not open $pkg", error)
                                 Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
