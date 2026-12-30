@@ -57326,8 +57326,6 @@ function nextHudClockTime(previous, now, showSeconds) {
 }
 var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
-	const [shortcutTarget, setShortcutTarget] = (0, import_react.useState)(null);
-	const viewsWithTarget = quickViews && (0, import_react.isValidElement)(quickViews) ? (0, import_react.cloneElement)(quickViews, { shortcutTarget }) : quickViews;
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
 			if (!document.hidden && !document.body.classList.contains("render-suspended")) {
@@ -57460,14 +57458,11 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-controls-shell hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 			children: [
-		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `hud-shortcut-row${fuelHud ? "" : " hud-shortcut-row-hidden"}`,
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: setShortcutTarget, className: "hud-shortcuts-target" }), fuelHud]
-		}),
+		fuelHud,
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
-			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : viewsWithTarget,
+			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : quickViews,
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "hud-mode-container",
@@ -57495,7 +57490,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				className: "hud-dock-button hud-info-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-5 h-5 text-cyan-400 shrink-0 stroke-[2.25]", "aria-hidden": true })
 			}),
-			volumeSound && viewsWithTarget,
+			volumeSound && quickViews,
 			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => {
@@ -58382,7 +58377,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, compact = false, docked = false, children }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58406,11 +58401,10 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		...(initialTop ? { top: initialTop } : { bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))" })
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-		type: "button", title: docked ? label : `${label} (drag to move)`, "aria-label": label,
-		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${compact ? " hud-floating-shortcut-compact" : ""}${docked ? ` hud-shortcut-docked hud-shortcut-${side}` : ""}`,
-		style: docked ? void 0 : { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
+		type: "button", title: `${label} (drag to move)`, "aria-label": label,
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
+		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
-			if (docked) { suppressClickRef.current = false; return; }
 			if (event.button !== 0) return;
 			event.stopPropagation();
 			const rect = event.currentTarget.getBoundingClientRect();
@@ -58495,7 +58489,7 @@ function CarViewIcon({ view }) {
 		children: paths[view].map((d, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d }, index))
 	});
 }
-var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false, shortcutTarget }) => {
+var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [pane, setPane] = (0, import_react.useState)(() => window.__aeroPane ?? "home");
 	(0, import_react.useEffect)(() => {

@@ -96,7 +96,7 @@ const hudWithRange = context.ClockHUD({
   fuelHud: rangeElement
 });
 const rangeShell = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
-assert(rangeShell.props.children[0].props.children.includes(rangeElement), "range is grouped with the split shortcuts and dock");
+assert.strictEqual(rangeShell.props.children[0], rangeElement, "range stays available beside the dock");
 assert(!hudCss.includes('html[data-aero-full-screen="false"] .hud-shortcut-row'), "legacy launcher split bar is removed");
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
 const infoButton = dock.props.children[3];
