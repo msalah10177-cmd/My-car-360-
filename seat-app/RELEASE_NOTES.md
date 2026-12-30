@@ -1,3 +1,16 @@
+# SEAT v1.0.127 (test build)
+
+Built from v1.0.123.
+
+- Split-screen grouped button bar from v1.0.125; full screen is unchanged.
+- Screen wake: repeats the window re-layout that opening the toolbar causes, then reloads the screen once if no frame is drawn.
+- Ambient lights: resends power, color and brightness after reconnect and wake; a stuck alarm restore now gives up after three tries.
+- Ibiza brake lights: red circles fill each rear triangle.
+- Sport gauge: eight range levels (640 km = full, not a fuel reading). Day mode shows alarms in the wallpaper color.
+- Day-mode 3D alerts follow the wallpaper color.
+
+**The wake and ambient fixes are untested on a head unit.** The v1.0.126 sensor diagnostic is not included. Installing may require uninstalling the previous app, which erases settings and uploaded models.
+
 # SEAT v1.0.123
 
 - The split-screen SEAT widget now requests the Android main display and uses the task flags found in both supplied factory launchers. The full-screen CarPlay shortcut is unchanged.

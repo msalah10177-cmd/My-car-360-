@@ -28,8 +28,10 @@ assert(activity.includes('enqueueAmbientColor(Color.rgb(255, 96, 0))'), "warning
 assert(activity.includes("AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3)"), "controller performs breathing");
 assert(activity.includes("status?.restoreCommands()"), "restore controller state");
 assert(activity.includes("saved.matches(status)") && activity.includes("ambientRestoreVerifying") &&
-  activity.includes("bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)"),
-  "restoration is confirmed by controller status and retried after failure");
+  activity.includes("retryAmbientWarningRestore()") && activity.includes("AMBIENT_WARNING_RESTORE_ATTEMPTS"),
+  "restoration is confirmed by controller status and retried a bounded number of times");
+assert(activity.includes("sendAmbientPower(power)") && activity.includes("scheduleAmbientRestore()"),
+  "saved power state is resent after reconnect and wake");
 assert(activity.includes("if (ambientWarningRunning) ambientWarningGate.markHandled()"),
   "a disconnected warning does not restart immediately after restoring");
 assert(activity.includes('putBoolean(AMBIENT_BREATHING, false)') &&

@@ -1,5 +1,5 @@
 // SEAT - Production Offline Service Worker (v128)
-const CACHE_NAME = 'aerodrive-3d-offline-v128';
+const CACHE_NAME = 'aerodrive-3d-offline-v130';
 
 const CORE_ASSETS = [
   '/api/kiosk',

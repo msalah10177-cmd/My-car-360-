@@ -83,7 +83,9 @@
 }
 .sport-gauge-day { color: #141414; }
 .sport-gauge-day .sport-gauge-face-art { filter: invert(1); }
-.sport-gauge-day .sport-warnings { color: #8a4c00; }
+.sport-gauge-day .sport-warnings { color: var(--sport-accent, #8a4c00); }
+.sport-gauge-day [data-door] { stroke: var(--sport-accent, #ff3b30); }
+.sport-gauge-day [data-door="hood"], .sport-gauge-day [data-door="trunk"] { fill: var(--sport-accent, #ff3b30); }
 .sport-gauge-needle {
   position: absolute;
   inset: 0;
@@ -92,7 +94,6 @@
   transition: transform 160ms ease-out;
   will-change: transform;
 }
-.sport-gauge-day .sport-gauge-fuel-art { filter: brightness(0); }
 .sport-gauge-fuel-segment { transition: opacity 350ms ease-out; }
 .sport-fuel-flash { animation: sport-fuel-flash 1s ease-in-out infinite; }
 @keyframes sport-fuel-flash {

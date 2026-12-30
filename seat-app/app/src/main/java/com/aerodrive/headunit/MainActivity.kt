@@ -39,6 +39,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
@@ -101,10 +102,127 @@ class MainActivity : ComponentActivity() {
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
-                recoverVisibleWebView()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
+                    screenWasOff = true
+                    cancelWakeCheck()
+                }
+                Intent.ACTION_SCREEN_ON, FYT_ACC_ON -> {
+                    if (activityStarted) recoverFromWake()
+                    scheduleAmbientRestore()
+                }
             }
         }
+    }
+    private var screenWasOff = false
+    private val wakeHandler = Handler(Looper.getMainLooper())
+    private var wakeRecoveryStep = 0
+    @Volatile
+    private var wakeFramePending = false
+    private val hideBarsAfterWake = Runnable {
+        applyImmersiveFullscreen()
+        webView.requestLayout()
+        webView.invalidate()
+    }
+    private val probeWakeFrame = Runnable {
+        wakeFramePending = true
+        webView.evaluateJavascript("requestAnimationFrame(() => window.AeroDriveNative.onRendererFrame());", null)
+        wakeHandler.postDelayed(checkWakeFrame, WAKE_FRAME_TIMEOUT_MS)
+    }
+    // Reload, then recreate, at most once each per wake so recovery can never loop.
+    private val checkWakeFrame: Runnable = Runnable {
+        if (!wakeFramePending || !activityStarted || !getSystemService(PowerManager::class.java).isInteractive) return@Runnable
+        Log.w("AeroDrive", "No frame after wake; recovery step $wakeRecoveryStep")
+        if (wakeRecoveryStep++ == 0) {
+            webView.reload()
+            wakeHandler.postDelayed(probeWakeFrame, WAKE_FRAME_TIMEOUT_MS)
+        } else {
+            recreate()
+        }
+    }
+
+    private fun cancelWakeCheck() {
+        wakeFramePending = false
+        wakeHandler.removeCallbacks(probeWakeFrame)
+        wakeHandler.removeCallbacks(checkWakeFrame)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recoverFromWake() {
+        if (!::webView.isInitialized) return
+        screenWasOff = false
+        cancelWakeCheck()
+        wakeRecoveryStep = 0
+        // Showing and re-hiding the system bars forces the same window re-layout as opening the toolbar.
+        if (isFullScreenWindow() != false) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.insetsController?.show(WindowInsets.Type.systemBars())
+            } else {
+                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+            }
+            wakeHandler.removeCallbacks(hideBarsAfterWake)
+            wakeHandler.postDelayed(hideBarsAfterWake, WAKE_BARS_VISIBLE_MS)
+        }
+        setSceneActive(true)
+        recoverVisibleWebView()
+        wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
+    }
+
+    private val applyAmbientRestore = Runnable { restoreAmbientState() }
+    private val applyAmbientRestoreAgain = Runnable { restoreAmbientState() }
+    private var ambientWarningRestoreAttempts = 0
+
+    // A controller that lost power comes back dark, so send the saved state twice while it boots.
+    private fun scheduleAmbientRestore() {
+        bleMainHandler.removeCallbacks(applyAmbientRestore)
+        bleMainHandler.removeCallbacks(applyAmbientRestoreAgain)
+        bleMainHandler.postDelayed(applyAmbientRestore, AMBIENT_RESTORE_DELAY_MS)
+        bleMainHandler.postDelayed(applyAmbientRestoreAgain, AMBIENT_RESTORE_REPEAT_MS)
+    }
+
+    private fun restoreAmbientState() {
+        if (activeGatt == null || ambientWriteCharacteristic == null || !ambientNotificationsReady) return
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        if (preferences.getBoolean(AMBIENT_WARNING_RESTORE, false)) {
+            restoreAmbientAfterWarning()
+            return
+        }
+        if (ambientWarningRunning || ambientWarningRestoring || ambientSliderEditing) return
+        val power = preferences.getBoolean(AMBIENT_USER_POWER, true)
+        preferences.edit().putBoolean(AMBIENT_PREVIEW_POWER, power).apply()
+        sendAmbientPower(power)
+        if (!power) return
+        val fallbackColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
+        enqueueAmbientColor(preferences.getInt(AMBIENT_ZONE1_COLOR, fallbackColor), "10")
+        enqueueAmbientColor(preferences.getInt(AMBIENT_ZONE2_COLOR, fallbackColor), "09")
+        if (preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)) {
+            lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
+            sendAmbientBrightness(defaultAmbientBrightness())
+        } else {
+            for (zone in 0..1) {
+                val saved = preferences.getInt(if (zone == 0) AMBIENT_ZONE1_LEVEL else AMBIENT_ZONE2_LEVEL, 0)
+                sendAmbientZoneBrightness(if (saved > 0) saved else defaultAmbientBrightness(), zone, false)
+            }
+        }
+        val generation = ambientControllerGeneration
+        if (generation == null) {
+            enqueueAmbientCommand("0A01")
+        } else {
+            val mode = if (preferences.getBoolean(AMBIENT_BREATHING, false)) AmbientControllerStatus.breathingMode(generation) else 0
+            enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, mode))
+        }
+    }
+
+    // Gives up after a few tries so an unconfirmed alarm restore cannot block the lights forever.
+    private fun retryAmbientWarningRestore() {
+        if (++ambientWarningRestoreAttempts < AMBIENT_WARNING_RESTORE_ATTEMPTS) {
+            bleMainHandler.postDelayed(ambientRestoreRetry, 3_000L)
+            return
+        }
+        ambientWarningRestoreAttempts = 0
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .remove(AMBIENT_WARNING_RESTORE).remove(AMBIENT_WARNING_STATUS).apply()
+        scheduleAmbientRestore()
     }
     private var bleScanner: BluetoothLeScanner? = null
     private var bleScanCallback: ScanCallback? = null
@@ -152,8 +270,7 @@ class MainActivity : ComponentActivity() {
             ambientRestoreVerifying = false
             ambientWarningRestoring = false
             Log.w("AeroDrive", "Controller did not confirm ambient warning restoration")
-            Toast.makeText(this, "Light restore not confirmed; retrying", Toast.LENGTH_LONG).show()
-            bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)
+            retryAmbientWarningRestore()
         }
     }
     private var ambientStatusPending = false
@@ -482,12 +599,18 @@ class MainActivity : ComponentActivity() {
                 showAmbientLightControls()
             }
             maybeStartAmbientWarning()
+            scheduleAmbientRestore()
         }
     }
 
     inner class NativeJsBridge {
         @JavascriptInterface
         fun isNativeApk(): Boolean = true
+
+        @JavascriptInterface
+        fun onRendererFrame() {
+            wakeFramePending = false
+        }
 
         @JavascriptInterface
         fun isFytBound(): Boolean = canbusManager.isSyuBound
@@ -750,7 +873,9 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
-        registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
+        val wakeFilter = IntentFilter()
+        listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
+        ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
         applyImmersiveFullscreen()
         canbusManager.start()
         webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
@@ -780,7 +905,8 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(retryAmbientConnection)
         removeFloatingReturnButton()
         applyImmersiveFullscreen()
-        recoverVisibleWebView()
+        if (screenWasOff) recoverFromWake() else recoverVisibleWebView()
+        scheduleAmbientRestore()
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
         }
@@ -857,6 +983,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(screenWakeReceiver)
+        cancelWakeCheck()
+        wakeHandler.removeCallbacks(hideBarsAfterWake)
+        bleMainHandler.removeCallbacks(applyAmbientRestore)
+        bleMainHandler.removeCallbacks(applyAmbientRestoreAgain)
         closeAmbientControls(animate = false)
         bleMainHandler.removeCallbacks(ambientPreviewRefresh)
         bleMainHandler.removeCallbacks(ambientPreviewStatusTimeout)
@@ -1540,12 +1670,13 @@ class MainActivity : ComponentActivity() {
                     val saved = prefs.getString(AMBIENT_WARNING_STATUS, null)?.let { AmbientControllerStatus.parse(it) }
                     if (saved != null && saved.matches(status)) {
                         prefs.edit().remove(AMBIENT_WARNING_RESTORE).remove(AMBIENT_WARNING_STATUS).apply()
+                        ambientWarningRestoreAttempts = 0
                         lastAutoBrightnessPeriod = defaultAmbientBrightness() == 10
+                        scheduleAmbientRestore()
                         maybeStartAmbientWarning()
                     } else {
                         Log.w("AeroDrive", "Controller did not restore the saved ambient state")
-                        Toast.makeText(this, "Light restore not confirmed; retrying", Toast.LENGTH_LONG).show()
-                        bleMainHandler.postDelayed(ambientRestoreRetry, 10_000L)
+                        retryAmbientWarningRestore()
                     }
                 } else if (status != null && ambientStatusPending) {
                     ambientStatusPending = false
@@ -1584,6 +1715,7 @@ class MainActivity : ComponentActivity() {
         lastAmbientCommandAt = SystemClock.elapsedRealtime()
         stopAmbientWarning()
         updateAmbientDiagnostic("Sending ${if (isOn) "ON" else "OFF"} command.")
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(AMBIENT_USER_POWER, isOn).apply()
         enqueueAmbientCommand(if (isOn) "0701" else "0700")
     }
 
@@ -2343,6 +2475,15 @@ class MainActivity : ComponentActivity() {
         const val AMBIENT_WARNING_ENABLED = "ambient_warning_enabled"
         const val AMBIENT_BREATHING = "ambient_breathing"
         const val AMBIENT_WARNING_RESTORE = "ambient_warning_restore"
+        const val AMBIENT_USER_POWER = "ambient_user_power"
+        const val AMBIENT_RESTORE_DELAY_MS = 1_500L
+        const val AMBIENT_RESTORE_REPEAT_MS = 6_000L
+        const val AMBIENT_WARNING_RESTORE_ATTEMPTS = 3
+        const val WAKE_BARS_VISIBLE_MS = 600L
+        const val WAKE_PROBE_DELAY_MS = 1_500L
+        const val WAKE_FRAME_TIMEOUT_MS = 6_000L
+        const val FYT_ACC_ON = "com.fyt.boot.ACCON"
+        const val FYT_ACC_OFF = "com.fyt.boot.ACCOFF"
         const val AMBIENT_WARNING_COLOR = "ambient_warning_color"
         const val AMBIENT_WARNING_LEVEL = "ambient_warning_level"
         const val AMBIENT_WARNING_POWER = "ambient_warning_power"

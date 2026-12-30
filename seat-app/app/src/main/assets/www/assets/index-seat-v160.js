@@ -53620,23 +53620,47 @@ function createIbizaTriangleGeometry(source) {
 	geometry.setIndex(triangles);
 	return geometry;
 }
-// Four round soft lights on the lens cups inside each rear triangle, in the LED mesh's own units.
+// Round soft lights filling the area inside each rear triangle, in the LED mesh's own units.
 function createIbizaRearLensGeometry() {
-	const centers = [[180, 63.63, 86.91], [178.23, 65.29, 86.8], [176.35, 66.95, 86.69], [174.8, 68.72, 86.47]];
+	// Inner edge of the LED rim as [across, height], measured on the Ibiza GLB.
+	const outline = [[-38.2, 89.4], [-36.4, 87.2], [-30, 85.9], [-22, 84.6], [-13.6, 83.4], [-14.8, 87], [-16.6, 91.6], [-17.6, 91.9], [-24, 91.3], [-31, 90.3]];
+	const coreRadius = .5;
+	const spacing = 1.15;
+	const edgeDistance = (u, z) => {
+		let inside = false;
+		let nearest = Infinity;
+		for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+			const [au, az] = outline[i], [bu, bz] = outline[j];
+			if (az > z !== bz > z && u < (bu - au) * (z - az) / (bz - az) + au) inside = !inside;
+			const t = Math.max(0, Math.min(1, ((u - au) * (bu - au) + (z - az) * (bz - az)) / ((bu - au) ** 2 + (bz - az) ** 2)));
+			nearest = Math.min(nearest, Math.hypot(u - au - t * (bu - au), z - az - t * (bz - az)));
+		}
+		return inside ? nearest : -nearest;
+	};
+	const centers = [];
+	for (let row = 0, z = 83.9; z < 92; row++, z += spacing * .866) {
+		for (let u = -38 + (row % 2) * spacing / 2; u < -13; u += spacing) {
+			if (edgeDistance(u, z) >= coreRadius * .8) centers.push([u, z]);
+		}
+	}
 	const positions = [];
 	const colors = [];
 	const indices = [];
-	const segments = 20;
+	const segments = 12;
 	for (const side of [1, -1]) {
 		const length = Math.hypot(.9, .45);
 		const normal = [.9 / length, side * .45 / length];
-		for (const [x, y, z] of centers) {
+		for (const [u, z] of centers) {
+			// Depth of the curved lens face at this point, fitted to the rim.
+			const depth = 224.12 - .8453 * u - .8749 * z - .01543 * u * u + .004455 * z * z;
+			const x = normal[0] * depth - .45 / length * u;
+			const y = .45 / length * depth + .9 / length * u;
 			// The mesh is very slightly off-centre, so mirror about y = -0.4.
-			const center = [x + normal[0] * .7, (side > 0 ? y : -.8 - y) + normal[1] * .7, z];
+			const center = [x, side > 0 ? y : -.8 - y, z];
 			const base = positions.length / 3;
 			positions.push(...center);
 			colors.push(1, 1, 1, 1);
-			for (const [radius, alpha] of [[.78, 1], [1.18, 0]]) {
+			for (const [radius, alpha] of [[coreRadius, 1], [.72, 0]]) {
 				for (let s = 0; s < segments; s++) {
 					const angle = s / segments * Math.PI * 2;
 					const across = Math.cos(angle) * radius;
@@ -59538,12 +59562,13 @@ function sportGaugeAngleKmh(speed) {
 var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const fuelWarning = fuelAlert && rangeFraction !== null && rangeKm < 80;
-	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
+	const litSegments = Math.ceil((rangeFraction ?? 0) * 8);
+	const arcPoint = (radius, degrees) => `${(628 + radius * Math.cos(degrees * Math.PI / 180)).toFixed(1)} ${(600 + radius * Math.sin(degrees * Math.PI / 180)).toFixed(1)}`;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: `/assets/sport-gauge-${part}-accent.png`, width: 1236, height: 1272 })
-					}, part))
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children:
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-face-accent", maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face-accent.png", width: 1236, height: 1272 })
+					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: 618, cy: 600, rx: 570, ry: 565, fill: isDayMode ? "#ffffff" : "#000000" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272, className: "sport-gauge-face-art" }),
@@ -59552,17 +59577,21 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert 
 				fuelWarning && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { x: 915, y: 889, width: 62, height: 68, viewBox: "915 889 62 68", overflow: "hidden", children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: "sport-gauge-pump-mask", maskUnits: "userSpaceOnUse", x: 915, y: 889, width: 62, height: 68, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-face.png", width: 1236, height: 1272 }) }) }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 915, y: 889, width: 62, height: 68, fill: isDayMode ? "#ffffff" : "#000000" }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 915, y: 889, width: 62, height: 68, fill: rangeKm < 20 ? "#ff3030" : "#ff9f1c", mask: "url(#sport-gauge-pump-mask)", className: "sport-fuel-flash" })
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 915, y: 889, width: 62, height: 68, fill: isDayMode ? accent : rangeKm < 20 ? "#ff3030" : "#ff9f1c", mask: "url(#sport-gauge-pump-mask)", className: "sport-fuel-flash" })
 				] }),
-				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
-					className: "sport-gauge-fuel-segment",
-					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
-					] })
-				}, index))
+				// Hides the blocks printed on the face art so only the eight levels show.
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: `M ${arcPoint(518, 48)} A 518 518 0 0 0 ${arcPoint(518, 20)}`, fill: "none", stroke: isDayMode ? "#ffffff" : "#000000", strokeWidth: 48 }),
+				...Array.from({ length: 8 }, (_, index) => {
+					const from = 46 - index * 3.1;
+					const to = from - 2.4;
+					const half = 11 + index;
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+						d: `M ${arcPoint(518 - half, from)} L ${arcPoint(518 + half, from)} L ${arcPoint(518 + half, to)} L ${arcPoint(518 - half, to)} Z`,
+						fill: isDayMode ? "#111111" : accent,
+						className: "sport-gauge-fuel-segment",
+						style: { opacity: index < litSegments ? 1 : .15 }
+					}, index);
+				})
 	] });
 });
 var SPORT_DOOR_PATHS = [
@@ -59589,6 +59618,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 	const rangeFraction = sportRangeFraction(rangeKm);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: `sport-gauge${isDayMode ? " sport-gauge-day" : ""}`,
+		style: { "--sport-accent": accent },
 		"aria-label": `Speed ${value == null ? "unavailable" : Math.round(value)} ${unit}`,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 1236 1272", "aria-hidden": "true", children: [

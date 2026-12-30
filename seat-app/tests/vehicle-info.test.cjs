@@ -210,12 +210,12 @@ assert.strictEqual(dayFace[1].props.fill, "#ffffff");
 assert.strictEqual(dayFace[3].props.fill, "#2266ff");
 assert.match(css, /\.sport-gauge-day \.sport-gauge-face-art\s*\{\s*filter:\s*invert\(1\)/);
 const segments = face.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
-assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
+assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 1, .15, .15, .15, .15]);
+assert(segments.every(segment => segment.props.fill === "#2266ff"));
 const daySegments = dayFace.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
-assert.deepStrictEqual(Array.from(daySegments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
-assert(daySegments.every(segment => segment.props.children.props.children[1].props.fill === "#111111"));
-assert(daySegments.every(segment => segment.props.children.props.children[0].props.className === "sport-gauge-fuel-art"));
-assert.match(css, /\.sport-gauge-day \.sport-gauge-fuel-art\s*\{\s*filter:\s*brightness\(0\)/);
+assert.strictEqual(daySegments.length, 8);
+assert(daySegments.every(segment => segment.props.fill === "#111111"));
+assert.strictEqual(dayGauge.props.style["--sport-accent"], "#2266ff");
 const needle = gauge.props.children[1];
 assert.strictEqual(needle.props.style.transform, "rotate(0deg)");
 assert.strictEqual(needle.props.children[3].props.fill, "#2266ff");
@@ -240,7 +240,7 @@ assert.strictEqual(dayGauge.props.children[1].props.children[0].props.children[1
 assert.strictEqual(needle.props.children[2].props.href, "/assets/sport-gauge-needle.png");
 assert(!/\.sport-gauge-day \.sport-gauge-needle-art\s*\{[^}]*brightness\(0\)/.test(css));
 assert.match(css, /\.sport-gauge-needle\s*\{[^}]*will-change:\s*transform/s);
-assert(segments.every(segment => segment.props.children.props.children[1].props.fill === "#2266ff"));
+assert(segments.every(segment => segment.props.fill === "#2266ff"));
 const redFace = context.SportGaugeFace(context.SportGauge({ value: 0, unit: "KM/H", accent: "#ff0000" }).props.children[0].props.children[0].props).props.children;
 assert.strictEqual(redFace[3].props.fill, "#ff0000");
 const nextGauge = context.SportGauge({ ...cluster.props.children.props, value: 100 });
@@ -281,8 +281,8 @@ for (const rangeKm of [81, 80, 79.9, 20, 19.9, 0]) {
   const pump = lowFace.find(child => child?.type === "svg" && child.props.x === 915);
   assert.strictEqual(fuelButton.props["aria-label"], "Clear fuel warning");
   assert.strictEqual(fuelButton.props.className, undefined, "range icon keeps its normal color");
-  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 6), "range segment keeps its normal display");
-  assert.strictEqual(lowSegments[0].props.children.props.children[1].props.fill, "#ff3030", "segment uses the normal accent");
+  assert.strictEqual(lowSegments.filter(segment => segment.props.style.opacity === 1).length, Math.ceil(rangeKm / 640 * 8), "range segments keep their normal display");
+  assert.strictEqual(lowSegments[0].props.fill, "#ff3030", "segment uses the normal accent");
   assert.strictEqual(Boolean(pump), rangeKm < 80);
   if (pump) {
     const warning = pump.props.children[2];
@@ -295,7 +295,7 @@ for (const rangeKm of [81, 80, 79.9, 20, 19.9, 0]) {
 assert.strictEqual(fuelToggles, 6);
 const dayWarning = context.SportGaugeFace({ rangeKm: 19, isDayMode: true, accent: "#2266ff", fuelAlert: true }).props.children.find(child => child?.type === "svg" && child.props.x === 915);
 assert.strictEqual(dayWarning.props.children[1].props.fill, "#ffffff");
-assert.strictEqual(dayWarning.props.children[2].props.fill, "#ff3030");
+assert.strictEqual(dayWarning.props.children[2].props.fill, "#2266ff");
 for (const props of [{ rangeKm: 19, fuelAlert: false }, { rangeKm: null, fuelAlert: true }]) {
   const children = context.SportGaugeFace({ ...props, isDayMode: false, accent: "#2266ff" }).props.children;
   assert(!children.some(child => child?.type === "svg" && child.props.x === 915), "no pump warning when dismissed or range is unavailable");
@@ -309,7 +309,7 @@ assert.match(css, /\.sport-fuel-flash\s*\{\s*animation:\s*sport-fuel-flash/);
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\}[^}]*\.sport-fuel-flash\s*\{\s*animation:\s*none/s);
 const mphGauge = context.SportGauge({ value: 80 / 1.609344, unit: "MPH", rangeKm: null });
 assert.strictEqual(mphGauge.props.children[1].props.style.transform, "rotate(0deg)");
-assert(context.SportGaugeFace(mphGauge.props.children[0].props.children[0].props).props.children.filter(child => child?.props?.className === "sport-gauge-fuel-segment").every(segment => segment.props.style.opacity === 0));
+assert(context.SportGaugeFace(mphGauge.props.children[0].props.children[0].props).props.children.filter(child => child?.props?.className === "sport-gauge-fuel-segment").every(segment => segment.props.style.opacity === .15));
 const unavailable = context.SportCluster({ gpsSpeed: null, speedUnit: "mph" });
 assert.strictEqual(unavailable.props.children.props.value, null);
 const unavailableGauge = context.SportGauge(unavailable.props.children.props);
