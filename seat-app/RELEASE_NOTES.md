@@ -1,3 +1,12 @@
+# SEAT v1.0.134 (test build)
+
+- CarPlay opens CarLink 2.0 in the right 60%; SEAT remains on the left. Ambient controls use the same pane.
+- The Apps button opens the app drawer from either layout. Other apps open on the main display; Full screen returns to SEAT.
+- Removed the old launcher split bar and its dedicated ambient artwork. Enlarged the rear brake circles.
+- Experimental: CarLink is started invisibly after SEAT starts or wakes while visible. Android may stop background apps and some CarLink versions may not cooperate.
+
+**Not tested on the head unit.** Back up settings and models before installing. The wake freeze and factory reverse camera behavior are unchanged. If this build hangs, use the factory launcher to uninstall it and reinstall v1.0.133.
+
 # SEAT v1.0.133 (test build)
 
 **Uninstall the old SEAT once before installing this one** (the signature changed). This erases settings and uploaded models.

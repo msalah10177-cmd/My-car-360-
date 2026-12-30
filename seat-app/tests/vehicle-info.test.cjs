@@ -5,7 +5,7 @@ const assert = require("assert");
 
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/hud.css"), "utf8");
-assert.match(css, /\.vehicle-info\.vehicle-info-split\s*\{[^}]*top:\s*50%;[^}]*left:\s*2%;[^}]*width:\s*min\(230px,\s*70%\);[^}]*transform:\s*translateY\(-50%\)/s);
+assert.match(css, /\.vehicle-info\.vehicle-info-pane\s*\{[^}]*left:\s*3%;[^}]*right:\s*3%;[^}]*width:\s*auto/s);
 const speedStart = source.indexOf("function selectDisplaySpeed(");
 const speedEnd = source.indexOf("\nfunction useNativeCanbus(", speedStart);
 assert(speedStart >= 0 && speedEnd > speedStart, "vehicle speed selector should be defined");
@@ -114,7 +114,7 @@ const context = {
     jsx: (type, props) => ({ type, props }),
     jsxs: (type, props) => ({ type, props })
   },
-  window: { __aeroFullScreen: true },
+  window: { __aeroPane: "home" },
   useVehicleSpeed: gpsSpeed => gpsSpeed,
   Fuel: "fuel-icon", Wrench: "wrench-icon"
 };
@@ -153,13 +153,13 @@ assert.strictEqual(rows[5].type, "button");
 assert.strictEqual(rows[5].props["aria-pressed"], false);
 rows[5].props.onClick();
 assert.strictEqual(alarmToggles, 1);
-context.window.__aeroFullScreen = false;
+context.window.__aeroPane = "carlink";
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, viewsOpen: true, serviceAlarmCleared: true });
-assert(panel.props.className.includes("vehicle-info-split"));
+assert(panel.props.className.includes("vehicle-info-pane"));
 assert.strictEqual(panel.props.children[3].props.children[5].props["aria-pressed"], true);
-context.window.__aeroFullScreen = true;
+context.window.__aeroPane = "home";
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false });
-assert(!panel.props.className.includes("vehicle-info-split"));
+assert(!panel.props.className.includes("vehicle-info-pane"));
 assert.strictEqual(panel.props.children[3].props.children[5].props.title, "Clear oil alarm (does not reset vehicle service)");
 assert.strictEqual(panel.props.onTouchStart, undefined);
 assert.strictEqual(panel.props.onTouchEnd, undefined);
@@ -320,11 +320,11 @@ assert(source.includes("showSpeedometer: showSpeedometer && !sportActive"));
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode: true, sportEnabled: false });
 assert.strictEqual(panel.props.children[1], false, "Classic hides the sport tab");
 assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
-context.window.__aeroFullScreen = false;
+context.window.__aeroPane = "carlink";
 panel = context.VehicleInfoPanel({ snapshot, isDayMode: false, sportMode: true });
-assert.strictEqual(panel.props.children[1], false, "sport tab is hidden in split screen");
-assert.strictEqual(panel.props.children[3].props.className, "vehicle-info-grid");
-assert.match(source, /const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen/);
+assert(panel.props.children[1], "sport tab remains available in the new pane");
+assert.strictEqual(panel.props.children[3], false, "sport mode does not show the trip grid");
+assert.match(source, /const sportActive = infoOpen && sportMode && sportEnabled;/);
 assert.match(source, /infoOpen: infoOpen && !sportActive/);
 assert.match(source, /infoOpen && !sportActive && !loading && !controlsVisible && !showModelPickerModal.*VehicleInfoPanel/);
 assert.match(source, /sportActive && !loading && !controlsVisible && !showModelPickerModal.*SportCluster/);
@@ -380,7 +380,7 @@ context.setInfoCameraOffset(camera, 1000, 500, false, false, false, "back");
 assert.deepStrictEqual(calls.at(-1), [1000, 500, 0, 30, 1000, 500], "rear framing moves upward in full screen");
 context.setInfoCameraOffset(camera, 500, 1000, false, true, false, "back");
 assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, 120, 500, 1000], "rear framing moves upward in split screen");
-assert.match(source, /setInfoCameraOffset\(cameraRef\.current, newWidth, newHeight, infoOpenRef\.current, window\.__aeroFullScreen === false, sportActiveRef\.current, activeViewRef\.current\)/);
+assert.match(source, /setInfoCameraOffset\(cameraRef\.current, newWidth, newHeight, infoOpenRef\.current, window\.__aeroPane !== "home", sportActiveRef\.current, activeViewRef\.current\)/);
 assert.match(source, /\}, \[infoOpen, sportActive, activeView\]\)/);
 
 let menuOpen = true;

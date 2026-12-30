@@ -24,7 +24,7 @@ const context = {
   },
   window: { AeroDriveNative: {}, localStorage: { getItem: () => null } },
   document: { body: {} },
-  require_react_dom: () => ({ createPortal: (element, target) => { if (element?.props?.label === "Quick ambient colors") assert.strictEqual(target, context.document.body, "floating shortcut must escape the hidden fuel row"); return element; } }),
+  require_react_dom: () => ({ createPortal: (element, target) => { assert.strictEqual(target, context.document.body); return element; } }),
   Eye: "eye",
   RotateCw: "rotate",
   getHudGlassTint: () => "",
@@ -34,62 +34,37 @@ const context = {
 vm.createContext(context);
 vm.runInContext(source.slice(start, end), context);
 let activated = 0;
-let quickColors = 0;
-context.window.AeroDriveNative.showAmbientQuickColors = () => quickColors++;
-function render(fullScreen) {
+let drawerOpened = 0;
+let closed = 0;
+context.window.AeroDriveNative.openAppWidget = () => drawerOpened++;
+context.window.AeroDriveNative.closePane = () => closed++;
+function render(pane) {
   hook = 0;
-  context.window.__aeroFullScreen = fullScreen;
+  context.window.__aeroPane = pane;
   const bar = context.QuickViewBar({
     currentTheme: {}, onReturnHome: () => activated++, onMenuStateChange() {}, shortcutTarget: {}
   });
-  return bar.props.children[2].props.children[1];
+  return bar.props.children[2].props.children;
 }
-function renderQuick(fullScreen) {
-  hook = 0;
-  context.window.__aeroFullScreen = fullScreen;
-  return context.QuickViewBar({ currentTheme: {}, onReturnHome() {}, onMenuStateChange() {}, shortcutTarget: {} }).props.children[2].props.children[2];
-}
-const quick = renderQuick(false);
-assert.strictEqual(quick.props.label, "Quick ambient colors");
-assert.strictEqual(quick.props.compact, true);
-quick.props.onActivate();
-assert.strictEqual(quickColors, 1, "quick lamp opens the color menu");
-assert.strictEqual(renderQuick(true), false, "quick lamp is only shown in split screen");
-assert.strictEqual(renderQuick(null), false, "quick lamp is hidden while window mode is unknown");
-const quickMenu = activity.slice(activity.indexOf("private fun showAmbientQuickColorsMenu()"), activity.indexOf("private fun showAmbientLightControls()"));
-assert(quickMenu.includes("isOutsideTouchable = true") && quickMenu.includes("menu.dismiss()"), "menu closes on outside tap or selection");
-assert(quickMenu.includes("ambientWriteCharacteristic == null || !ambientNotificationsReady") && quickMenu.includes("ambientModeReady()"), "color commands require a connected and ready controller");
-assert(quickMenu.includes("handleBleShortcut()"), "disconnected floating shortcut starts connection instead of doing nothing");
-assert(quickMenu.includes("AMBIENT_SELECTED_ZONE") && quickMenu.includes("AMBIENT_MATCH_ZONES") && quickMenu.includes("sendAmbientColor(color, zone,"), "quick colors respect the normal zone settings and command path");
-let shortcut = render(false);
-assert.strictEqual(shortcut.props.name, "SEAT");
-assert.strictEqual(shortcut.props.label, "Open SEAT full screen");
-assert.strictEqual(shortcut.props.children.type, "img");
-assert.strictEqual(shortcut.props.children.props.src, "/assets/seat-logo.svg");
-assert.strictEqual(shortcut.props.docked, true, "split shortcut belongs to the shared panel");
+let shortcuts = render("home");
+assert.strictEqual(shortcuts[1].props.label, "Open CarPlay");
+assert.strictEqual(shortcuts[2].props.label, "Open app drawer");
+assert.strictEqual(shortcuts[3], false, "return to full screen is hidden at home");
 hook = 0;
-const button = context.FloatingShortcut(shortcut.props);
+const button = context.FloatingShortcut(shortcuts[1].props);
 button.props.onClick({ stopPropagation() {} });
 assert.strictEqual(activated, 1, "one tap activates the shortcut");
-shortcut = render(true);
-assert.strictEqual(shortcut.props.name, "CarPlay");
-assert.strictEqual(shortcut.props.docked, false, "full-screen shortcut remains draggable");
-assert.strictEqual(shortcut.props.label, "Open AB Launcher");
-assert.strictEqual(shortcut.props.children.type, "svg", "full screen retains the CarPlay icon");
-assert.strictEqual(render(null).props.label, "Screen size unavailable");
+shortcuts = render("carlink");
+assert.strictEqual(shortcuts[1], false, "CarPlay shortcut is hidden while open");
+shortcuts[2].props.onActivate();
+shortcuts[3].props.onActivate();
+assert.strictEqual(drawerOpened, 1, "drawer is accessible from the pane");
+assert.strictEqual(closed, 1, "full screen closes the pane");
+assert.strictEqual(render("ambient")[0], false, "ambient shortcut is hidden while open");
+assert.strictEqual(render("drawer")[2], false, "drawer shortcut is hidden while open");
 assert(!source.includes("installModelDoubleTap"), "GLB double-tap action must be removed");
-assert(activity.includes("false -> launchSeatFromAndroidLauncher()"), "split-screen SEAT shortcut launches the app through Android");
-assert(activity.includes("private fun launchSeatFromAndroidLauncher()"));
-assert(activity.includes("packageManager.getLaunchIntentForPackage(packageName)"));
-const seatLaunch = activity.slice(activity.indexOf("private fun launchSeatFromAndroidLauncher()"), activity.indexOf("private fun openAbLauncher()"));
-assert(seatLaunch.includes("Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED"), "match factory launcher task flags");
-assert(seatLaunch.includes("ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)"), "target the main display rather than AB's virtual display");
-assert(seatLaunch.includes("startActivity(intent, options.toBundle())"), "pass the display options to Android");
-assert(seatLaunch.includes("hasWindowFocus() && isFullScreenWindow() == false") && seatLaunch.includes("use the factory app drawer"), "report an unsuccessful move when the split window remains focused");
-assert(!activity.includes("com.aibox.launcher.action.APPLY_PRESET"), "split-screen must not request an AB preset");
-assert(activity.includes('getLaunchIntentForPackage("com.aibox.launcher")'));
-assert(activity.includes("Display.DEFAULT_DISPLAY"), "compare virtual display with the primary display");
-assert(source.includes("activateWindowShortcut()") && source.includes("aerodrive:window-mode"));
+assert(activity.includes("runOnUiThread { showCarLink() }") && activity.includes('const val CARLINK_PACKAGE = "com.syu.carlink"'));
+assert(source.includes("activateWindowShortcut()") && source.includes("aerodrive:pane"));
 const icon = fs.readFileSync(path.join(__dirname, "../app/src/main/res/drawable/ic_launcher_foreground.xml"), "utf8");
 const logo = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/seat-logo.svg"), "utf8");
 assert.strictEqual(logo.match(/ d="([^"]+)"/)[1], icon.match(/android:pathData="([^"]+)"/)[1], "logo matches launcher icon");

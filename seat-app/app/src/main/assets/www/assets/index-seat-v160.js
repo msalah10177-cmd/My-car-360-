@@ -53628,8 +53628,8 @@ function createIbizaRearLensGeometry() {
 		[-29, 89.6], [-26.2, 89.8], [-23.4, 89.95], [-20.6, 90.05], [-17.8, 90.15],
 		[-29, 86.75], [-26.2, 86.5], [-23.4, 86.2], [-20.6, 86], [-17.8, 85.75]
 	];
-	const coreRadius = .7;
-	const softRadius = .92;
+	const coreRadius = .8;
+	const softRadius = 1.05;
 	const positions = [];
 	const colors = [];
 	const indices = [];
@@ -55419,10 +55419,10 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
-function setInfoCameraOffset(camera, width, height, infoOpen, split = false, sportActive = false, activeView = "tilt") {
-	camera.zoom = split ? 1 : 1.08;
-	const x = (infoOpen || sportActive && !split) && width >= height ? width * .24 : 0;
-	const y = height * ((split ? .06 : 0) + (activeView === "back" ? .06 : 0));
+function setInfoCameraOffset(camera, width, height, infoOpen, compact = false, sportActive = false, activeView = "tilt") {
+	camera.zoom = compact ? 1 : 1.08;
+	const x = (infoOpen || sportActive && !compact) && width >= height ? width * .24 : 0;
+	const y = height * ((compact ? .06 : 0) + (activeView === "back" ? .06 : 0));
 	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
 	camera.updateProjectionMatrix();
@@ -55701,7 +55701,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			lastHeight = newHeight;
 			const newAspect = newWidth / newHeight;
 			cameraRef.current.aspect = newAspect;
-			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroFullScreen === false, sportActiveRef.current, activeViewRef.current);
+			setInfoCameraOffset(cameraRef.current, newWidth, newHeight, infoOpenRef.current, window.__aeroPane !== "home", sportActiveRef.current, activeViewRef.current);
 			cameraRef.current.updateProjectionMatrix();
 			rendererRef.current.setSize(newWidth, newHeight);
 			startRenderLoop();
@@ -56046,12 +56046,12 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		if (!cameraRef.current || !container) return;
 		const update = () => {
 			if (!cameraRef.current) return;
-			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroFullScreen === false, sportActive, activeView);
+			setInfoCameraOffset(cameraRef.current, container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight, infoOpen, window.__aeroPane !== "home", sportActive, activeView);
 			wakeRenderLoopRef.current?.();
 		};
 		update();
-		window.addEventListener("aerodrive:window-mode", update);
-		return () => window.removeEventListener("aerodrive:window-mode", update);
+		window.addEventListener("aerodrive:pane", update);
+		return () => window.removeEventListener("aerodrive:pane", update);
 	}, [infoOpen, sportActive, activeView]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;
@@ -58497,12 +58497,12 @@ function CarViewIcon({ view }) {
 }
 var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false, shortcutTarget }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
-	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
+	const [pane, setPane] = (0, import_react.useState)(() => window.__aeroPane ?? "home");
 	(0, import_react.useEffect)(() => {
-		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
-		window.addEventListener("aerodrive:window-mode", update);
+		const update = () => setPane(window.__aeroPane ?? "home");
+		window.addEventListener("aerodrive:pane", update);
 		update();
-		return () => window.removeEventListener("aerodrive:window-mode", update);
+		return () => window.removeEventListener("aerodrive:pane", update);
 	}, []);
 	const shortcutsReady = useShortcutsReady(loading);
 	const containerRef = (0, import_react.useRef)(null);
@@ -58567,10 +58567,10 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCw, { className: "w-5 h-5", "aria-hidden": true })
 				})]
 			}),
-		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (fullScreen !== false || shortcutTarget) && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
+		shortcutsReady && (pane !== "home" || !isBarOpen && !isControlsVisible) && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError, docked: fullScreen === false,
+				pane !== "ambient" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_ambient_widget_position", label: "Ambient light", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.startBleDiscovery(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 						xmlns: "http://www.w3.org/2000/svg",
@@ -58588,35 +58588,18 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 						]
 					})
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_return_widget_position", label: fullScreen === null ? "Screen size unavailable" : fullScreen ? "Open AB Launcher" : "Open SEAT full screen", name: fullScreen === null ? "SEAT" : fullScreen ? "CarPlay" : "SEAT", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError, docked: fullScreen === false,
+				pane !== "carlink" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+						storageKey: "seat_return_widget_position", label: "Open CarPlay", name: "CarPlay", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: onReturnHome,
-						children: fullScreen === false ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-							src: "/assets/seat-logo.svg", alt: "", width: 24, height: 24, "aria-hidden": true
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
-							children: fullScreen === true ? [
+							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M8 5v14l11-7z", fill: "#34d399", stroke: "none" })
-							] : [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { x: 2, y: 4, width: 20, height: 16, rx: 4 }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M5 8h10a3 3 0 0 1 3 3v2H5v-2a3 3 0 0 1 3-3M7 13v2m9-2v2M8 11h.01M15 11h.01" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M7 5c2-2 5-2 7 0" })
 							]
 					})
 				}),
-				fullScreen === false && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_ambient_quick_colors_position", label: "Quick ambient colors", side: "right", initialTop: "40vh", compact: true, isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
-						onActivate: () => window.AeroDriveNative.showAmbientQuickColors(),
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-							viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M9 18h6M10 22h4" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 14a6 6 0 1 0-6 0c.6.4 1 1 1 1.8V17h4v-1.2c0-.8.4-1.4 1-1.8Z" })
-							]
-					})
-				}), document.body),
-				fullScreen === true && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_app_widget_button_position", label: "Show an app in a widget", name: "Apps", side: "left", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+				pane !== "drawer" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_app_widget_button_position", label: "Open app drawer", name: "Apps", side: "left", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.openAppWidget(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 						viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,
@@ -58625,9 +58608,14 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M13 4v16" })
 						]
 					})
+				}),
+				pane !== "home" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+					storageKey: "seat_fullscreen_button_position", label: "Return to full screen", name: "Full screen", side: "right", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					onActivate: () => window.AeroDriveNative.closePane(),
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, children: "⛶" })
 				})
 			]
-		}), fullScreen === false ? shortcutTarget : document.body)
+		}), document.body)
 		]
 	});
 });
@@ -59641,12 +59629,12 @@ var SportCluster = import_react.memo(({ gpsSpeed, gpsAvailable, speedUnit, ...ga
 });
 var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMode, viewsOpen = false, serviceAlarmCleared = false, onToggleServiceAlarm, sportMode = false, onSportMode, sportEnabled = true }) => {
 	const [period, setPeriod] = (0, import_react.useState)("start");
-	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
+	const [pane, setPane] = (0, import_react.useState)(() => window.__aeroPane ?? "home");
 	(0, import_react.useEffect)(() => {
-		const update = () => setFullScreen(window.__aeroFullScreen ?? null);
-		window.addEventListener("aerodrive:window-mode", update);
+		const update = () => setPane(window.__aeroPane ?? "home");
+		window.addEventListener("aerodrive:pane", update);
 		update();
-		return () => window.removeEventListener("aerodrive:window-mode", update);
+		return () => window.removeEventListener("aerodrive:pane", update);
 	}, []);
 	const data = snapshot.syuBound ? snapshot.factoryInfo : {};
 	const firstCode = period === "refuel" ? 107 : 97;
@@ -59658,13 +59646,13 @@ var VehicleInfoPanel = import_react.memo(({ snapshot, lastOilRaw = null, isDayMo
 		["Average speed", formatFactoryTrip(data[firstCode + 4], "speed")],
 		["Oil service distance", decodeCandidateOil(data["170"]) ? formatFactoryService(data["170"]) : decodeCandidateOil(lastOilRaw) ? `${formatFactoryService(lastOilRaw)} (last saved; may be outdated)` : "--"]
 	];
-	const showSport = fullScreen === true && sportEnabled && sportMode;
+	const showSport = sportEnabled && sportMode;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-		className: `vehicle-info ${fullScreen === false ? "vehicle-info-split" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} ${showSport ? "vehicle-info-sport" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+		className: `vehicle-info ${pane !== "home" ? "vehicle-info-pane" : ""} ${viewsOpen ? "vehicle-info-views-open" : ""} ${showSport ? "vehicle-info-sport" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
 		"aria-label": "Car info",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "vehicle-info-title", children: "Car info" }),
-			fullScreen === true && sportEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
+			sportEnabled && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "vehicle-info-period", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": !showSport, onClick: () => onSportMode(false), children: "Trip" }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", "aria-pressed": showSport, onClick: () => onSportMode(true), children: "Car sport" })
 			] }),
@@ -60301,18 +60289,7 @@ function App() {
 	const [showSpeedometer, setShowSpeedometer] = (0, import_react.useState)(true);
 	const [sportEnabled, setSportEnabled] = (0, import_react.useState)(() => safeStorageGet("seat_sport_gauges") !== "false");
 	const [sportMode, setSportMode] = (0, import_react.useState)(false);
-	const [sportFullScreen, setSportFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen === true);
-	(0, import_react.useEffect)(() => {
-		const update = () => {
-			const full = window.__aeroFullScreen === true;
-			setSportFullScreen(full);
-			if (!full) setSportMode(false);
-		};
-		window.addEventListener("aerodrive:window-mode", update);
-		update();
-		return () => window.removeEventListener("aerodrive:window-mode", update);
-	}, []);
-	const sportActive = infoOpen && sportMode && sportEnabled && sportFullScreen;
+	const sportActive = infoOpen && sportMode && sportEnabled;
 	const handleToggleInfo = (0, import_react.useCallback)(() => {
 		if (sportActive) {
 			setSportMode(false);

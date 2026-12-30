@@ -97,9 +97,7 @@ const hudWithRange = context.ClockHUD({
 });
 const rangeShell = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
 assert(rangeShell.props.children[0].props.children.includes(rangeElement), "range is grouped with the split shortcuts and dock");
-assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-shortcut-row\s*\{[^}]*grid-template-columns:/s);
-assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-shortcut-row \.hud-range\s*\{[^}]*grid-column:\s*2;/s);
-assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-controls-shell \.hud-dock\s*\{[^}]*background:\s*transparent;/s);
+assert(!hudCss.includes('html[data-aero-full-screen="false"] .hud-shortcut-row'), "legacy launcher split bar is removed");
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
 const infoButton = dock.props.children[3];
 const settingsButton = dock.props.children[5];
@@ -176,8 +174,7 @@ assert(source.includes('useDismissedAnimation("seat_cleared_oil_alarm_v1", false
 assert.match(source, /if \(!nativeCanbus\.isNativeApk\) \{\s*manualService\.recordGpsSpeed\(speed, timestamp\);\s*return;/, "native oil distance must not use GPS");
 assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the vehicle reading or unavailable");
 const shortcutIcon = source.slice(source.indexOf('storageKey: "seat_return_widget_position"'), source.indexOf('// src/utils/storage.ts'));
-assert(shortcutIcon.includes('fullScreen === false ?') && shortcutIcon.includes('src: "/assets/seat-logo.svg"'), "split shortcut retains the SEAT logo");
-assert(shortcutIcon.includes('children: fullScreen === true ?') && shortcutIcon.includes('fill: "#34d399", stroke: "none"'), "full-screen shortcut uses the green play icon");
+assert(shortcutIcon.includes('label: "Open CarPlay"') && shortcutIcon.includes('fill: "#34d399", stroke: "none"'), "CarPlay shortcut uses the green play icon");
 assert(!source.includes('seat_fullscreen_widget_size') && !source.includes('onSelectWidgetSize'), "previous widget size preference no longer changes the layout");
 const fixedSizes = hudCss.match(/html\[data-aero-full-screen="true"\] \{([^}]*)\}/s)[1];
 const sizeOf = (block, name) => Number(block.match(new RegExp(`--${name}: (\\d+)px`))[1]);

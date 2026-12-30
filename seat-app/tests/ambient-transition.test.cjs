@@ -6,45 +6,30 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, splitSource.width(), splitSource.height(), false)") &&
-  interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, true)") &&
-  interior.includes("Rect(0, 0, splitBase.width, splitBase.height)") &&
-  interior.includes("if (dayMode) splitDayBase else splitBase") &&
-  interior.includes("else if (dayMode) dayBase else nightBase") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, false)") &&
+  interior.includes("if (dayMode) dayBase else nightBase") &&
   interior.includes("canvas.drawBitmap(base, null, bounds, paint)") &&
   interior.includes("canvas.scale(bounds.width() / base.width, bounds.height() / base.height)"),
-  "split uses the portrait artwork and full screen restores the wide day and night artwork");
-assert(interior.includes('assets.open("ambient-split-interior.png")') &&
+  "the full day and night artwork fits the available pane");
+assert(!interior.includes('assets.open("ambient-split-interior.png")') &&
   interior.includes('assets.open("ambient-base.png")') &&
   interior.includes('assets.open("ambient-base-day.png")') &&
-  interior.includes('assets.open("ambient-split-interior-day.png")') &&
-  interior.includes("Shader.TileMode.MIRROR") &&
-  !interior.includes("canvas.drawPath(windshield, windshieldPaint)") &&
-  interior.includes("drawStrip(canvas, if (isSplitArtwork) doorLights else fullLights, color, visibleIntensity)") &&
-  activity.includes("preview.setSplitArtwork(!full)") &&
+  interior.includes("drawStrip(canvas, fullLights, color, visibleIntensity)") &&
   activity.includes("val bounds = preview.lightingBounds()"),
-  "both layouts share lighting controls, and zone selectors follow the image");
-assert(interior.includes("moveTo(188f, 464f); lineTo(280f, 464f)") &&
-  interior.includes("moveTo(323f, 306f); lineTo(390f, 306f)") &&
-  interior.includes("canvas.clipOutPath(if (isSplitArtwork) splitSteeringWheel else fullSteeringWheel)") &&
+  "lighting and zone selectors use the retained artwork");
+assert(interior.includes("moveTo(323f, 306f); lineTo(390f, 306f)") &&
+  interior.includes("canvas.clipOutPath(fullSteeringWheel)") &&
   interior.includes("canvas.clipOutPath(fullFootwellForeground)") &&
   interior.includes("canvas.clipPath(fullConsoleRecess)") &&
   interior.includes("canvas.clipOutPath(fullGearKnob)") &&
   interior.includes("drawReflection(canvas, 857f, 545f, 75f, 40f)"),
   "each left dashboard strip sits below its vent and full-screen glow avoids foreground objects");
-assert(interior.includes("canvas.clipPath(if (isSplitArtwork) splitWheelGap else fullWheelGap)") &&
-  interior.includes("drawStrip(canvas, if (isSplitArtwork) splitWheelGapLight else fullWheelGapLight, color, visibleIntensity,") &&
-  interior.includes("if (isSplitArtwork) .4f else 1f"),
-  "both wheel-gap extensions use the same zone color and intensity and stay clipped to the opening");
-const splitDash = interior.match(/moveTo\(188f, (\d+)f\); lineTo\(280f, (\d+)f\)/);
-const splitGap = interior.match(/splitWheelGapLight = Path\(\)\.apply \{ moveTo\(303f, (\d+)f\); lineTo\(306f, (\d+)f\) \}/);
-assert(splitDash && splitGap && splitDash[1] === splitDash[2] &&
-  splitDash[1] === splitGap[1] && splitGap[1] === splitGap[2],
-  "split dashboard and visible wheel-gap light stay on the same horizontal line");
-assert(interior.includes("setSaturation(0f)") &&
-  interior.includes("if (zone == 0)") &&
-  interior.includes("canvas.clipOutPath(splitSteeringWheel)") &&
-  interior.includes("canvas.clipOutPath(splitGearKnob)") &&
+assert(interior.includes("canvas.clipPath(fullWheelGap)") &&
+  interior.includes("drawStrip(canvas, fullWheelGapLight, color, visibleIntensity)"),
+  "the wheel-gap extension is clipped to the opening");
+assert(interior.includes("if (zone == 0)") &&
+  interior.includes("canvas.clipOutPath(fullSteeringWheel)") &&
+  interior.includes("canvas.clipOutPath(fullGearKnob)") &&
   !interior.includes("floorLights"),
   "floor/console glow stays off the wheel and gear");
 assert(interior.includes("reflectionPaint.shader = floorReflection") &&
@@ -59,18 +44,9 @@ assert(interior.includes("addOval(RectF(370f, 195f, 730f, 550f), Path.Direction.
   "full-screen floor wash reaches across both footwells while protecting the steering wheel");
 assert(!interior.includes("moveTo(308f, 311f); lineTo(323f, 311f)"),
   "the left vent uses one continuous strip rather than a second shorter line");
-assert(!interior.includes("canvas.clipPath(neutralSplitLightArea)") &&
-  !interior.includes("canvas.clipPath(neutralFullLightArea)") &&
-  interior.includes("paint.colorFilter = neutralPaint.colorFilter"),
-  "artwork retains its dashboard colors while mirrored margins remain neutral");
 assert(interior.includes("moveTo(0f, 450f); cubicTo(90f, 420f, 180f, 386f, 267f, 360f)") &&
   interior.includes("moveTo(1402f, 360f); cubicTo(1492f, 386f, 1582f, 420f, 1672f, 450f)"),
   "full-screen door lights follow the existing trim rather than a parallel line");
-for (const name of ["ambient-split-interior.png", "ambient-split-interior-day.png"]) {
-  const image = fs.readFileSync(path.join(__dirname, "../app/src/main/assets", name));
-  assert.strictEqual(image.readUInt32BE(16), 1024);
-  assert.strictEqual(image.readUInt32BE(20), 1536);
-}
 for (const [name, width] of [["ambient-base.png", 1672], ["ambient-base-day.png", 1671]]) {
   const image = fs.readFileSync(path.join(__dirname, "../app/src/main/assets", name));
   assert.strictEqual(image.readUInt32BE(16), width);
@@ -93,7 +69,6 @@ assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56)
   activity.includes("controls.scaleX = scale") && activity.includes("controls.scaleY = scale") &&
   activity.includes("this.width = panelWidth") &&
   activity.includes("this.height = panelHeight") &&
-  !activity.includes("ScrollView(this)") &&
   !activity.includes("zoneChoiceButtons") && !activity.includes('text = "Change controller"'),
   "raised bottom bar scales its controls to fit without scrolling");
 assert(activity.includes("syncPreviewFromPreferences()") &&
@@ -104,13 +79,11 @@ const layoutStart = activity.indexOf("root.addOnLayoutChangeListener {");
 const layoutEnd = activity.indexOf("\n        ambientPanel = root", layoutStart);
 assert(layoutStart >= 0 && layoutEnd > layoutStart);
 const layoutHandler = activity.slice(layoutStart, layoutEnd);
-assert(layoutHandler.includes("preview.setSplitArtwork(!full)") && layoutHandler.includes("ambientEditRevision++") &&
+assert(layoutHandler.includes("ambientEditRevision++") &&
   !layoutHandler.includes("syncPreviewFromPreferences()") && !layoutHandler.includes("brightness.progress ="),
   "resizing preserves in-progress edits and invalidates older controller responses");
-const windowMode = activity.slice(activity.indexOf("private fun dispatchWindowMode()"), activity.indexOf("override fun onDestroy()"));
-assert(windowMode.includes("if (full != null) ambientPreview?.setSplitArtwork(!full)") &&
-  windowMode.indexOf("ambientPreview?.setSplitArtwork(!full)") < windowMode.indexOf("if (!isWebReady) return"),
-  "window-mode updates synchronize the ambient artwork even when the WebView is not ready");
+assert(activity.includes("FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END)"),
+  "ambient controls occupy the right pane");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&

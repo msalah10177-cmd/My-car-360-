@@ -6,7 +6,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.Activity
-import android.app.ActivityOptions
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
@@ -29,8 +28,6 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.PixelFormat
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.hardware.display.DisplayManager
@@ -41,7 +38,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
 import android.util.DisplayMetrics
@@ -62,8 +58,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -81,7 +79,7 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
 
-    private data class LaunchableApp(val packageName: String, val label: String)
+    private enum class Pane { HOME, CARLINK, AMBIENT, DRAWER }
     private data class BleDeviceEntry(
         val device: BluetoothDevice,
         val name: String?,
@@ -97,8 +95,15 @@ class MainActivity : ComponentActivity() {
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
-    private var floatingReturnButton: View? = null
     private var appWidget: AppWidgetPanel? = null
+    private var activePane = Pane.HOME
+    private var appDrawer: View? = null
+    private val warmCarLink = Runnable {
+        if (!::appLayout.isInitialized || isFinishing || isDestroyed || !activityStarted) return@Runnable
+        if (activePane == Pane.CARLINK) return@Runnable
+        val panel = ensureCarLinkPanel()
+        if (panel.prepare((appLayout.width * .6f).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
+    }
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
@@ -107,10 +112,19 @@ class MainActivity : ComponentActivity() {
                 Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
                     screenWasOff = true
                     cancelWakeCheck()
+                    stopAmbientWarning()
                 }
                 Intent.ACTION_SCREEN_ON, FYT_ACC_ON -> {
                     if (activityStarted) recoverFromWake()
+                    else if (getSystemService(PowerManager::class.java).isInteractive) {
+                        screenWasOff = false
+                        maybeStartAmbientWarning()
+                    }
                     scheduleAmbientRestore()
+                    if (activityStarted) {
+                        showHomePane()
+                        scheduleCarLinkWarmup()
+                    }
                 }
             }
         }
@@ -182,6 +196,7 @@ class MainActivity : ComponentActivity() {
         if (!::webView.isInitialized) return
         screenWasOff = false
         cancelWakeCheck()
+        maybeStartAmbientWarning()
         wakeRecoveryStep = 0
         // Showing and re-hiding the system bars forces the same window re-layout as opening the toolbar.
         if (isFullScreenWindow() != false) {
@@ -266,7 +281,6 @@ class MainActivity : ComponentActivity() {
     private var ambientNotificationsReady = false
     private var activeBleDeviceName: String? = null
     private var ambientPanel: View? = null
-    private var ambientQuickMenu: PopupWindow? = null
     private val ambientColorPresets = listOf(
         "Red" to Color.RED, "Green" to Color.GREEN, "Blue" to Color.BLUE,
         "Orange" to Color.rgb(255, 96, 0), "Yellow" to Color.YELLOW, "Cyan" to Color.CYAN,
@@ -348,7 +362,7 @@ class MainActivity : ComponentActivity() {
     private val ambientWarningTick = object : Runnable {
         override fun run() {
             if (!ambientWarningRunning) return
-            if (!sceneActive || reverseActive || !ambientWarningGate.hasAlarm() ||
+            if (screenWasOff || reverseActive || !ambientWarningGate.hasAlarm() ||
                 activeGatt == null || !ambientNotificationsReady) {
                 stopAmbientWarning()
                 return
@@ -682,13 +696,7 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun activateWindowShortcut() {
-            runOnUiThread {
-                when (isFullScreenWindow()) {
-                    true -> openAbLauncher()
-                    false -> launchSeatFromAndroidLauncher()
-                    null -> Toast.makeText(this@MainActivity, "Screen size unavailable; try again", Toast.LENGTH_LONG).show()
-                }
-            }
+            runOnUiThread { showCarLink() }
         }
 
         @JavascriptInterface
@@ -700,69 +708,18 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun openAppPicker() {
-            runOnUiThread { openSavedAppOrPicker() }
+        fun openAppWidget() {
+            runOnUiThread { showAppDrawer() }
         }
 
         @JavascriptInterface
-        fun openAppWidget() {
-            runOnUiThread { this@MainActivity.openAppWidget() }
-        }
-
-        private fun launchSeatFromAndroidLauncher() {
-            val intent = packageManager.getLaunchIntentForPackage(packageName)
-            if (intent == null) {
-                Log.e("AeroDrive", "SEAT launcher activity is unavailable")
-                Toast.makeText(this@MainActivity, "SEAT launcher unavailable", Toast.LENGTH_LONG).show()
-                return
-            }
-            try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-                val options = ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY)
-                startActivity(intent, options.toBundle())
-                appLayout.postDelayed({
-                    if (!isFinishing && !isDestroyed && hasWindowFocus() && isFullScreenWindow() == false) {
-                        Log.w("AeroDrive", "SEAT is still in a split window after the main display launch")
-                        Toast.makeText(this@MainActivity, "SEAT could not open full screen; use the factory app drawer", Toast.LENGTH_LONG).show()
-                    }
-                }, 2500L)
-            } catch (error: ActivityNotFoundException) {
-                Log.e("AeroDrive", "SEAT launcher activity is unavailable", error)
-                Toast.makeText(this@MainActivity, "SEAT launcher unavailable", Toast.LENGTH_LONG).show()
-            } catch (error: SecurityException) {
-                Log.e("AeroDrive", "SEAT main display launch denied", error)
-                Toast.makeText(this@MainActivity, "Could not open SEAT on the main display", Toast.LENGTH_LONG).show()
-            } catch (error: IllegalArgumentException) {
-                Log.e("AeroDrive", "SEAT main display launch unavailable", error)
-                Toast.makeText(this@MainActivity, "Main display unavailable", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        private fun openAbLauncher() {
-            val intent = packageManager.getLaunchIntentForPackage("com.aibox.launcher")
-            if (intent == null) {
-                Toast.makeText(this@MainActivity, "AB Launcher is unavailable", Toast.LENGTH_LONG).show()
-                return
-            }
-            try {
-                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (error: ActivityNotFoundException) {
-                Log.w("AeroDrive", "AB Launcher activity unavailable", error)
-                Toast.makeText(this@MainActivity, "Could not open AB Launcher", Toast.LENGTH_LONG).show()
-            } catch (error: SecurityException) {
-                Log.w("AeroDrive", "AB Launcher launch denied", error)
-                Toast.makeText(this@MainActivity, "Could not open AB Launcher", Toast.LENGTH_LONG).show()
-            }
+        fun closePane() {
+            runOnUiThread { showHomePane() }
         }
 
         @JavascriptInterface
         fun startBleDiscovery() {
             runOnUiThread { handleBleShortcut() }
-        }
-
-        @JavascriptInterface
-        fun showAmbientQuickColors() {
-            runOnUiThread { showAmbientQuickColorsMenu() }
         }
 
     }
@@ -844,6 +801,7 @@ class MainActivity : ComponentActivity() {
                     isWebReady = true
                     dispatchSceneActive()
                     dispatchWindowMode()
+                    dispatchPane()
                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
                     dispatchAmbientWallpaper()
                 }
@@ -909,9 +867,7 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
-        if (getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(APP_WIDGET_OPEN, false)) {
-            showSavedAppInWidget()
-        }
+        appLayout.postDelayed({ scheduleCarLinkWarmup() }, 500)
         val wakeFilter = IntentFilter()
         listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
         ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
@@ -942,7 +898,6 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.post(ambientSchedule)
         bleMainHandler.removeCallbacks(retryAmbientConnection)
         bleMainHandler.post(retryAmbientConnection)
-        removeFloatingReturnButton()
         applyImmersiveFullscreen()
         if (screenWasOff) recoverFromWake() else recoverVisibleWebView()
         scheduleAmbientRestore()
@@ -951,13 +906,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onPause() {
-        setSceneActive(isInMultiWindowMode || windowWidthFraction(appLayout.width) < 0.6f)
-        super.onPause()
-    }
-
     override fun onStop() {
-        ambientQuickMenu?.dismiss()
         activityStarted = false
         cancelWakeCheck()
         setSceneActive(false)
@@ -967,7 +916,7 @@ class MainActivity : ComponentActivity() {
     private fun setSceneActive(active: Boolean) {
         if (sceneActive == active) return
         sceneActive = active
-        if (!active) stopAmbientWarning() else maybeStartAmbientWarning()
+        if (active) maybeStartAmbientWarning()
         dispatchSceneActive()
     }
 
@@ -991,13 +940,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun windowWidthFraction(width: Int): Float {
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        getSystemService(WindowManager::class.java).defaultDisplay.getRealMetrics(metrics)
-        return if (metrics.widthPixels > 0) width.toFloat() / metrics.widthPixels else 1f
-    }
-
     private fun isFullScreenWindow(): Boolean? {
         if (!::appLayout.isInitialized) return null
         if (appLayout.width <= 0 || appLayout.height <= 0) return null
@@ -1012,8 +954,6 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchWindowMode() {
         val full = isFullScreenWindow()
-        if (full != false) ambientQuickMenu?.dismiss()
-        if (full != null) ambientPreview?.setSplitArtwork(!full)
         appLayout.post { layoutAppWidget() }
         if (!isWebReady) return
         webView.evaluateJavascript(
@@ -1025,6 +965,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         unregisterReceiver(screenWakeReceiver)
         cancelWakeCheck()
+        wakeHandler.removeCallbacks(warmCarLink)
         appWidget?.release()
         wakeHandler.removeCallbacks(hideBarsAfterWake)
         bleMainHandler.removeCallbacks(applyAmbientRestore)
@@ -1038,7 +979,6 @@ class MainActivity : ComponentActivity() {
         bleMainHandler.removeCallbacks(finishBleScan)
         stopBleScan()
         disconnectBleDevice()
-        removeFloatingReturnButton()
         canbusManager.stop()
         webView.destroy()
         super.onDestroy()
@@ -1106,70 +1046,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showAmbientQuickColorsMenu() {
-        if (isFinishing || isDestroyed || isFullScreenWindow() != false || ambientPanel != null) return
-        if (ambientWriteCharacteristic == null || !ambientNotificationsReady) {
-            handleBleShortcut()
-            return
-        }
-        ambientQuickMenu?.dismiss()
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-        if (appLayout.width <= dp(16)) {
-            Toast.makeText(this, "Color menu unavailable; try again", Toast.LENGTH_SHORT).show()
-            return
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                setColor(0xF0222932.toInt())
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), 0x88FFFFFF.toInt())
-            }
-        }
-        val menu = PopupWindow(content, minOf(dp(296), appLayout.width - dp(16)), WindowManager.LayoutParams.WRAP_CONTENT, true).apply {
-            setBackgroundDrawable(GradientDrawable().apply { setColor(Color.TRANSPARENT) })
-            isOutsideTouchable = true
-            elevation = dp(8).toFloat()
-        }
-        ambientQuickMenu = menu
-        menu.setOnDismissListener { if (ambientQuickMenu === menu) ambientQuickMenu = null }
-        ambientColorPresets.chunked(7).forEach { row ->
-            val swatches = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.forEach { (name, color) ->
-                val cell = FrameLayout(this).apply {
-                    contentDescription = name
-                    isFocusable = true
-                    setOnClickListener {
-                        if (ambientWriteCharacteristic == null || !ambientNotificationsReady) {
-                            Toast.makeText(this@MainActivity, "Connect using Ambient Light first", Toast.LENGTH_SHORT).show()
-                        } else if (ambientModeReady()) {
-                            val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-                            val zone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
-                            sendAmbientColor(color, zone, preferences.getBoolean(AMBIENT_MATCH_ZONES, true))
-                            menu.dismiss()
-                        }
-                    }
-                }
-                cell.addView(View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(color)
-                        setStroke(dp(1), Color.WHITE)
-                    }
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-                swatches.addView(cell, LinearLayout.LayoutParams(0, dp(40), 1f))
-            }
-            repeat(7 - row.size) { swatches.addView(View(this), LinearLayout.LayoutParams(0, dp(40), 1f)) }
-            content.addView(swatches)
-        }
-        menu.showAtLocation(appLayout, Gravity.TOP or Gravity.END, dp(8), dp(80))
-    }
-
     private fun showAmbientLightControls() {
         if (isFinishing || isDestroyed || ambientWriteCharacteristic == null || !ambientNotificationsReady) return
         if (ambientPanel != null) return
+        setPane(Pane.AMBIENT)
 
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -1498,7 +1378,6 @@ class MainActivity : ComponentActivity() {
             setMargins(dp(8), dp(8), dp(8), dp(56))
         })
         val zonePositions = listOf(Triple(0, .65f, .31f), Triple(1, .40f, .62f), Triple(1, .60f, .62f))
-        val splitZonePositions = listOf(Triple(0, .88f, .30f), Triple(1, .48f, .53f), Triple(1, .91f, .53f))
         val zoneButtons = zonePositions.map { (zone, _, _) ->
             Button(this).apply {
                 text = "${zone + 1}"
@@ -1516,12 +1395,12 @@ class MainActivity : ComponentActivity() {
         fun updateZoneButtons() {
             val bounds = preview.lightingBounds()
             zoneButtons.forEachIndexed { index, button ->
-                val (zone, xFraction, yFraction) = (if (preview.isSplitArtwork) splitZonePositions else zonePositions)[index]
+                val (zone, xFraction, yFraction) = zonePositions[index]
                 val x = bounds.left + bounds.width() * xFraction
                 val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
                 val panelBottom = AmbientPreviewLayout.bottomInset(root.height, dp(8), dp(56))
-                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(if (isFullScreenWindow() == true) 200 else 160))
+                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(if (root.width > root.height * 1.4f) 200 else 160))
                 val maxY = (root.height - panelBottom - panelHeight - dp(40)).coerceAtLeast(0)
                 button.y = (y - dp(20)).coerceIn(0f, maxY.toFloat())
                 button.backgroundTintList = null
@@ -1564,14 +1443,13 @@ class MainActivity : ComponentActivity() {
         root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
             val width = right - left
             val height = bottom - top
-            val full = isFullScreenWindow()
-            if (width > 0 && height > 0 && full != null) preview.setSplitArtwork(!full)
+            val full = width > height * 1.4f
             if (width > 0 && height > 0 && (width != previousWidth || height != previousHeight || full != previousFull)) {
                 previousWidth = width
                 previousHeight = height
                 previousFull = full
                 val panelBottom = AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))
-                val isFull = full == true
+                val isFull = full
                 colorTrack.setSize(0, dp(if (isFull) 12 else 6))
                 colorSlider.layoutParams = (colorSlider.layoutParams as LinearLayout.LayoutParams).apply {
                     this.height = dp(if (isFull) 36 else 24)
@@ -1629,18 +1507,9 @@ class MainActivity : ComponentActivity() {
             ambientPreview = null
         }
         root.alpha = 0f
-        appLayout.addView(root, FrameLayout.LayoutParams(-1, -1))
+        appLayout.addView(root, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
         ambientBackCallback.isEnabled = true
-        dispatchAmbientSceneTransition(true)
         animateAmbientPanel(1f)
-    }
-
-    private fun dispatchAmbientSceneTransition(enter: Boolean) {
-        if (!isWebReady) return
-        webView.evaluateJavascript(
-            "window.__aeroAmbientActive = $enter; window.dispatchEvent(new CustomEvent('aerodrive:ambient-transition', {detail: {enter: $enter}}));",
-            null
-        )
     }
 
     private fun animateAmbientPanel(target: Float, onEnd: (() -> Unit)? = null) {
@@ -1673,11 +1542,15 @@ class MainActivity : ComponentActivity() {
         ambientBackCallback.isEnabled = false
         ambientPanelCleanup?.invoke()
         ambientPanelCleanup = null
-        dispatchAmbientSceneTransition(false)
         val finish = {
             appLayout.removeView(panel)
             ambientPanel = null
             ambientClosing = false
+            if (activePane == Pane.AMBIENT) {
+                activePane = Pane.HOME
+                layoutAppWidget()
+                dispatchPane()
+            }
         }
         if (animate && !isDestroyed) {
             animateAmbientPanel(0f, finish)
@@ -1877,7 +1750,7 @@ class MainActivity : ComponentActivity() {
 
     private fun maybeStartAmbientWarning() {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        if (ambientStatusPending || ambientPreviewStatusPending || ambientSliderEditing || ambientWarningRunning || ambientWarningRestoring || !sceneActive || reverseActive ||
+        if (ambientStatusPending || ambientPreviewStatusPending || ambientSliderEditing || ambientWarningRunning || ambientWarningRestoring || screenWasOff || reverseActive ||
             activeGatt == null || ambientWriteCharacteristic == null || !ambientNotificationsReady ||
             ambientCommandWritePending || ambientCommandQueue.isNotEmpty() ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
@@ -1892,7 +1765,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startAmbientWarning(status: AmbientControllerStatus) {
         val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        if (!sceneActive || reverseActive || !ambientNotificationsReady || activeGatt == null ||
+        if (screenWasOff || reverseActive || !ambientNotificationsReady || activeGatt == null ||
             !preferences.getBoolean(AMBIENT_WARNING_ENABLED, false) ||
             !ambientWarningGate.hasPending()) return
         val restoreStatus = status.withColors(
@@ -2303,78 +2176,128 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun openAppWidget() {
-        if (appWidget == null) showSavedAppInWidget() else pickWidgetApp()
+    private fun ensureCarLinkPanel(): AppWidgetPanel = appWidget ?: AppWidgetPanel(this).also {
+        it.visibility = View.INVISIBLE
+        appLayout.addView(it, 1, FrameLayout.LayoutParams(0, -1, Gravity.END))
+        appWidget = it
     }
 
-    private fun showSavedAppInWidget() {
-        val saved = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getString(APP_WIDGET_PACKAGE, null)
-        if (saved == null) {
-            pickWidgetApp()
-            return
-        }
-        val label = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(saved, 0)).toString()
-        } catch (error: PackageManager.NameNotFoundException) {
-            Log.w("AeroDrive", "Widget app $saved is no longer installed", error)
-            pickWidgetApp()
-            return
-        }
-        showInWidget(LaunchableApp(saved, label))
+    private fun scheduleCarLinkWarmup() {
+        wakeHandler.removeCallbacks(warmCarLink)
+        wakeHandler.postDelayed(warmCarLink, 4000L)
     }
 
-    private fun pickWidgetApp() {
-        showAppList("Show app in widget") { app -> showInWidget(app) }
-    }
-
-    private fun showInWidget(app: LaunchableApp) {
-        val panel = appWidget ?: AppWidgetPanel(this, ::pickWidgetApp, ::closeAppWidget, ::resizeAppWidget).also {
-            it.visibility = View.INVISIBLE
-            // Index 1 keeps the ambient panel and other overlays above the widget.
-            appLayout.addView(it, 1, FrameLayout.LayoutParams(0, -1, Gravity.END))
-            appWidget = it
-        }
-        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-            .putString(APP_WIDGET_PACKAGE, app.packageName)
-            .putBoolean(APP_WIDGET_OPEN, true)
-            .apply()
-        panel.show(app.packageName, app.label)
+    private fun showCarLink() {
+        setPane(Pane.CARLINK)
+        val panel = ensureCarLinkPanel()
         layoutAppWidget()
+        if (panel.prepare((appLayout.width * .6f).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
     }
 
-    private fun closeAppWidget() {
-        val panel = appWidget ?: return
-        appWidget = null
-        panel.release()
-        appLayout.removeView(panel)
-        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(APP_WIDGET_OPEN, false).apply()
-        setDashboardRightMargin(0)
-    }
+    private fun showHomePane() = setPane(Pane.HOME)
 
-    private fun resizeAppWidget(fingerScreenX: Float) {
-        if (appLayout.width <= 0) return
-        val location = IntArray(2)
-        appLayout.getLocationOnScreen(location)
-        val fraction = (location[0] + appLayout.width - fingerScreenX) / appLayout.width
-        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
-            .putFloat(APP_WIDGET_WIDTH, fraction.coerceIn(APP_WIDGET_MIN_WIDTH, APP_WIDGET_MAX_WIDTH))
-            .apply()
+    private fun setPane(pane: Pane) {
+        if (pane != Pane.AMBIENT) closeAmbientControls(animate = false)
+        appDrawer?.let { appLayout.removeView(it) }
+        appDrawer = null
+        activePane = pane
         layoutAppWidget()
+        dispatchPane()
+    }
+
+    private fun dispatchPane() {
+        if (!isWebReady) return
+        val pane = activePane.name.lowercase(Locale.ROOT)
+        webView.evaluateJavascript(
+            "window.__aeroPane = '$pane'; document.documentElement.dataset.aeroPane = '$pane'; window.dispatchEvent(new Event('aerodrive:pane'));",
+            null
+        )
     }
 
     private fun layoutAppWidget() {
-        val panel = appWidget ?: return
-        val full = isFullScreenWindow() ?: return
-        val fraction = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-            .getFloat(APP_WIDGET_WIDTH, APP_WIDGET_DEFAULT_WIDTH)
-        val width = if (full) (appLayout.width * fraction).toInt() else 0
-        panel.visibility = if (full) View.VISIBLE else View.INVISIBLE
-        val params = panel.layoutParams as FrameLayout.LayoutParams
-        if (full && params.width != width) {
-            params.width = width
-            panel.layoutParams = params
+        if (!::appLayout.isInitialized) return
+        val width = if (activePane == Pane.HOME) 0 else (appLayout.width * .6f).toInt()
+        appWidget?.let { panel ->
+            panel.visibility = if (activePane == Pane.CARLINK) View.VISIBLE else View.INVISIBLE
+            val params = panel.layoutParams as FrameLayout.LayoutParams
+            if (width > 0 && params.width != width) {
+                params.width = width
+                panel.layoutParams = params
+            }
+        }
+        listOfNotNull(ambientPanel, appDrawer).forEach { view ->
+            val params = view.layoutParams as FrameLayout.LayoutParams
+            if (params.width != width) {
+                params.width = width
+                view.layoutParams = params
+            }
         }
         setDashboardRightMargin(width)
+    }
+
+    private fun showAppDrawer() {
+        setPane(Pane.DRAWER)
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val apps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+        ).filter { it.activityInfo != null && it.activityInfo.packageName != packageName }
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
+        val grid = GridLayout(this).apply {
+            columnCount = ((appLayout.width * .6f / dp(120)).toInt()).coerceIn(2, 5)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        apps.forEach { info ->
+            val pkg = info.activityInfo.packageName
+            val cell = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), dp(6))
+                contentDescription = info.loadLabel(packageManager)
+                setOnClickListener {
+                    if (pkg == CARLINK_PACKAGE) {
+                        showCarLink()
+                    } else {
+                        val intent = packageManager.getLaunchIntentForPackage(pkg)
+                        if (intent == null) {
+                            Toast.makeText(this@MainActivity, "App is no longer available", Toast.LENGTH_SHORT).show()
+                        } else {
+                            try {
+                                showHomePane()
+                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (error: ActivityNotFoundException) {
+                                Log.e("AeroDrive", "Could not open $pkg", error)
+                                Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
+                            } catch (error: SecurityException) {
+                                Log.e("AeroDrive", "App launch denied: $pkg", error)
+                                Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+            }
+            cell.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)) },
+                LinearLayout.LayoutParams(dp(48), dp(48)))
+            cell.addView(TextView(this).apply {
+                text = info.loadLabel(packageManager)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(-1, dp(40)))
+            grid.addView(cell, GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(108)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            })
+        }
+        val drawer = ScrollView(this).apply {
+            setBackgroundColor(0xFF171A20.toInt())
+            addView(grid)
+        }
+        appDrawer = drawer
+        appLayout.addView(drawer, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
     }
 
     private fun setDashboardRightMargin(margin: Int) {
@@ -2382,192 +2305,6 @@ class MainActivity : ComponentActivity() {
         if (params.rightMargin == margin) return
         params.rightMargin = margin
         webView.layoutParams = params
-    }
-
-    private fun showLaunchableApps() {
-        showAppList("Open app in floating window") { app ->
-            getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-                .edit()
-                .putString(SELECTED_APP_PACKAGE, app.packageName)
-                .apply()
-            launchAppInFreeformWindow(app)
-        }
-    }
-
-    private fun showAppList(title: String, onPicked: (LaunchableApp) -> Unit) {
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val apps = packageManager.queryIntentActivities(launcherIntent, 0)
-            .asSequence()
-            .mapNotNull { resolveInfo ->
-                val info = resolveInfo.activityInfo ?: return@mapNotNull null
-                if (info.packageName == packageName) return@mapNotNull null
-                LaunchableApp(
-                    packageName = info.packageName,
-                    label = resolveInfo.loadLabel(packageManager).toString().ifBlank { info.packageName }
-                )
-            }
-            .distinctBy { it.packageName }
-            .sortedBy { it.label.lowercase() }
-            .toList()
-
-        if (apps.isEmpty()) {
-            Toast.makeText(this, "No launchable apps were found", Toast.LENGTH_LONG).show()
-            return
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setItems(apps.map { it.label }.toTypedArray()) { _, index -> onPicked(apps[index]) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun openSavedAppOrPicker() {
-        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
-        val savedPackage = preferences.getString(SELECTED_APP_PACKAGE, null)
-        if (savedPackage.isNullOrBlank()) {
-            showLaunchableApps()
-            return
-        }
-
-        val launchIntent = packageManager.getLaunchIntentForPackage(savedPackage)
-        if (launchIntent == null) {
-            preferences.edit().remove(SELECTED_APP_PACKAGE).apply()
-            Toast.makeText(this, "Saved app is no longer available. Choose another app.", Toast.LENGTH_LONG).show()
-            showLaunchableApps()
-            return
-        }
-
-        val label = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(savedPackage, 0)).toString()
-        } catch (error: PackageManager.NameNotFoundException) {
-            Log.w("AeroDrive", "Saved app $savedPackage is no longer installed", error)
-            preferences.edit().remove(SELECTED_APP_PACKAGE).apply()
-            Toast.makeText(this, "Saved app is no longer installed. Choose another app.", Toast.LENGTH_LONG).show()
-            showLaunchableApps()
-            return
-        }
-        launchAppInFreeformWindow(LaunchableApp(savedPackage, label))
-    }
-
-    private fun launchAppInFreeformWindow(app: LaunchableApp) {
-        val launchIntent = packageManager.getLaunchIntentForPackage(app.packageName)
-        if (launchIntent == null) {
-            Toast.makeText(this, "${app.label} cannot be launched", Toast.LENGTH_LONG).show()
-            return
-        }
-        if (!ensureOverlayPermission() || !showFloatingReturnButton()) return
-
-        val metrics = resources.displayMetrics
-        val horizontalInset = metrics.widthPixels / 8
-        val verticalInset = metrics.heightPixels / 8
-        val bounds = Rect(
-            horizontalInset,
-            verticalInset,
-            metrics.widthPixels - horizontalInset,
-            metrics.heightPixels - verticalInset
-        )
-        val options = ActivityOptions.makeBasic().setLaunchBounds(bounds)
-        try {
-            startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
-        } catch (error: ActivityNotFoundException) {
-            removeFloatingReturnButton()
-            Log.w("AeroDrive", "Could not launch ${app.packageName} in a floating window", error)
-            Toast.makeText(this, "Could not open ${app.label}", Toast.LENGTH_LONG).show()
-        } catch (error: SecurityException) {
-            removeFloatingReturnButton()
-            Log.e("AeroDrive", "Not allowed to launch ${app.packageName}", error)
-            Toast.makeText(this, "Could not open ${app.label}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun ensureOverlayPermission(): Boolean {
-        if (Settings.canDrawOverlays(this)) return true
-
-        AlertDialog.Builder(this)
-            .setTitle("Allow floating return button")
-            .setMessage("Allow SEAT to display a small return button over the app you open.")
-            .setPositiveButton("Open settings") { _, _ ->
-                try {
-                    startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:$packageName")
-                        )
-                    )
-                } catch (error: ActivityNotFoundException) {
-                    Log.e("AeroDrive", "Overlay permission settings are unavailable", error)
-                    Toast.makeText(this, "Overlay permission settings are unavailable", Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        return false
-    }
-
-    private fun showFloatingReturnButton(): Boolean {
-        if (floatingReturnButton != null) return true
-        if (!Settings.canDrawOverlays(this)) return false
-
-        val density = resources.displayMetrics.density
-        val button = TextView(this).apply {
-            text = "←"
-            textSize = 28f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = "Return to SEAT"
-            isClickable = true
-            isFocusable = true
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.argb(235, 24, 24, 27))
-                setStroke((density * 1.5f).toInt(), Color.WHITE)
-            }
-            setOnClickListener {
-                startActivity(
-                    Intent(this@MainActivity, MainActivity::class.java).addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP
-                    )
-                )
-            }
-        }
-        val params = WindowManager.LayoutParams(
-            (56 * density).toInt(),
-            (56 * density).toInt(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-            x = (12 * density).toInt()
-        }
-
-        return try {
-            getSystemService(WindowManager::class.java).addView(button, params)
-            floatingReturnButton = button
-            true
-        } catch (error: SecurityException) {
-            Log.e("AeroDrive", "Unable to display the floating return button", error)
-            Toast.makeText(this, "Could not display the return button", Toast.LENGTH_LONG).show()
-            false
-        } catch (error: WindowManager.BadTokenException) {
-            Log.e("AeroDrive", "Unable to attach the floating return button", error)
-            Toast.makeText(this, "Could not display the return button", Toast.LENGTH_LONG).show()
-            false
-        }
-    }
-
-    private fun removeFloatingReturnButton() {
-        val button = floatingReturnButton ?: return
-        floatingReturnButton = null
-        try {
-            getSystemService(WindowManager::class.java).removeView(button)
-        } catch (error: IllegalArgumentException) {
-            Log.w("AeroDrive", "Floating return button was already detached", error)
-        }
     }
 
     @Suppress("DEPRECATION")
@@ -2592,13 +2329,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val APP_PREFERENCES = "aerodrive_preferences"
-        const val SELECTED_APP_PACKAGE = "selected_app_package"
-        const val APP_WIDGET_PACKAGE = "app_widget_package"
-        const val APP_WIDGET_OPEN = "app_widget_open"
-        const val APP_WIDGET_WIDTH = "app_widget_width"
-        const val APP_WIDGET_DEFAULT_WIDTH = 0.4f
-        const val APP_WIDGET_MIN_WIDTH = 0.25f
-        const val APP_WIDGET_MAX_WIDTH = 0.6f
+        const val CARLINK_PACKAGE = "com.syu.carlink"
         const val SELECTED_BLE_ADDRESS = "selected_ble_address"
         const val SELECTED_BLE_NAME = "selected_ble_name"
         const val SELECTED_BLE_COLOR = "selected_ble_color"

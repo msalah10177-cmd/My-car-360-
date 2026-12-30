@@ -11,9 +11,6 @@ public class AmbientPreviewLayoutTest {
         checkCover(700, 1200);
         checkCover(1200, 600);
         checkCover(830, 1200);
-        checkSplitFill(740, 1200);
-        checkSplitFill(700, 1200);
-        checkSplitFill(830, 1200);
         checkPanel(1200, 8, 160, 160);
         checkPanel(500, 8, 160, 160);
         checkPanel(300, 8, 160, 105);
@@ -38,7 +35,6 @@ public class AmbientPreviewLayoutTest {
             throw new AssertionError("Floor and door boosts must follow their configured curves");
         checkFit(700, 1200);
         checkFit(1200, 600);
-        checkSplitMask();
         System.out.println("Ambient preview layout checks passed");
     }
 
@@ -49,14 +45,6 @@ public class AmbientPreviewLayoutTest {
         if (bottom != desiredInset || panel + bottom + margin > height ||
                 scale <= 0 || scale > 1 || contentHeight * scale > panel + .001f)
             throw new AssertionError("Raised panel and scaled controls must fit without scrolling");
-    }
-
-    private static void checkSplitMask() {
-        float[] mask = AmbientPreviewLayout.splitMaskBounds(-100, 50, 924, 1074);
-        if (Math.abs(mask[0] + 100) > .01f || Math.abs(mask[1] - 297) > .01f ||
-                Math.abs(mask[2] - 924) > .01f ||
-                Math.abs(mask[3] - (297f + 1024f * 941f / 1672f)) > .01f)
-            throw new AssertionError("Split lighting mask must align with the artwork at any position");
     }
 
     private static void checkPanel(int height, int margin, int maxHeight, int expected) {
@@ -74,17 +62,6 @@ public class AmbientPreviewLayoutTest {
             throw new AssertionError("Preview must remain centered");
         if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 1672f / 941f) > 0.0001f)
             throw new AssertionError("Preview must preserve its aspect ratio");
-    }
-
-    private static void checkSplitFill(int width, int height) {
-        float[] bounds = AmbientPreviewLayout.bounds(width, height, 1024, 1536, false);
-        if (bounds[0] < -.01f || bounds[1] < -.01f || bounds[2] > width + .01f || bounds[3] > height + .01f)
-            throw new AssertionError("Split image must remain entirely visible");
-        if (Math.abs((bounds[2] - bounds[0]) / (bounds[3] - bounds[1]) - 1024f / 1536f) > .0001f)
-            throw new AssertionError("Split image must retain its proportions");
-        if (Math.abs(bounds[0] + bounds[2] - width) > .01f ||
-                Math.abs(bounds[1] + bounds[3] - height) > .01f)
-            throw new AssertionError("Split image crop must remain centered");
     }
 
     private static void checkFit(int width, int height) {

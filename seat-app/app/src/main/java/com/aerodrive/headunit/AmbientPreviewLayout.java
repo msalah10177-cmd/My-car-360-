@@ -23,13 +23,6 @@ final class AmbientPreviewLayout {
         return floor ? boosted : .65f * boosted + .35f * clamped;
     }
 
-    static float[] splitMaskBounds(float left, float top, float right, float bottom) {
-        // The split artwork places the original interior at y=247 in a 1024px square.
-        float height = bottom - top;
-        float maskTop = top + height * 247f / 1024f;
-        return new float[] {left, maskTop, right, maskTop + height * 941f / 1672f};
-    }
-
     static float[] bounds(int width, int height, int imageWidth, int imageHeight, boolean cover) {
         float sx = (float) width / imageWidth;
         float sy = (float) height / imageHeight;

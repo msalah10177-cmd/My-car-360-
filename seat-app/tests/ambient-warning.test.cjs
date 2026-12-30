@@ -41,10 +41,10 @@ assert(activity.includes('putBoolean(AMBIENT_BREATHING, false)') &&
 assert(!activity.includes("zeroSpeed(") && !activity.includes("updateAmbientWarningGps"), "warning is independent of GPS and speed");
 assert(!source.includes("updateAmbientWarningGps"), "GPS samples do not stop the warning");
 const tick = activity.slice(activity.indexOf("private val ambientWarningTick"), activity.indexOf("private var openAmbientControlsWhenReady"));
-assert(tick.includes("!sceneActive") && tick.includes("reverseActive") && tick.includes("!ambientWarningGate.hasAlarm()"), "retain reverse, background and alarm-clear guards");
+assert(tick.includes("screenWasOff") && tick.includes("reverseActive") && tick.includes("!ambientWarningGate.hasAlarm()"), "retain sleep, reverse and alarm-clear guards");
 assert(!tick.includes("9_000L") && !activity.includes("ambientWarningStartedAt"), "do not stop an active warning after a fixed duration");
 const eligibility = activity.slice(activity.indexOf("private fun maybeStartAmbientWarning()"), activity.indexOf("private fun startAmbientWarning("));
-assert(eligibility.includes("!ambientWarningGate.hasPending()") && eligibility.includes("!sceneActive") && eligibility.includes("reverseActive"), "pending alarms can start without GPS while preserving lifecycle guards");
+assert(eligibility.includes("!ambientWarningGate.hasPending()") && eligibility.includes("screenWasOff") && eligibility.includes("reverseActive"), "pending alarms work in the background while awake");
 assert(eligibility.includes("ambientSliderEditing") && eligibility.includes("ambientStatusRevision = ambientEditRevision"),
   "warning snapshots wait for active edits and record their revision");
 const statusResponse = activity.slice(activity.indexOf("} else if (status != null && ambientStatusPending)"), activity.indexOf("} else if (status != null && ambientPreviewStatusPending)"));
