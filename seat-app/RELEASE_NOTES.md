@@ -1,3 +1,10 @@
+# SEAT v1.0.126
+
+- Adds a compact FYT sensor diagnostic showing connection, selected profile and raw signal 107 for MQB ALL Low. RPM and outside temperature show `--` because their mappings are not confirmed; raw values may be defaults or stale and are not sensor readings.
+- Stops interpreting signal 107 as a temperature for MQB ALL Low. The weather forecast remains separate and is not a live car reading.
+
+Select Raise VW MQB ALL Low and compare the diagnostic with the car's display while parked. This does not establish that the decoder supplies RPM or temperature. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
 # SEAT v1.0.125
 
 - Groups the split-screen SEAT, range and ambient shortcuts above the dock in one day/night glass panel. The separate quick-color lamp stays draggable; the grouped shortcuts are fixed in split-screen and retain their saved full-screen positions.

@@ -50,8 +50,8 @@ assert(serviceOnly.props.children[1].props.title.includes("overdue"));
 for (const showSpeedometer of [true, false]) {
   const hud = context.ClockHUD({ currentTheme: { accentTextColor: "#fff" }, showSpeedometer, alerts: door });
   const top = hud.props.children.find(child => child && child.props.className?.includes("hud-top"));
-  assert.strictEqual(top.props.children[2], door, "warnings stay below the speedometer, even when it is hidden");
-  if (showSpeedometer) assert(top.props.children[1].props.className.includes("hud-speed"));
+  assert.strictEqual(top.props.children.at(-1), door, "warnings stay below the speedometer, even when it is hidden");
+  if (showSpeedometer) assert(top.props.children.at(-2).props.className.includes("hud-speed"));
 }
 assert(!source.includes("positionDoorAlert("), "warnings must not be repositioned per frame");
 assert.match(css, /\.hud-model-alerts\s*\{[^}]*margin-top:\s*4px/s);

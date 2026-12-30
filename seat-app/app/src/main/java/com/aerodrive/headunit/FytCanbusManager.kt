@@ -104,7 +104,10 @@ class FytCanbusManager(
             }
             val prev = canbusData.put(updateCode, value)
             if (updateCode == CANBUS_PROFILE_CODE && prev != value) {
-                if (prev != null) canbusData.remove(170)
+                if (prev != null) {
+                    canbusData.remove(170)
+                    canbusData.remove(107)
+                }
                 canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)
                 if (!OilServiceReading.supportsRefresh(value)) {
                     Log.i("AeroDrive", "Automatic oil service request unsupported for FYT profile $value")
@@ -402,6 +405,7 @@ class FytCanbusManager(
         fuelRangeKm?.let { root.put("fuelRangeKm", it) }
         root.put("fuelRangeLive", isSyuBound && canbusData[108]?.let { it in 1..2500 } == true)
         val profile = canbusData[CANBUS_PROFILE_CODE]
+        root.put("canbusProfile", if (isSyuBound) profile ?: JSONObject.NULL else JSONObject.NULL)
         val vehicleSpeed = profile?.let { currentProfile ->
             canbusData[VehicleSpeedReading.SPEED_SIGNAL_CODE]?.let { value ->
                 VehicleSpeedReading.kmh(currentProfile, VehicleSpeedReading.SPEED_SIGNAL_CODE, value)
@@ -429,10 +433,12 @@ class FytCanbusManager(
         }
         root.put("factoryInfo", info)
 
-        canbusData[107]?.let { raw ->
-            val temperatureC = raw * 0.5
-            if (temperatureC in -50.0..80.0) {
-                root.put("outdoorTempC", temperatureC)
+        if (isSyuBound && profile != null && profile != VehicleSpeedReading.RAISE_VW_MQB_ALL_LOW_PROFILE) {
+            canbusData[107]?.let { raw ->
+                val temperatureC = raw * 0.5
+                if (temperatureC in -50.0..80.0) {
+                    root.put("outdoorTempC", temperatureC)
+                }
             }
         }
         canbusData[111]?.takeIf { it in 80..180 }?.let { root.put("batteryV", it / 10.0) }

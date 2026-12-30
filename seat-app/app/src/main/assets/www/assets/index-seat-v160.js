@@ -57341,7 +57341,22 @@ function nextHudClockTime(previous, now, showSeconds) {
 	const precision = showSeconds ? 1e3 : 6e4;
 	return Math.floor(previous.getTime() / precision) === Math.floor(now.getTime() / precision) ? previous : now;
 }
-var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
+var VehicleSensorDiagnostic = import_react.memo(({ snapshot, isDayMode }) => {
+	const connected = snapshot?.syuBound === true;
+	const mqb = connected && snapshot.canbusProfile === 160;
+	const raw = (code) => mqb && Number.isSafeInteger(snapshot.factoryInfo?.[code]) ? snapshot.factoryInfo[code] : "--";
+	const status = !connected ? "FYT disconnected" : snapshot.canbusProfile == null ? "Profile unavailable" : !mqb ? `Profile ${snapshot.canbusProfile}; select MQB ALL Low` : `MQB Low · raw 107: ${raw(107)}`;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `hud-sensor-diagnostic hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+		title: "RPM and outside temperature are not mapped. Raw FYT values may be defaults or stale and are not sensor readings.",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Outside: --   RPM: --" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: status }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { children: "Unmapped · raw values unverified" })
+		]
+	});
+});
+var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts, sensorDiagnostic }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
 	const [shortcutTarget, setShortcutTarget] = (0, import_react.useState)(null);
 	const viewsWithTarget = quickViews && (0, import_react.isValidElement)(quickViews) ? (0, import_react.cloneElement)(quickViews, { shortcutTarget }) : quickViews;
@@ -57435,6 +57450,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				})
 			]
 		}),
+		sensorDiagnostic && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleSensorDiagnostic, { snapshot: sensorDiagnostic, isDayMode }),
 		showSpeedometer && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-speed hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-none flex flex-col items-center select-none font-bold`,
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -59020,6 +59036,7 @@ function useGpsSpeed(canbusActive = false, onServiceGpsSpeed) {
 // src/hooks/useNativeCanbus.ts
 var EMPTY_STATE = {
 	syuBound: false,
+	canbusProfile: null,
 	sound: { available: false, volume: null, muted: null },
 	doors: {
 		fl: false,
@@ -59076,6 +59093,7 @@ function parseNativePayload(payload) {
 	const numOrNull = (val) => typeof val === "number" && !isNaN(val) && val >= 0 ? val : null;
 	return {
 		syuBound: Boolean(payload.syuBound),
+		canbusProfile: payload.syuBound && Number.isSafeInteger(payload.canbusProfile) && payload.canbusProfile >= 0 ? payload.canbusProfile : null,
 		sound: {
 			available: Boolean(payload.syuBound && soundObj.available),
 			volume: Number.isSafeInteger(soundObj.volume) && soundObj.volume >= 0 ? soundObj.volume : null,
@@ -59108,7 +59126,7 @@ function parseNativePayload(payload) {
 			candidateOilKm: candidateOil?.km ?? null,
 			candidateOilOverdue: candidateOil?.overdue ?? null
 		},
-		outdoorTempC: typeof payload.outdoorTempC === "number" && !isNaN(payload.outdoorTempC) ? payload.outdoorTempC : null
+		outdoorTempC: payload.syuBound && Number.isFinite(payload.outdoorTempC) ? payload.outdoorTempC : null
 	};
 }
 function selectDisplaySpeed(vehicleSpeedKmh, gpsSpeed, gpsAvailable, unit) {
@@ -60766,6 +60784,7 @@ function App() {
 				weather,
 				onToggleTempUnit: weather.toggleTempUnit,
 				volumeSound: nativeCanbus.isNativeApk ? nativeCanbus.snapshot.sound : null,
+				sensorDiagnostic: nativeCanbus.isNativeApk ? nativeCanbus.snapshot : null,
 				onVolumeCommand: handleVolumeCommand,
 				alerts: !sportActive && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VehicleAlerts, {
 					anyDoorOpen: nativeCanbus.anyDoorOpen,

@@ -342,10 +342,13 @@ assert(nativeSource.includes("cb.register(canbusCallback, CANBUS_PROFILE_CODE, 1
   "missing oil data is requested only for supported profiles, with a bounded retry rate");
 assert.match(nativeSource, /for \(code in CANBUS_CODES\) \{[\s\S]*?\n\s{20}\}\n\s{20}try \{\n\s{24}cb\.register\(canbusCallback, CANBUS_PROFILE_CODE, 1\)/,
   "profile is subscribed once, outside the used-signal loop");
-assert(nativeSource.includes("if (prev != null) canbusData.remove(170)") &&
+assert(/if \(prev != null\) \{\s*canbusData\.remove\(170\)\s*canbusData\.remove\(107\)/.test(nativeSource) &&
   nativeSource.includes("canbusModule?.unregister(canbusCallback, CANBUS_PROFILE_CODE)") &&
   nativeSource.includes("mainHandler.removeCallbacks(requestOilService)"),
   "profile changes clear the old reading and retries stop on disconnect");
+assert(nativeSource.includes('root.put("canbusProfile", if (isSyuBound) profile ?: JSONObject.NULL else JSONObject.NULL)') &&
+  nativeSource.includes("if (isSyuBound && profile != null && profile != VehicleSpeedReading.RAISE_VW_MQB_ALL_LOW_PROFILE)"),
+  "MQB profile diagnostics expose their profile without converting unverified signal 107 to temperature");
 assert(nativeSource.includes("VehicleSpeedReading.SPEED_SIGNAL_CODE") &&
   nativeSource.includes('root.put("vehicleSpeedKmh"') &&
   nativeSource.includes("canbusData.remove(VehicleSpeedReading.SPEED_SIGNAL_CODE)"),
