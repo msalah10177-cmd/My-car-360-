@@ -140,10 +140,12 @@ rendererContext.isSuspendedRef.current = true;
 rendererContext.wake();
 assert.strictEqual(starts, 2, "wake must not bypass suspension");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
-assert(activity.includes("intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive") &&
-  activity.includes("registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))") &&
+assert(activity.includes("Intent.ACTION_SCREEN_ON ->") &&
+  activity.includes("if (isPrimaryFullscreen() && screenWakePending)") &&
+  activity.includes("addAction(Intent.ACTION_SCREEN_ON)") &&
+  activity.includes("addAction(Intent.ACTION_SCREEN_OFF)") &&
   activity.includes("unregisterReceiver(screenWakeReceiver)") &&
   activity.includes("window.dispatchEvent(new Event('aerodrive:screen-wake'))") &&
-  activity.includes("if (activityStarted && sceneActive && isWebReady) recoverVisibleWebView()"), "visible activity and screen wake trigger recovery");
+  activity.includes("else if (activityStarted && sceneActive) {\n                        recoverVisibleWebView()"), "visible activity and fullscreen screen wake trigger recovery");
 assert(source.includes('renderer.domElement.addEventListener("webglcontextrestored", handleScreenWake)'));
 console.log("Renderer suspension checks passed");

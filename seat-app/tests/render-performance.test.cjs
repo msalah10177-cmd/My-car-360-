@@ -205,6 +205,7 @@ const end = source.indexOf("\n\t\tlet suspensionControllerRef = null;", start);
 assert(start >= 0 && end > start);
 let renders = 0;
 let scheduled = 0;
+let nativeFrameHeartbeats = 0;
 const ref = current => ({ current });
 const context = {
   isDisposed: false,
@@ -213,6 +214,7 @@ const context = {
   animationFrameId: 1,
   lastTime: 0,
   lastFpsUpdate: 0,
+  lastNativeFrameHeartbeatRef: ref(0),
   frameCount: 0,
   isWelcomeIntroRef: ref(false),
   speedRef: ref(0),
@@ -236,13 +238,15 @@ const context = {
   showFpsRef: ref(false),
   onFpsUpdate: null,
   suspensionControllerRef: null,
-  requestAnimationFrame: () => ++scheduled
+  requestAnimationFrame: () => ++scheduled,
+  window: { AeroDriveNative: { onRendererFrame() { nativeFrameHeartbeats++; } } }
 };
 vm.createContext(context);
 vm.runInContext(source.slice(start, end) + "\nglobalThis.runFrame = animate;", context);
 for (let frame = 1; frame <= 120; frame++) context.runFrame(frame * 1000 / 120);
 assert.strictEqual(renders, 120, "active rendering must not cap a 120 Hz callback stream");
 assert.strictEqual(scheduled, 120);
+assert.strictEqual(nativeFrameHeartbeats, 2, "native wake-frame checks are throttled while rendering");
 context.isPointerOrbiting = false;
 context.runFrame(1010);
 assert.strictEqual(renders, 121);
@@ -263,7 +267,7 @@ const updateContext = {
   carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref(null),
   doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
   autoRotate: false, appMode: "showroom", heading: 0, rotationSpeed: 0,
-  rotationDirection: 1, isDayMode: false, doorStates: {},
+  rotationDirection: 1, isDayMode: false, currentTheme: {}, customColorHex: null, doorStates: {},
   wakeRenderLoopRef: ref(() => { wakes++; }),
   rendererRef: ref({ render() { throw new Error("speed update rendered outside the frame loop"); } })
 };

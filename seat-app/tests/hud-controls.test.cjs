@@ -15,6 +15,8 @@ assert.match(hudCss, /\.hud-theme-toggle\s*\{\s*width:\s*36px;\s*height:\s*36px;
 const context = {
   import_react: {
     memo: component => component,
+    isValidElement: value => Boolean(value && value.props),
+    cloneElement: (element, props) => ({ ...element, props: { ...element.props, ...props } }),
     useState: initial => [typeof initial === "function" ? initial() : initial, () => {}],
     useRef: initial => ({ current: initial }),
     useEffect: () => {}
@@ -65,7 +67,8 @@ const hud = context.ClockHUD({
 assert.strictEqual(context.HudSpeedValue({ gpsSpeed: 43.6, gpsAvailable: true, speedUnit: "kmh" }), 44);
 assert.strictEqual(context.HudSpeedValue({ gpsSpeed: null, gpsAvailable: false, speedUnit: "kmh" }), "--");
 assert(!source.slice(source.indexOf("var ClockHUD ="), end).includes("useVehicleSpeed("), "speed updates should not rerender the whole dashboard");
-const dock = hud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
+const shell = hud.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
+const dock = shell.props.children[1];
 assert(dock);
 assert.strictEqual(dock.props.children.length, 6);
 assert.strictEqual(dock.props.children[0], quickViews);
@@ -79,7 +82,7 @@ const nativeHud = context.ClockHUD({
   onToggleInfo() {},
   onToggleSettings() {}
 });
-const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-dock "));
+const nativeDock = nativeHud.props.children.find(child => child && child.props.className?.includes("hud-controls-shell")).props.children[1];
 assert.strictEqual(nativeDock.props.children[0].type, context.MuteButton);
 assert.strictEqual(nativeDock.props.children[4], quickViews, "Quick Views should be between info and settings");
 const modeContainer = dock.props.children[2];
@@ -92,7 +95,11 @@ const hudWithRange = context.ClockHUD({
   onToggleAppMode() {},
   fuelHud: rangeElement
 });
-assert(hudWithRange.props.children.includes(rangeElement), "range should be positioned relative to the whole HUD");
+const rangeShell = hudWithRange.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
+assert(rangeShell.props.children[0].props.children.includes(rangeElement), "range is grouped with the split shortcuts and dock");
+assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-shortcut-row\s*\{[^}]*grid-template-columns:/s);
+assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-shortcut-row \.hud-range\s*\{[^}]*grid-column:\s*2;/s);
+assert.match(hudCss, /html\[data-aero-full-screen="false"\] \.hud-controls-shell \.hud-dock\s*\{[^}]*background:\s*transparent;/s);
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
 const infoButton = dock.props.children[3];
 const settingsButton = dock.props.children[5];
@@ -106,7 +113,7 @@ assert.strictEqual(infoButton.props["aria-pressed"], false);
 infoButton.props.onClick(event);
 assert.strictEqual(infoToggles, 1);
 const openInfo = context.ClockHUD({ currentTheme: { accentTextColor: "#fff" }, showSpeedometer: false, infoOpen: true, onToggleInfo() {} });
-assert.strictEqual(openInfo.props.children.find(child => child && child.props.className?.includes("hud-dock ")).props.children[3].props["aria-pressed"], true);
+assert.strictEqual(openInfo.props.children.find(child => child && child.props.className?.includes("hud-controls-shell")).props.children[1].props.children[3].props["aria-pressed"], true);
 settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 

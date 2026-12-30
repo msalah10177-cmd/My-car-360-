@@ -1,9 +1,19 @@
-# SEAT v1.0.124 — virtual display compatibility test
+# SEAT v1.0.125
 
-- Adds a view-only virtual display test under Settings > Headunit. Choose the installed CarLink app and press **Start test**, then share a photo of the result.
-- Android may deny the launch, or the preview may remain black. Touch control is not implemented; this is not yet a replacement for AB Launcher.
+- Groups the split-screen SEAT, range and ambient shortcuts above the dock in one day/night glass panel. The separate quick-color lamp stays draggable; the grouped shortcuts are fixed in split-screen and retain their saved full-screen positions.
+- Includes the v1.0.124 wake recovery, ambient restoration, brake-light and sport-gauge fixes described below.
 
-Test only while parked. Launching CarLink may interrupt its current AB session; closing the test removes the virtual display. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+Verify the layout, wake recovery and ambient restoration on the head unit while parked. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
+
+# SEAT v1.0.124
+
+- Adds a view-only virtual display test under Settings > Headunit. Choose the installed CarLink app and press **Start test**, then share a photo of the result. Android may deny the launch or show a black preview; touch forwarding is not implemented, and this is not yet a replacement for AB Launcher. Test only while parked; launching CarLink may interrupt its current AB session.
+- In full-screen mode, shows the SEAT logo briefly after screen wake, waits for a rendered frame, and reloads/restarts the WebView if it does not recover. Split-screen behavior is unchanged.
+- Restores saved two-zone ambient colors, brightness, power, and breathing mode after wake or controller reconnection without overriding an active warning restore.
+- Fills the Ibiza rear triangle with eight round red brake LEDs and expands the sport-gauge range indicator to eight estimated segments.
+- Colors daytime 3D fuel, service, and open-panel alerts to match the selected wallpaper accent.
+
+Test wake recovery on the head unit while parked, verify ambient-light restoration through ignition and door cycles, and check the brake LEDs and day/night alerts. Eight gauge segments estimate range relative to 640 km; they do not measure fuel level. This debug APK may require uninstalling an app signed with a different key, potentially erasing settings.
 
 # SEAT v1.0.123
 

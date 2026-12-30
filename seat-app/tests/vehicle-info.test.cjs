@@ -210,9 +210,9 @@ assert.strictEqual(dayFace[1].props.fill, "#ffffff");
 assert.strictEqual(dayFace[3].props.fill, "#2266ff");
 assert.match(css, /\.sport-gauge-day \.sport-gauge-face-art\s*\{\s*filter:\s*invert\(1\)/);
 const segments = face.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
-assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
+assert.deepStrictEqual(Array.from(segments, segment => segment.props.style.opacity), [1, 1, 1, 1, 0, 0, 0, 0]);
 const daySegments = dayFace.filter(child => child?.props?.className === "sport-gauge-fuel-segment");
-assert.deepStrictEqual(Array.from(daySegments, segment => segment.props.style.opacity), [1, 1, 1, 0, 0, 0]);
+assert.deepStrictEqual(Array.from(daySegments, segment => segment.props.style.opacity), [1, 1, 1, 1, 0, 0, 0, 0]);
 assert(daySegments.every(segment => segment.props.children.props.children[1].props.fill === "#111111"));
 assert(daySegments.every(segment => segment.props.children.props.children[0].props.className === "sport-gauge-fuel-art"));
 assert.match(css, /\.sport-gauge-day \.sport-gauge-fuel-art\s*\{\s*filter:\s*brightness\(0\)/);
@@ -281,7 +281,7 @@ for (const rangeKm of [81, 80, 79.9, 20, 19.9, 0]) {
   const pump = lowFace.find(child => child?.type === "svg" && child.props.x === 915);
   assert.strictEqual(fuelButton.props["aria-label"], "Clear fuel warning");
   assert.strictEqual(fuelButton.props.className, undefined, "range icon keeps its normal color");
-  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 6), "range segment keeps its normal display");
+  assert.strictEqual(lowSegments[0].props.style.opacity, Math.min(1, rangeKm / 640 * 8), "range segment keeps its normal display");
   assert.strictEqual(lowSegments[0].props.children.props.children[1].props.fill, "#ff3030", "segment uses the normal accent");
   assert.strictEqual(Boolean(pump), rangeKm < 80);
   if (pump) {

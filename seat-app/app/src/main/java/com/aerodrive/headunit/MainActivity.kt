@@ -94,16 +94,62 @@ class MainActivity : ComponentActivity() {
     private var virtualDisplayTest: VirtualDisplayTest? = null
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var isWebReady: Boolean = false
+    private var ambientRestoreRetries = 0
+    @Volatile
+    private var wakeRecoveryPending = false
+    private var screenWakePending = false
+    private var wakeRecoveryAttempts = 0
+    private var wakeRecoveryStartedAt = 0L
+    private var wakeRecoveryFrameReceived = false
+    private var wakeSplashView: View? = null
+    private val wakeRecoveryHandler = Handler(Looper.getMainLooper())
+    private val finishWakeSplashAfterMinimum = Runnable { completeWakeRecovery() }
+    private val wakeRenderTimeout = object : Runnable {
+        override fun run() {
+            if (!wakeRecoveryPending || !isPrimaryFullscreen()) return
+            if (wakeRecoveryAttempts == 0) {
+                wakeRecoveryAttempts++
+                webView.reload()
+                wakeRecoveryHandler.postDelayed(this, WAKE_RENDER_TIMEOUT_MS)
+            } else {
+                getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                    .putBoolean(WAKE_RECOVERY_ON_START, true)
+                    .apply()
+                wakeRecoveryPending = false
+                recreate()
+            }
+        }
+    }
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
     private var floatingReturnButton: View? = null
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
+    private val restoreAmbientAfterWake = Runnable { restoreAmbientState() }
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == Intent.ACTION_SCREEN_ON && activityStarted && sceneActive) {
-                recoverVisibleWebView()
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    if (!isPrimaryFullscreen()) return
+                    screenWakePending = isWebReady
+                    getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+                        .putBoolean(WAKE_RECOVERY_ON_START, screenWakePending)
+                        .apply()
+                    wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
+                    wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
+                    wakeRecoveryPending = false
+                    setSceneActive(false)
+                    if (::webView.isInitialized) webView.onPause()
+                }
+                Intent.ACTION_SCREEN_ON -> {
+                    if (isPrimaryFullscreen() && screenWakePending) {
+                        beginWakeRecovery()
+                    } else if (activityStarted && sceneActive) {
+                        recoverVisibleWebView()
+                    }
+                    scheduleAmbientRestore()
+                }
             }
         }
     }
@@ -227,6 +273,150 @@ class MainActivity : ComponentActivity() {
             reconnectSavedAmbientDevice()
             bleMainHandler.postDelayed(this, BLE_RETRY_INTERVAL_MS)
         }
+    }
+
+    private fun isPrimaryFullscreen(): Boolean {
+        val onDefaultDisplay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display?.displayId == Display.DEFAULT_DISPLAY
+        } else {
+            true
+        }
+        return onDefaultDisplay && !isInMultiWindowMode &&
+            ::appLayout.isInitialized && windowWidthFraction(appLayout.width) > .85f
+    }
+
+    private fun beginWakeRecovery() {
+        if (!isPrimaryFullscreen() || isFinishing || isDestroyed) return
+        if (!isWebReady) {
+            screenWakePending = true
+            return
+        }
+        screenWakePending = false
+        wakeRecoveryPending = true
+        wakeRecoveryAttempts = 0
+        wakeRecoveryStartedAt = SystemClock.elapsedRealtime()
+        wakeRecoveryFrameReceived = false
+        showWakeSplash()
+        setSceneActive(true)
+        webView.onResume()
+        webView.evaluateJavascript(
+            "window.__aeroWakeRecoveryPending = true; window.dispatchEvent(new Event('aerodrive:screen-wake'));",
+            null
+        )
+        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
+        wakeRecoveryHandler.postDelayed(wakeRenderTimeout, WAKE_RENDER_TIMEOUT_MS)
+    }
+
+    private fun scheduleAmbientRestore() {
+        ambientRestoreRetries = 0
+        bleMainHandler.removeCallbacks(restoreAmbientAfterWake)
+        bleMainHandler.postDelayed(restoreAmbientAfterWake, AMBIENT_RESTORE_DELAY_MS)
+    }
+
+    private fun restoreAmbientState() {
+        if (activeGatt == null || !ambientNotificationsReady) return
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        if (preferences.getBoolean(AMBIENT_WARNING_RESTORE, false)) {
+            restoreAmbientAfterWarning()
+            return
+        }
+        if (ambientWarningRunning || ambientWarningRestoring) return
+        val generation = ambientControllerGeneration
+        if (generation == null) {
+            if (ambientRestoreRetries < AMBIENT_RESTORE_MAX_RETRIES) {
+                if (ambientRestoreRetries == 0) {
+                    ambientNotificationBuffer.clear()
+                    enqueueAmbientCommand("0A01")
+                }
+                ambientRestoreRetries++
+                bleMainHandler.postDelayed(restoreAmbientAfterWake, AMBIENT_RESTORE_RETRY_MS)
+            }
+            return
+        }
+        val selectedZone = preferences.getInt(AMBIENT_SELECTED_ZONE, 0).coerceIn(0, 1)
+        val fallbackColor = preferences.getInt(SELECTED_BLE_COLOR, Color.WHITE)
+        val color1 = preferences.getInt(AMBIENT_ZONE1_COLOR, fallbackColor)
+        val color2 = preferences.getInt(AMBIENT_ZONE2_COLOR, fallbackColor)
+        val savedPower = preferences.getBoolean(AMBIENT_PREVIEW_POWER, true)
+        enqueueAmbientCommand(if (savedPower) "0701" else "0700")
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, 0))
+        enqueueAmbientColor(color1, "10")
+        enqueueAmbientColor(color2, "09")
+        if (preferences.getBoolean(AMBIENT_AUTO_BRIGHTNESS, true)) {
+            lastAutoBrightnessPeriod = null
+            sendAmbientBrightness(defaultAmbientBrightness())
+        } else {
+            val defaultLevel = preferences.getInt(AMBIENT_BRIGHTNESS, defaultAmbientBrightness())
+            sendAmbientZoneBrightness(
+                preferences.getInt(AMBIENT_ZONE1_LEVEL, defaultLevel),
+                0,
+                false
+            )
+            sendAmbientZoneBrightness(
+                preferences.getInt(AMBIENT_ZONE2_LEVEL, defaultLevel),
+                1,
+                false
+            )
+        }
+        if (preferences.getBoolean(AMBIENT_BREATHING, false)) {
+            enqueueAmbientCommand(
+                AmbientControllerStatus.modeCommand(
+                    generation,
+                    AmbientControllerStatus.breathingMode(generation)
+                )
+            )
+        }
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putInt(SELECTED_BLE_COLOR, if (selectedZone == 0) color1 else color2)
+            .apply()
+        dispatchAmbientWallpaper()
+    }
+
+    private fun finishWakeRecovery() {
+        if (!wakeRecoveryPending) return
+        wakeRecoveryFrameReceived = true
+        val remainingSplashTime = WAKE_SPLASH_MINIMUM_MS -
+            (SystemClock.elapsedRealtime() - wakeRecoveryStartedAt)
+        if (remainingSplashTime > 0) {
+            wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
+            wakeRecoveryHandler.postDelayed(finishWakeSplashAfterMinimum, remainingSplashTime)
+            return
+        }
+        completeWakeRecovery()
+    }
+
+    private fun completeWakeRecovery() {
+        if (!wakeRecoveryPending || !wakeRecoveryFrameReceived) return
+        wakeRecoveryPending = false
+        screenWakePending = false
+        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
+        wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit()
+            .putBoolean(WAKE_RECOVERY_ON_START, false)
+            .apply()
+        webView.evaluateJavascript("window.__aeroWakeRecoveryPending = false;", null)
+        val splash = wakeSplashView ?: return
+        wakeSplashView = null
+        appLayout.removeView(splash)
+    }
+
+    private fun showWakeSplash() {
+        if (wakeSplashView != null || !::appLayout.isInitialized) return
+        val density = resources.displayMetrics.density
+        val splash = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+            addView(
+                ImageView(this@MainActivity).apply {
+                    setImageResource(R.mipmap.ic_launcher)
+                    contentDescription = "SEAT"
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                },
+                FrameLayout.LayoutParams((144 * density).toInt(), (144 * density).toInt(), Gravity.CENTER)
+            )
+        }
+        wakeSplashView = splash
+        appLayout.addView(splash, FrameLayout.LayoutParams(-1, -1))
     }
 
     private val ambientServiceUuid = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb")
@@ -483,12 +673,19 @@ class MainActivity : ComponentActivity() {
                 showAmbientLightControls()
             }
             maybeStartAmbientWarning()
+            scheduleAmbientRestore()
         }
     }
 
     inner class NativeJsBridge {
         @JavascriptInterface
         fun isNativeApk(): Boolean = true
+
+        @JavascriptInterface
+        fun onRendererFrame() {
+            if (!wakeRecoveryPending || !isPrimaryFullscreen()) return
+            runOnUiThread { finishWakeRecovery() }
+        }
 
         @JavascriptInterface
         fun isFytBound(): Boolean = canbusManager.isSyuBound
@@ -619,6 +816,8 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        screenWakePending = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+            .getBoolean(WAKE_RECOVERY_ON_START, false)
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestLocationPermissionsIfNeeded()
@@ -696,6 +895,7 @@ class MainActivity : ComponentActivity() {
                     dispatchWindowMode()
                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
                     dispatchAmbientWallpaper()
+                    if (screenWakePending && isPrimaryFullscreen()) beginWakeRecovery()
                 }
             }
 
@@ -759,7 +959,11 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
-        registerReceiver(screenWakeReceiver, IntentFilter(Intent.ACTION_SCREEN_ON))
+        if (screenWakePending) showWakeSplash()
+        registerReceiver(screenWakeReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
         applyImmersiveFullscreen()
         canbusManager.start()
         webView.loadUrl("https://aerodrive.local/index.html?v=${BuildConfig.VERSION_CODE}")
@@ -784,12 +988,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         setSceneActive(true)
         bleMainHandler.removeCallbacks(ambientSchedule)
+        bleMainHandler.removeCallbacks(restoreAmbientAfterWake)
         bleMainHandler.post(ambientSchedule)
         bleMainHandler.removeCallbacks(retryAmbientConnection)
         bleMainHandler.post(retryAmbientConnection)
         removeFloatingReturnButton()
         applyImmersiveFullscreen()
-        recoverVisibleWebView()
+        if (screenWakePending && isPrimaryFullscreen()) beginWakeRecovery() else recoverVisibleWebView()
+        scheduleAmbientRestore()
         if (isWebReady) {
             dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
         }
@@ -867,6 +1073,11 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         virtualDisplayTest?.close()
         virtualDisplayTest = null
+        wakeRecoveryPending = false
+        wakeRecoveryHandler.removeCallbacks(wakeRenderTimeout)
+        wakeRecoveryHandler.removeCallbacks(finishWakeSplashAfterMinimum)
+        wakeSplashView?.let(appLayout::removeView)
+        wakeSplashView = null
         unregisterReceiver(screenWakeReceiver)
         closeAmbientControls(animate = false)
         bleMainHandler.removeCallbacks(ambientPreviewRefresh)
@@ -2361,6 +2572,12 @@ class MainActivity : ComponentActivity() {
         const val BLE_SCAN_DURATION_MS = 12_000L
         const val BLE_RETRY_INTERVAL_MS = 10_000L
         const val BLE_CONNECT_TIMEOUT_MS = 20_000L
+        const val WAKE_RENDER_TIMEOUT_MS = 8_000L
+        const val WAKE_SPLASH_MINIMUM_MS = 2_000L
+        const val AMBIENT_RESTORE_DELAY_MS = 1_500L
+        const val AMBIENT_RESTORE_RETRY_MS = 1_000L
+        const val AMBIENT_RESTORE_MAX_RETRIES = 6
+        const val WAKE_RECOVERY_ON_START = "wake_recovery_on_start"
     }
 
     private fun guessMimeType(path: String): String {

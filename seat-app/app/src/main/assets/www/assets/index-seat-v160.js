@@ -53620,9 +53620,16 @@ function createIbizaTriangleGeometry(source) {
 	geometry.setIndex(triangles);
 	return geometry;
 }
-// Four round soft lights on the lens cups inside each rear triangle, in the LED mesh's own units.
+// Eight round brake LEDs fill each rear triangle, in the LED mesh's own units.
 function createIbizaRearLensGeometry() {
-	const centers = [[180, 63.63, 86.91], [178.23, 65.29, 86.8], [176.35, 66.95, 86.69], [174.8, 68.72, 86.47]];
+	const centers = Array.from({ length: 8 }, (_, index) => {
+		const t = index / 7;
+		return [
+			180 + (174.8 - 180) * t,
+			63.63 + (68.72 - 63.63) * t,
+			86.91 + (86.47 - 86.91) * t
+		];
+	});
 	const positions = [];
 	const colors = [];
 	const indices = [];
@@ -54712,6 +54719,10 @@ function createCarMaintenanceAlertController(wrapper) {
 	const doorPartMaterials = { fl: [], fr: [], rl: [], rr: [], hood: [], trunk: [] };
 	const doorHighlightColor = new Color(0xfacc15);
 	const doorHighlightEmissive = new Color(0x854d0e);
+	const alertAccentColor = new Color(0xfacc15);
+	const alertAccentEmissive = new Color(0x854d0e);
+	const defaultDoorHighlightColor = new Color(0xfacc15);
+	const defaultDoorHighlightEmissive = new Color(0x854d0e);
 	const getDoorKey = (mesh) => {
 		const names = [];
 		let node = mesh;
@@ -54803,7 +54814,11 @@ function createCarMaintenanceAlertController(wrapper) {
 		wrapper.updateMatrixWorld(true);
 	};
 	return {
-		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}) {
+		update(lowFuelAlert, serviceAlert, elapsedTimeSeconds, doors = {}, accent = "#facc15", isDayMode = false) {
+			alertAccentColor.set(accent);
+			alertAccentEmissive.copy(alertAccentColor).multiplyScalar(.35);
+			doorHighlightColor.copy(isDayMode ? alertAccentColor : defaultDoorHighlightColor);
+			doorHighlightEmissive.copy(isDayMode ? alertAccentEmissive : defaultDoorHighlightEmissive);
 			const anyDoorOpen = hasOpenDoor(doors);
 			const hoodOpen = Boolean(doors.hood);
 			const hasActiveAlert = lowFuelAlert || serviceAlert;
@@ -54820,6 +54835,10 @@ function createCarMaintenanceAlertController(wrapper) {
 			};
 			if (fuelCoverGroup) {
 				fuelCoverGroup.visible = lowFuelAlert;
+				for (const alert of fuelAlertMaterials) {
+					alert.material.color.copy(isDayMode ? alertAccentColor : alert.origColor);
+					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : alert.origEmissive);
+				}
 				pulseAlertMaterials(fuelAlertMaterials, lowFuelAlert);
 			}
 			if (engineHoodGroup) {
@@ -54827,8 +54846,8 @@ function createCarMaintenanceAlertController(wrapper) {
 				const useHoodColors = hoodOpen && !serviceAlert;
 				engineHoodGroup.visible = showEngine;
 				for (const alert of engineAlertMaterials) {
-					alert.material.color.copy(useHoodColors ? alert.hoodColor : alert.origColor);
-					alert.material.emissive.copy(useHoodColors ? alert.hoodEmissive : alert.origEmissive);
+					alert.material.color.copy(isDayMode ? alertAccentColor : useHoodColors ? alert.hoodColor : alert.origColor);
+					alert.material.emissive.copy(isDayMode ? alertAccentEmissive : useHoodColors ? alert.hoodEmissive : alert.origEmissive);
 				}
 				pulseAlertMaterials(engineAlertMaterials, showEngine);
 			}
@@ -55467,6 +55486,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	const speedRef = (0, import_react.useRef)(initialSpeed);
 	const speedUnitRef = (0, import_react.useRef)(speedUnit);
 	const isDayModeRef = (0, import_react.useRef)(isDayMode);
+	const alertAccentRef = (0, import_react.useRef)(customColorHex || currentTheme?.accentTextColor || "#facc15");
+	const lastNativeFrameHeartbeatRef = (0, import_react.useRef)(0);
 	const lowFuelAlertRef = (0, import_react.useRef)(lowFuelAlert);
 	const serviceAlertRef = (0, import_react.useRef)(serviceAlert);
 	const doorStatesRef = (0, import_react.useRef)(doorStates);
@@ -55481,6 +55502,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 	headingRef.current = heading;
 	speedUnitRef.current = speedUnit;
 	isDayModeRef.current = isDayMode;
+	alertAccentRef.current = customColorHex || currentTheme?.accentTextColor || "#facc15";
 	lowFuelAlertRef.current = lowFuelAlert;
 	serviceAlertRef.current = serviceAlert;
 	doorStatesRef.current = doorStates;
@@ -55775,7 +55797,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					if (carLightsControllerRef.current.update(curSpeedKmh, isDayModeRef.current, isBraking, delta, lowFuelAlertRef.current || serviceAlertRef.current || hasOpenDoor(doorStatesRef.current), currentTime / 1e3) || isBraking) hasActiveAnimation = true;
 				}
 				if (carMaintenanceControllerRef.current) {
-					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES)) hasActiveAnimation = true;
+					if (carMaintenanceControllerRef.current.update(lowFuelAlertRef.current, serviceAlertRef.current, currentTime / 1e3, doorStatesRef.current || EMPTY_DOOR_STATES, alertAccentRef.current, isDayModeRef.current)) hasActiveAnimation = true;
 				}
 				if (appModeRef.current === "road") {
 					let steerAngleRad = 0;
@@ -55830,6 +55852,10 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				controls.update();
 			}
 			renderer.render(scene, camera);
+			if (currentTime - lastNativeFrameHeartbeatRef.current >= 500) {
+				lastNativeFrameHeartbeatRef.current = currentTime;
+				window.AeroDriveNative?.onRendererFrame?.();
+			}
 			if (!isSuspendedRef.current && hasActiveAnimation) animationFrameId = requestAnimationFrame(animate);
 			else {
 				animationFrameId = 0;
@@ -55927,7 +55953,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		const curSpeedKmh = speedUnit === "mph" ? speedRef.current * 1.60934 : speedRef.current;
 		const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
 		if (carLightsControllerRef.current) carLightsControllerRef.current.update(curSpeedKmh, isDayMode, nowMs < brakeHoldUntilRef.current, .05, lowFuelAlert || serviceAlert || hasOpenDoor(doorStatesRef.current), nowMs / 1e3);
-		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {});
+		if (carMaintenanceControllerRef.current) carMaintenanceControllerRef.current.update(lowFuelAlert, serviceAlert, nowMs / 1e3, doorStatesRef.current || {}, alertAccentRef.current, isDayMode);
 		wakeRenderLoopRef.current?.();
 	}, [
 		autoRotate,
@@ -55937,6 +55963,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		rotationSpeed,
 		rotationDirection,
 		isDayMode,
+		currentTheme,
+		customColorHex,
 		lowFuelAlert,
 		serviceAlert,
 		doorStates
@@ -57315,6 +57343,8 @@ function nextHudClockTime(previous, now, showSeconds) {
 }
 var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds = true, gpsSpeed, gpsAvailable, speedUnit, heading, cardinal, onToggleSpeedUnit, showSpeedometer = true, onToggleSettings, isDayMode = false, onToggleDayMode, appMode = "showroom", onToggleAppMode, infoOpen = false, sportActive = false, onToggleInfo, weather, onToggleTempUnit, quickViews, volumeSound, onVolumeCommand, fuelHud, alerts }) => {
 	const [currentTime, setCurrentTime] = (0, import_react.useState)(() => /* @__PURE__ */ new Date());
+	const [shortcutTarget, setShortcutTarget] = (0, import_react.useState)(null);
+	const viewsWithTarget = quickViews && (0, import_react.isValidElement)(quickViews) ? (0, import_react.cloneElement)(quickViews, { shortcutTarget }) : quickViews;
 	(0, import_react.useEffect)(() => {
 		const refreshClock = () => {
 			if (!document.hidden && !document.body.classList.contains("render-suspended")) {
@@ -57444,11 +57474,17 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 		}),
 		alerts]
 		}),
-		fuelHud,
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `hud-controls-shell hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"}`,
+			children: [
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: `hud-shortcut-row${fuelHud ? "" : " hud-shortcut-row-hidden"}`,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: setShortcutTarget, className: "hud-shortcuts-target" }), fuelHud]
+		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: `hud-dock ${volumeSound ? "hud-dock-volume" : ""} hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} pointer-events-auto absolute z-30 flex items-center justify-center select-none font-bold`,
 			children: [
-			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : quickViews,
+			volumeSound ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MuteButton, { sound: volumeSound, onCommand: onVolumeCommand }) : viewsWithTarget,
 			volumeSound && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeButtons, { sound: volumeSound, onCommand: onVolumeCommand }),
 			onToggleAppMode && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "hud-mode-container",
@@ -57476,7 +57512,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				className: "hud-dock-button hud-info-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Car, { className: "w-5 h-5 text-cyan-400 shrink-0 stroke-[2.25]", "aria-hidden": true })
 			}),
-			volumeSound && quickViews,
+			volumeSound && viewsWithTarget,
 			onToggleSettings && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
 				onClick: (e) => {
@@ -57488,6 +57524,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				"aria-label": "Open settings",
 				className: "hud-dock-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
+			})]
 			})
 			]
 		})
@@ -58368,7 +58405,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, compact = false, children }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, compact = false, docked = false, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58392,10 +58429,11 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		...(initialTop ? { top: initialTop } : { bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))" })
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-		type: "button", title: `${label} (drag to move)`, "aria-label": label,
-		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${compact ? " hud-floating-shortcut-compact" : ""}`,
-		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
+		type: "button", title: docked ? label : `${label} (drag to move)`, "aria-label": label,
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${compact ? " hud-floating-shortcut-compact" : ""}${docked ? ` hud-shortcut-docked hud-shortcut-${side}` : ""}`,
+		style: docked ? void 0 : { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
+			if (docked) return;
 			if (event.button !== 0) return;
 			event.stopPropagation();
 			const rect = event.currentTarget.getBoundingClientRect();
@@ -58480,7 +58518,7 @@ function CarViewIcon({ view }) {
 		children: paths[view].map((d, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d }, index))
 	});
 }
-var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false }) => {
+var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoRotate, onToggleAutoRotate, currentTheme, customColorHex, isDayMode = false, isControlsVisible = false, onReturnHome, onStorageError, onMenuStateChange, loading = false, shortcutTarget }) => {
 	const [isBarOpen, setIsBarOpen] = (0, import_react.useState)(false);
 	const [fullScreen, setFullScreen] = (0, import_react.useState)(() => window.__aeroFullScreen ?? null);
 	(0, import_react.useEffect)(() => {
@@ -58552,10 +58590,10 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCw, { className: "w-5 h-5", "aria-hidden": true })
 				})]
 			}),
-		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
+		shortcutsReady && !isBarOpen && !isControlsVisible && typeof window !== "undefined" && window.AeroDriveNative && (fullScreen !== false || shortcutTarget) && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					storageKey: "seat_ambient_widget_position", label: "Connect to ambient light controller", name: "Ambient Light", side: "right", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError, docked: fullScreen === false,
 					onActivate: () => window.AeroDriveNative.startBleDiscovery(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 						xmlns: "http://www.w3.org/2000/svg",
@@ -58574,7 +58612,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_return_widget_position", label: fullScreen === null ? "Screen size unavailable" : fullScreen ? "Open AB Launcher" : "Open SEAT full screen", name: fullScreen === null ? "SEAT" : fullScreen ? "CarPlay" : "SEAT", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+						storageKey: "seat_return_widget_position", label: fullScreen === null ? "Screen size unavailable" : fullScreen ? "Open AB Launcher" : "Open SEAT full screen", name: fullScreen === null ? "SEAT" : fullScreen ? "CarPlay" : "SEAT", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError, docked: fullScreen === false,
 						onActivate: onReturnHome,
 						children: fullScreen === false ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 							src: "/assets/seat-logo.svg", alt: "", width: 24, height: 24, "aria-hidden": true
@@ -58601,7 +58639,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				})
 			]
-		}), document.body)
+		}), fullScreen === false ? shortcutTarget : document.body)
 		]
 	});
 });
@@ -59518,7 +59556,16 @@ function sportGaugeAngleKmh(speed) {
 var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert }) => {
 	const rangeFraction = sportRangeFraction(rangeKm);
 	const fuelWarning = fuelAlert && rangeFraction !== null && rangeKm < 80;
-	const segmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
+	const baseSegmentBoxes = [[990, 936, 37, 35], [1011, 904, 45, 45], [1035, 868, 50, 49], [1057, 829, 53, 50], [1076, 788, 54, 50], [1089, 745, 59, 50]];
+	const segmentBoxes = Array.from({ length: 8 }, (_, index) => {
+		const position = index * (baseSegmentBoxes.length - 1) / 7;
+		const lower = Math.floor(position);
+		const upper = Math.min(baseSegmentBoxes.length - 1, lower + 1);
+		const fraction = position - lower;
+		return baseSegmentBoxes[lower].map((value, coordinate) =>
+			value + (baseSegmentBoxes[upper][coordinate] - value) * fraction
+		);
+	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: ["face", "fuel"].map((part) =>
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("mask", { id: `sport-gauge-${part}-accent`, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 1236, height: 1272, children:
@@ -59537,7 +59584,7 @@ var SportGaugeFace = import_react.memo(({ rangeKm, isDayMode, accent, fuelAlert 
 				...segmentBoxes.map(([x, y, width, height], index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
 					x, y, width, height, viewBox: `${x} ${y} ${width} ${height}`, overflow: "hidden",
 					className: "sport-gauge-fuel-segment",
-					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 6 - index)) },
+					style: { opacity: Math.max(0, Math.min(1, (rangeFraction ?? 0) * 8 - index)) },
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("image", { href: "/assets/sport-gauge-fuel.png", width: 1236, height: 1272, className: "sport-gauge-fuel-art" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { width: 1236, height: 1272, fill: isDayMode ? "#111111" : accent, mask: "url(#sport-gauge-fuel-accent)" })
@@ -59589,7 +59636,7 @@ var SportGauge = import_react.memo(({ value, unit, rangeKm, isDayMode = false, a
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: value == null ? "--" : Math.round(value) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: unit })
 			] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Remaining range in km; segments are estimated relative to 640 km, not a fuel-level reading", children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "sport-range", "aria-label": rangeFraction == null ? "Range unavailable" : `Range ${Math.round(rangeKm)} kilometres`, title: "Eight range segments are estimated relative to 640 km, not a direct fuel-level reading", children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", disabled: !lowFuel, onClick: lowFuel ? onDismissFuel : void 0, "aria-label": lowFuel ? fuelAlert ? "Clear fuel warning" : "Restore fuel warning" : "Fuel range", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Fuel, { "aria-hidden": "true" }) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rangeFraction == null ? "--" : `${Math.round(rangeKm)} KM` })
 			] }),
