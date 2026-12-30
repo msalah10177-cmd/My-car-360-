@@ -256,20 +256,24 @@ const effectStart = source.indexOf("\t(0, import_react.useEffect)(() => {\n\t\tc
 const effectEnd = source.indexOf("\n\t(0, import_react.useEffect)(() => {", effectStart + 10);
 assert(effectStart >= 0 && effectEnd > effectStart);
 let wakes = 0;
+const maintenanceUpdates = [];
 const updateContext = {
   import_react: { useEffect: effect => effect() },
   speedRef: ref(30), speedUnit: "kmh", prevSpeedKmhRef: ref(30),
   performance: { now: () => 100 }, brakeHoldUntilRef: ref(0),
-  carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref(null),
+  carLightsControllerRef: ref(null), carMaintenanceControllerRef: ref({ update(...args) { maintenanceUpdates.push(args); } }),
+  alertAccentRef: ref("#2266ff"),
   doorStatesRef: ref({}), lowFuelAlert: false, serviceAlert: false,
   autoRotate: false, appMode: "showroom", heading: 0, rotationSpeed: 0,
-  rotationDirection: 1, isDayMode: false, doorStates: {},
+  rotationDirection: 1, isDayMode: true, currentTheme: {}, customColorHex: "#2266ff", doorStates: {},
   wakeRenderLoopRef: ref(() => { wakes++; }),
   rendererRef: ref({ render() { throw new Error("speed update rendered outside the frame loop"); } })
 };
 vm.createContext(updateContext);
 vm.runInContext(source.slice(effectStart, effectEnd), updateContext);
 assert.strictEqual(wakes, 1, "speed updates request a frame instead of rendering a duplicate");
+assert.strictEqual(maintenanceUpdates[0][4], "#2266ff");
+assert.strictEqual(maintenanceUpdates[0][5], true);
 
 const effectsStart = source.indexOf('\t(0, import_react.useEffect)(() => {\n\t\tif (rendererRef.current) {\n\t\t\tconst targetPR');
 const effectsEnd = source.indexOf('\n\t(0, import_react.useEffect)(() => {\n\t\tif (!cameraRef.current || !controlsRef.current)', effectsStart);

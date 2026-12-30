@@ -40,14 +40,14 @@ function render(fullScreen) {
   hook = 0;
   context.window.__aeroFullScreen = fullScreen;
   const bar = context.QuickViewBar({
-    currentTheme: {}, onReturnHome: () => activated++, onMenuStateChange() {}
+    currentTheme: {}, onReturnHome: () => activated++, onMenuStateChange() {}, shortcutTarget: {}
   });
   return bar.props.children[2].props.children[1];
 }
 function renderQuick(fullScreen) {
   hook = 0;
   context.window.__aeroFullScreen = fullScreen;
-  return context.QuickViewBar({ currentTheme: {}, onReturnHome() {}, onMenuStateChange() {} }).props.children[2].props.children[2];
+  return context.QuickViewBar({ currentTheme: {}, onReturnHome() {}, onMenuStateChange() {}, shortcutTarget: {} }).props.children[2].props.children[2];
 }
 const quick = renderQuick(false);
 assert.strictEqual(quick.props.label, "Quick ambient colors");
@@ -65,12 +65,14 @@ assert.strictEqual(shortcut.props.name, "SEAT");
 assert.strictEqual(shortcut.props.label, "Open SEAT full screen");
 assert.strictEqual(shortcut.props.children.type, "img");
 assert.strictEqual(shortcut.props.children.props.src, "/assets/seat-logo.svg");
+assert.strictEqual(shortcut.props.docked, true, "split shortcut belongs to the shared panel");
 hook = 0;
 const button = context.FloatingShortcut(shortcut.props);
 button.props.onClick({ stopPropagation() {} });
 assert.strictEqual(activated, 1, "one tap activates the shortcut");
 shortcut = render(true);
 assert.strictEqual(shortcut.props.name, "CarPlay");
+assert.strictEqual(shortcut.props.docked, false, "full-screen shortcut remains draggable");
 assert.strictEqual(shortcut.props.label, "Open AB Launcher");
 assert.strictEqual(shortcut.props.children.type, "svg", "full screen retains the CarPlay icon");
 assert.strictEqual(render(null).props.label, "Screen size unavailable");
