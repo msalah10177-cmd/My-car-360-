@@ -24,7 +24,7 @@ const context = {
   },
   window: { AeroDriveNative: {}, localStorage: { getItem: () => null } },
   document: { body: {} },
-  require_react_dom: () => ({ createPortal: element => element }),
+  require_react_dom: () => ({ createPortal: (element, target) => { if (element?.props?.label === "Quick ambient colors") assert.strictEqual(target, context.document.body, "floating shortcut must escape the hidden fuel row"); return element; } }),
   Eye: "eye",
   RotateCw: "rotate",
   getHudGlassTint: () => "",
@@ -59,6 +59,7 @@ assert.strictEqual(renderQuick(null), false, "quick lamp is hidden while window 
 const quickMenu = activity.slice(activity.indexOf("private fun showAmbientQuickColorsMenu()"), activity.indexOf("private fun showAmbientLightControls()"));
 assert(quickMenu.includes("isOutsideTouchable = true") && quickMenu.includes("menu.dismiss()"), "menu closes on outside tap or selection");
 assert(quickMenu.includes("ambientWriteCharacteristic == null || !ambientNotificationsReady") && quickMenu.includes("ambientModeReady()"), "color commands require a connected and ready controller");
+assert(quickMenu.includes("handleBleShortcut()"), "disconnected floating shortcut starts connection instead of doing nothing");
 assert(quickMenu.includes("AMBIENT_SELECTED_ZONE") && quickMenu.includes("AMBIENT_MATCH_ZONES") && quickMenu.includes("sendAmbientColor(color, zone,"), "quick colors respect the normal zone settings and command path");
 let shortcut = render(false);
 assert.strictEqual(shortcut.props.name, "SEAT");

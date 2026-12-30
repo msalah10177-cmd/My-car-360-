@@ -61,6 +61,13 @@ assert(warningStart.includes("status.withColors(") &&
 assert(warningStart.indexOf('enqueueAmbientCommand("0700")') < warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))"));
 assert(warningStart.indexOf("enqueueAmbientColor(Color.rgb(255, 96, 0))") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
 assert(warningStart.indexOf("if (status.generation == 0) 2 else 3") < warningStart.indexOf('enqueueAmbientCommand("0701")'));
-const warningStop = activity.slice(activity.indexOf("private fun stopAmbientWarning()"), activity.indexOf("private fun updateAmbientWarningPreview("));
-assert(warningStop.includes("ambientWarningGate.rearm()"), "interrupted active warnings can resume after restoration");
+const warningStop = activity.slice(activity.indexOf("private fun stopAmbientWarning("), activity.indexOf("private fun updateAmbientWarningPreview("));
+assert(warningStop.includes("if (rearm) ambientWarningGate.rearm()"), "interrupted warnings rearm, completed panel warnings stay handled");
+assert(tick.includes("AmbientWarningGate.panelPulseCount()") && tick.includes("stopAmbientWarning(rearm = false)") &&
+  tick.includes("!ambientCommandWritePending && ambientCommandQueue.isEmpty()"), "panel pulses complete once and wait for each BLE write");
+assert(activity.includes("if (ambientWarningRunning) startAmbientPanelPulse()") &&
+  warningStart.includes("ambientPanelPulseIndex = 0"), "opening controls or starting an alarm there uses the limited pulse");
+const panelClose = activity.slice(activity.indexOf("private fun closeAmbientControls("), activity.indexOf("private fun updateAmbientDiagnostic("));
+assert(panelClose.includes("ambientWarningGate.rearm()") && panelClose.includes("maybeStartAmbientWarning()"),
+  "returning home rearms persistent alarms");
 console.log("Ambient warning source checks passed");

@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
         setSceneActive(false)
         webView.onPause()
         window.decorView.visibility = View.INVISIBLE
-        wakeHandler.postDelayed(restoreSurfaceAfterWake, WAKE_SURFACE_GAP_MS)
+        scheduleWakeSurfaceRestore()
     }
     private val restoreSurfaceAfterWake: Runnable = Runnable {
         window.decorView.visibility = View.VISIBLE
@@ -140,13 +140,13 @@ class MainActivity : ComponentActivity() {
         if (activityStarted) {
             setSceneActive(true)
             recoverVisibleWebView()
-            wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
+            scheduleWakeProbe()
         }
     }
     private val probeWakeFrame = Runnable {
         wakeFramePending = true
         webView.evaluateJavascript("requestAnimationFrame(() => window.AeroDriveNative.onRendererFrame());", null)
-        wakeHandler.postDelayed(checkWakeFrame, WAKE_FRAME_TIMEOUT_MS)
+        scheduleWakeCheck()
     }
     // Reload, then recreate, at most once each per wake so recovery can never loop.
     private val checkWakeFrame: Runnable = Runnable {
@@ -164,7 +164,17 @@ class MainActivity : ComponentActivity() {
         wakeFramePending = false
         wakeHandler.removeCallbacks(probeWakeFrame)
         wakeHandler.removeCallbacks(checkWakeFrame)
+        wakeHandler.removeCallbacks(dropSurfaceAfterWake)
+        wakeHandler.removeCallbacks(restoreSurfaceAfterWake)
+        if (window.decorView.visibility != View.VISIBLE) {
+            window.decorView.visibility = View.VISIBLE
+            if (::webView.isInitialized) webView.onResume()
+        }
     }
+
+    private fun scheduleWakeSurfaceRestore() = wakeHandler.postDelayed(restoreSurfaceAfterWake, WAKE_SURFACE_GAP_MS)
+    private fun scheduleWakeProbe() = wakeHandler.postDelayed(probeWakeFrame, WAKE_PROBE_DELAY_MS)
+    private fun scheduleWakeCheck() = wakeHandler.postDelayed(checkWakeFrame, WAKE_FRAME_TIMEOUT_MS)
 
     @Suppress("DEPRECATION")
     private fun recoverFromWake() {
@@ -280,6 +290,7 @@ class MainActivity : ComponentActivity() {
     private var ambientCommandWritePending = false
     private val ambientWarningGate = AmbientWarningGate()
     private var ambientWarningRunning = false
+    private var ambientPanelPulseIndex = -1
     private var ambientWarningRestoring = false
     private var ambientRestoreVerifying = false
     private var ambientControllerGeneration: Int? = null
@@ -341,6 +352,14 @@ class MainActivity : ComponentActivity() {
                 activeGatt == null || !ambientNotificationsReady) {
                 stopAmbientWarning()
                 return
+            }
+            if (ambientPanelPulseIndex >= 0 && !ambientCommandWritePending && ambientCommandQueue.isEmpty()) {
+                if (ambientPanelPulseIndex == AmbientWarningGate.panelPulseCount()) {
+                    stopAmbientWarning(rearm = false)
+                    return
+                }
+                val level = AmbientWarningGate.panelPulseLevel(ambientPanelPulseIndex++)
+                enqueueAmbientCommand("0200%02X".format(Locale.ROOT, level))
             }
             bleMainHandler.postDelayed(this, 400L)
         }
@@ -940,6 +959,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         ambientQuickMenu?.dismiss()
         activityStarted = false
+        cancelWakeCheck()
         setSceneActive(false)
         super.onStop()
     }
@@ -1068,13 +1088,17 @@ class MainActivity : ComponentActivity() {
             showAmbientLightControls()
         } else if (activeGatt != null) {
             openAmbientControlsWhenReady = true
+            Toast.makeText(this, "Connecting to ambient lights…", Toast.LENGTH_SHORT).show()
         } else {
             val savedAddress = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
                 .getString(SELECTED_BLE_ADDRESS, null)
             if (savedAddress == null) {
                 requestBleDiscovery()
+            } else if (getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true) {
+                Toast.makeText(this, "Turn on Bluetooth to connect the ambient lights", Toast.LENGTH_LONG).show()
             } else {
                 openAmbientControlsWhenReady = true
+                Toast.makeText(this, "Connecting to ambient lights…", Toast.LENGTH_SHORT).show()
                 reconnectSavedAmbientDevice()
             }
         }
@@ -1082,6 +1106,10 @@ class MainActivity : ComponentActivity() {
 
     private fun showAmbientQuickColorsMenu() {
         if (isFinishing || isDestroyed || isFullScreenWindow() != false || ambientPanel != null) return
+        if (ambientWriteCharacteristic == null || !ambientNotificationsReady) {
+            handleBleShortcut()
+            return
+        }
         ambientQuickMenu?.dismiss()
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
@@ -1590,6 +1618,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         ambientPanel = root
+        if (ambientWarningRunning) startAmbientPanelPulse()
         bleMainHandler.post(ambientPreviewRefresh)
         ambientPanelCleanup = {
             bleMainHandler.removeCallbacks(ambientPreviewRefresh)
@@ -1648,6 +1677,9 @@ class MainActivity : ComponentActivity() {
             appLayout.removeView(panel)
             ambientPanel = null
             ambientClosing = false
+            if (ambientWarningRunning && ambientPanelPulseIndex >= 0) stopAmbientWarning()
+            ambientWarningGate.rearm()
+            if (!isFinishing && !isDestroyed) maybeStartAmbientWarning()
         }
         if (animate && !isDestroyed) {
             animateAmbientPanel(0f, finish)
@@ -1879,22 +1911,34 @@ class MainActivity : ComponentActivity() {
         }
         ambientWarningGate.markHandled()
         ambientWarningRunning = true
+        ambientPanelPulseIndex = -1
         updateAmbientWarningPreview(255)
         enqueueAmbientCommand("0700")
         enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, 0))
         enqueueAmbientColor(Color.rgb(255, 96, 0))
-        enqueueAmbientCommand("020005")
-        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
+        if (ambientPanel == null) {
+            enqueueAmbientCommand("020005")
+            enqueueAmbientCommand(AmbientControllerStatus.modeCommand(status.generation, if (status.generation == 0) 2 else 3))
+        } else {
+            ambientPanelPulseIndex = 0
+        }
         enqueueAmbientCommand("0701")
         bleMainHandler.post(ambientWarningTick)
     }
 
-    private fun stopAmbientWarning() {
+    private fun startAmbientPanelPulse() {
+        val generation = ambientControllerGeneration ?: return
+        ambientPanelPulseIndex = 0
+        enqueueAmbientCommand(AmbientControllerStatus.modeCommand(generation, 0))
+    }
+
+    private fun stopAmbientWarning(rearm: Boolean = true) {
         ambientStatusPending = false
         bleMainHandler.removeCallbacks(ambientStatusTimeout)
         if (!ambientWarningRunning) return
         ambientWarningRunning = false
-        ambientWarningGate.rearm()
+        if (rearm) ambientWarningGate.rearm()
+        ambientPanelPulseIndex = -1
         ambientNotificationBuffer.clear()
         updateAmbientWarningPreview(null)
         bleMainHandler.removeCallbacks(ambientWarningTick)

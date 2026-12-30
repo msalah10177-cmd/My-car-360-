@@ -53661,7 +53661,7 @@ function createIbizaRearLensGeometry() {
 			const base = positions.length / 3;
 			positions.push(...center);
 			colors.push(1, 1, 1, 1);
-			for (const [radius, alpha] of [[coreRadius, 1], [.72, 0]]) {
+			for (const [radius, alpha] of [[coreRadius, 1], [.82, 0]]) {
 				for (let s = 0; s < segments; s++) {
 					const angle = s / segments * Math.PI * 2;
 					const across = Math.cos(angle) * radius;
@@ -58424,7 +58424,7 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${compact ? " hud-floating-shortcut-compact" : ""}${docked ? ` hud-shortcut-docked hud-shortcut-${side}` : ""}`,
 		style: docked ? void 0 : { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
-			if (docked) return;
+			if (docked) { suppressClickRef.current = false; return; }
 			if (event.button !== 0) return;
 			event.stopPropagation();
 			const rect = event.currentTarget.getBoundingClientRect();
@@ -58618,7 +58618,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 							]
 					})
 				}),
-				fullScreen === false && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
+				fullScreen === false && (0, require_react_dom().createPortal)(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
 						storageKey: "seat_ambient_quick_colors_position", label: "Quick ambient colors", side: "right", initialTop: "40vh", compact: true, isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: () => window.AeroDriveNative.showAmbientQuickColors(),
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
@@ -58628,7 +58628,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M15 14a6 6 0 1 0-6 0c.6.4 1 1 1 1.8V17h4v-1.2c0-.8.4-1.4 1-1.8Z" })
 							]
 					})
-				})
+				}), document.body)
 			]
 		}), fullScreen === false ? shortcutTarget : document.body)
 		]

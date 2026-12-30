@@ -1,8 +1,10 @@
-# SEAT v1.0.129 (test build)
+# SEAT v1.0.130 (test build)
 
+- Ambient controls: an active warning breathes twice, restores the previous state, and re-arms when returning to the main screen. The physical response depends on the controller and needs head-unit testing.
+- The floating split-screen ambient shortcut stays accessible when the fuel gauge is hidden and opens connection controls if needed.
 - Ibiza rear lights: fewer, separate red circles inside each triangle instead of a solid red shape.
 - Car model door and warning animations flash orange again in day mode, not the wallpaper color. The sport gauge is unchanged.
-- Screen wake: about 1.5 seconds after waking, the app blinks once and rebuilds its drawing surface, like leaving through CarPlay and returning.
+- Screen wake: about 1.5 seconds after waking, the app briefly hides and redraws its window to try to recover a stale display.
 - Removed an extra full-screen GPU layer around the 3D view.
 
 **The wake fix is untested on a head unit.** Installing may require uninstalling the previous app, which erases settings and uploaded models.
