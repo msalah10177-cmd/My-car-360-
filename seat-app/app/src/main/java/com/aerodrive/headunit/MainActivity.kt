@@ -73,16 +73,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Calendar
-import java.util.Collections
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : ComponentActivity() {
 
@@ -102,7 +96,6 @@ class MainActivity : ComponentActivity() {
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
-    @Volatile private var lastFytReverse: Boolean? = null
     private var rearRadar: IntArray? = null
     private var paneBeforeReverse = Pane.HOME
     private var broughtForwardForReverse = false
@@ -112,7 +105,12 @@ class MainActivity : ComponentActivity() {
     private var cameraPanel: CameraPanel? = null
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { if (activePane == Pane.CAMERA && activityStarted) cameraPanel?.start() }
+    ) { granted ->
+        if (granted) startCameraWatch()
+        if (activePane == Pane.CAMERA && activityStarted) cameraPanel?.start()
+    }
+    private val cameraAutoReverse: Boolean
+        get() = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(CAMERA_AUTO_REVERSE, false)
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
@@ -725,8 +723,8 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun openReverseDiagnostic() {
-            runOnUiThread { showReverseDiagnostic() }
+        fun openCameraAutoReverse() {
+            runOnUiThread { showCameraAutoReverse() }
         }
 
         @JavascriptInterface
@@ -752,10 +750,8 @@ class MainActivity : ComponentActivity() {
         canbusManager = FytCanbusManager(
             this,
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
-            { active ->
-                lastFytReverse = active
-                handleReverse(active)
-            },
+            // In camera mode the picture is the only trigger, so FYT cannot fight it.
+            { active -> if (!cameraAutoReverse) handleReverse(active) },
             { values ->
                 rearRadar = values
                 dispatchParking()
@@ -921,6 +917,8 @@ class MainActivity : ComponentActivity() {
         activityStarted = true
         setSceneActive(true)
         cameraPanel?.start()
+        // Posted so the layout has a width before the hidden preview is added.
+        appLayout.post { if (activityStarted) startCameraWatch() }
     }
 
     override fun onResume() {
@@ -2222,132 +2220,6 @@ class MainActivity : ComponentActivity() {
         appWidget = it
     }
 
-    private fun showReverseDiagnostic() {
-        val instructions = "Read-only 20-second test. With Local Reverse switch OFF, " +
-            "secure the stationary vehicle and have a helper start the test. " +
-            "Select reverse, then select park or neutral. Do not drive or use the screen while moving. " +
-            "Photograph the result. The test reads FYT reverse events from the system log; " +
-            "it does not change camera settings."
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Reverse signal test")
-            .setMessage(instructions)
-            .setPositiveButton("Start", null)
-            .setNegativeButton("Close", null)
-            .create()
-        val open = AtomicBoolean(true)
-        dialog.setOnDismissListener { open.set(false) }
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-                dialog.setMessage("Recording for 20 seconds. Keep the vehicle stationary.")
-                Thread {
-                    val changes = mutableListOf<String>()
-                    var previous: String? = null
-                    val started = SystemClock.elapsedRealtime()
-                    val logStart = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
-                    for (second in 0..20) {
-                        if (!open.get()) return@Thread
-                        val mcu = readMcuReverseProperty()
-                        val fyt = if (canbusManager.isSyuBound) {
-                            lastFytReverse?.let { if (it) "on" else "off" } ?: "waiting"
-                        } else "disconnected"
-                        val state = "MCU=$mcu, FYT last=$fyt"
-                        if (state != previous) {
-                            changes.add("${(SystemClock.elapsedRealtime() - started) / 1000}s: $state")
-                            previous = state
-                        }
-                        if (second < 20) Thread.sleep(1000)
-                    }
-                    val rawEvents = readReverseEvents(logStart)
-                    runOnUiThread {
-                        if (!isFinishing && !isDestroyed && dialog.isShowing) {
-                            dialog.setMessage(
-                                "Local Reverse switch OFF. Photograph this result:\n\n" +
-                                    changes.joinToString("\n") +
-                                    "\n\n$rawEvents" +
-                                    "\n\nSignals are unverified, not gear indicators."
-                            )
-                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                        }
-                    }
-                }.start()
-            }
-        }
-        dialog.show()
-    }
-
-    private fun readReverseEvents(start: String): String {
-        if (checkSelfPermission(Manifest.permission.READ_LOGS) != PackageManager.PERMISSION_GRANTED) {
-            return "Raw events: unavailable (READ_LOGS not granted)"
-        }
-        return try {
-            val process = ProcessBuilder(
-                "/system/bin/logcat", "-b", "main", "-d", "-v", "brief",
-                "-T", start, "-s", "chip:E"
-            ).redirectErrorStream(true).start()
-            val events = Collections.synchronizedList(mutableListOf<String>())
-            val readError = AtomicReference<Exception?>(null)
-            val reader = Thread {
-                try {
-                    process.inputStream.bufferedReader().useLines { lines ->
-                        lines.forEach { line ->
-                            val state = ReverseEventParser.parse(line)
-                            if (state != null && events.size < 30) events.add(state)
-                        }
-                    }
-                } catch (error: java.io.IOException) {
-                    readError.set(error)
-                }
-            }
-            reader.isDaemon = true
-            reader.start()
-            if (!process.waitFor(5, TimeUnit.SECONDS)) {
-                process.destroy()
-                Log.w("AeroDrive", "Reverse event log read timed out")
-                "Raw events: unavailable (log read timed out)"
-            } else {
-                reader.join(1000)
-                if (reader.isAlive || process.exitValue() != 0 || readError.get() != null) {
-                    Log.w("AeroDrive", "Reverse event log read failed: ${process.exitValue()}")
-                    "Raw events: unavailable (log read failed)"
-                } else {
-                    val captured = synchronized(events) { events.toList() }
-                    if (captured.isEmpty()) {
-                        "Raw events: none observed (log access or event delivery unverified)"
-                    } else {
-                        "Raw events: ${captured.joinToString(" → ")}"
-                    }
-                }
-            }
-        } catch (error: Exception) {
-            Log.w("AeroDrive", "Unable to read reverse event log", error)
-            "Raw events: unavailable (log error)"
-        }
-    }
-
-    private fun readMcuReverseProperty(): String {
-        return try {
-            val process = ProcessBuilder("/system/bin/getprop", "sys.fyt.mcu_reverse").start()
-            if (!process.waitFor(1, TimeUnit.SECONDS)) {
-                process.destroy()
-                Log.w("AeroDrive", "MCU reverse property read timed out")
-                "unavailable (timeout)"
-            } else if (process.exitValue() != 0) {
-                Log.w("AeroDrive", "MCU reverse property read failed: ${process.exitValue()}")
-                "unavailable (read failed)"
-            } else {
-                when (val value = process.inputStream.bufferedReader().use { it.readText().trim() }) {
-                    "0", "1" -> value
-                    "" -> "unavailable (empty)"
-                    else -> "unexpected: $value"
-                }
-            }
-        } catch (error: Exception) {
-            Log.w("AeroDrive", "Unable to read MCU reverse property", error)
-            "unavailable (error)"
-        }
-    }
-
     // Reverse shows the camera in the right pane, then puts back whatever was there before.
     private fun handleReverse(active: Boolean) {
         if (active == reverseActive) return
@@ -2395,12 +2267,53 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun ensureCameraPanel(): CameraPanel = cameraPanel ?: CameraPanel(this).also {
+        appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
+        cameraPanel = it
+    }
+
+    // Keeps the camera warm behind whatever is on screen, so its picture can act as the reverse signal.
+    private fun startCameraWatch() {
+        if (!cameraAutoReverse || !activityStarted || appLayout.width <= 0 ||
+            checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val panel = ensureCameraPanel()
+        panel.setConcealed(activePane != Pane.CAMERA)
+        panel.watchSignal { picture -> handleReverse(picture) }
+        panel.start()
+    }
+
+    private fun showCameraAutoReverse() {
+        val enabled = cameraAutoReverse
+        val report = cameraPanel?.signalReport() ?: "Camera is not running"
+        AlertDialog.Builder(this)
+            .setTitle("Camera auto reverse (test): ${if (enabled) "ON" else "OFF"}")
+            .setMessage(
+                "Keep Local Reverse switch OFF. While SEAT is on screen, a camera picture opens the " +
+                    "split view and a blank screen closes it. Do not rely on it for safety.\n\n$report"
+            )
+            .setPositiveButton(if (enabled) "Turn off" else "Turn on") { _, _ -> setCameraAutoReverse(!enabled) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun setCameraAutoReverse(enabled: Boolean) {
+        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(CAMERA_AUTO_REVERSE, enabled).apply()
+        if (!enabled) {
+            cameraPanel?.watchSignal(null)
+            handleReverse(false)
+            if (activePane != Pane.CAMERA) removeCameraPanel()
+        } else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        } else {
+            startCameraWatch()
+        }
+    }
+
     private fun showCamera() {
         setPane(Pane.CAMERA)
-        val panel = cameraPanel ?: CameraPanel(this).also {
-            appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
-            cameraPanel = it
-        }
+        val panel = ensureCameraPanel()
+        panel.setConcealed(false)
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             panel.showSensors(rearRadar)
             panel.start()
@@ -2450,15 +2363,19 @@ class MainActivity : ComponentActivity() {
         appDrawer?.let { appLayout.removeView(it) }
         appDrawer = null
         if (pane != Pane.CAMERA) {
-            cameraPanel?.let {
-                it.stop()
-                appLayout.removeView(it)
-            }
-            cameraPanel = null
+            if (cameraAutoReverse) cameraPanel?.setConcealed(true) else removeCameraPanel()
         }
         activePane = pane
         layoutAppWidget()
         dispatchPane()
+    }
+
+    private fun removeCameraPanel() {
+        cameraPanel?.let {
+            it.stop()
+            appLayout.removeView(it)
+        }
+        cameraPanel = null
     }
 
     private fun dispatchPane() {
@@ -2481,7 +2398,8 @@ class MainActivity : ComponentActivity() {
                 panel.layoutParams = params
             }
         }
-        listOfNotNull(ambientPanel, appDrawer, cameraPanel).forEach { view ->
+        // The concealed camera keeps its size; a zero width would stop its frames.
+        listOfNotNull(ambientPanel, appDrawer, cameraPanel.takeIf { activePane == Pane.CAMERA }).forEach { view ->
             val params = view.layoutParams as FrameLayout.LayoutParams
             if (params.width != width) {
                 params.width = width
@@ -2582,6 +2500,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val APP_PREFERENCES = "aerodrive_preferences"
+        const val CAMERA_AUTO_REVERSE = "camera_auto_reverse"
         const val LAST_CRASH = "last_crash"
         const val CARLINK_PACKAGE = "com.syu.carlink"
         const val SELECTED_BLE_ADDRESS = "selected_ble_address"

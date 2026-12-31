@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
@@ -13,6 +14,7 @@ import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.Surface
@@ -31,6 +33,44 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private var surface: Surface? = null
     private var wanted = false
     private var generation = 0
+
+    private var opening = false
+    private var lastFrameAt = 0L
+    private var lastOpenAt = 0L
+    private var signalListener: ((Boolean) -> Unit)? = null
+    private val detector = CameraSignalDetector()
+    private val sample = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+    private val pixels = IntArray(64 * 36)
+    private val history = ArrayDeque<String>()
+    private var lastSignal = false
+    private var latestReading = "not sampled yet"
+
+    private val watcher = object : Runnable {
+        override fun run() {
+            val listener = signalListener ?: return
+            if (!wanted) return
+            val now = SystemClock.elapsedRealtime()
+            // Reopen after another app or the driver dropped the camera.
+            if (device == null && !opening && now - lastOpenAt > RETRY_MS) open()
+            val fresh = device != null && now - lastFrameAt < STALE_MS
+            var detail = 0.0
+            if (fresh && preview.isAvailable) {
+                preview.getBitmap(sample)
+                sample.getPixels(pixels, 0, sample.width, 0, 0, sample.width, sample.height)
+                detail = CameraSignalDetector.detail(pixels)
+            }
+            val signal = detector.update(fresh, detail)
+            latestReading = "frames ${if (fresh) "yes" else "no"}, detail ${detail.toInt()}, " +
+                "picture ${if (signal) "YES" else "NO"}"
+            if (signal != lastSignal) {
+                lastSignal = signal
+                history.addLast(latestReading)
+                if (history.size > 6) history.removeFirst()
+            }
+            listener(signal)
+            handler.postDelayed(this, SAMPLE_MS)
+        }
+    }
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -55,7 +95,9 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 return true
             }
 
-            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+                lastFrameAt = SystemClock.elapsedRealtime()
+            }
         }
     }
 
@@ -76,18 +118,47 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         sensors.text = if (values == null) "Rear sensors: no data" else "Rear sensors: ${values.joinToString("  ")}"
     }
 
+    /** Reports, several times a second, whether the camera is sending a picture. */
+    fun watchSignal(listener: ((Boolean) -> Unit)?) {
+        signalListener = listener
+        restartWatcher()
+    }
+
+    /**
+     * Keeps a watching preview running without showing it. It stays barely opaque because a fully
+     * transparent TextureView stops receiving frames.
+     */
+    fun setConcealed(concealed: Boolean) {
+        alpha = if (concealed) 0.01f else 1f
+        isClickable = !concealed
+        if (!concealed) bringToFront()
+    }
+
+    fun signalReport(): String = "Now: $latestReading\nChanges:\n${history.joinToString("\n").ifEmpty { "none" }}"
+
     fun start() {
+        val wasStopped = !wanted
         wanted = true
-        open()
+        if (device == null && !opening) open()
+        // Restarting a running watcher would forget the picture it has just detected.
+        if (wasStopped) restartWatcher()
     }
 
     fun stop() {
         wanted = false
+        handler.removeCallbacks(watcher)
         close()
+    }
+
+    private fun restartWatcher() {
+        handler.removeCallbacks(watcher)
+        detector.reset()
+        if (wanted && signalListener != null) handler.postDelayed(watcher, SAMPLE_MS)
     }
 
     private fun close() {
         generation++
+        opening = false
         device?.close()
         device = null
         surface?.release()
@@ -97,6 +168,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     @Suppress("DEPRECATION")
     private fun open() {
         close()
+        lastOpenAt = SystemClock.elapsedRealtime()
         if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             status.text = "Camera permission is needed"
             return
@@ -119,12 +191,14 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 ?.maxByOrNull { it.width * it.height }
             size?.let { texture.setDefaultBufferSize(it.width, it.height) }
             val target = Surface(texture).also { surface = it }
+            opening = true
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     if (current != generation) {
                         camera.close()
                         return
                     }
+                    opening = false
                     device = camera
                     try {
                         val request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
@@ -164,6 +238,15 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
 
     private fun fail(current: Int, reason: String) {
         Log.e("AeroDrive", "Camera unavailable: $reason")
-        if (current == generation) status.text = "Camera unavailable ($reason)"
+        if (current != generation) return
+        close()
+        status.text = "Camera unavailable ($reason)"
+        latestReading = "camera unavailable ($reason)"
+    }
+
+    private companion object {
+        const val SAMPLE_MS = 350L
+        const val STALE_MS = 1_000L
+        const val RETRY_MS = 3_000L
     }
 }

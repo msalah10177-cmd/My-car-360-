@@ -50,8 +50,8 @@ jobs:
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientWarningGateTest
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientPreviewLayoutTest
           java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.AmbientArtworkTest
-          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/ReverseEventParser.java tests/ReverseEventParserTest.java
-          java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.ReverseEventParserTest
+          javac -d "$RUNNER_TEMP/ambient-warning-test" app/src/main/java/com/aerodrive/headunit/CameraSignalDetector.java tests/CameraSignalDetectorTest.java
+          java -cp "$RUNNER_TEMP/ambient-warning-test" com.aerodrive.headunit.CameraSignalDetectorTest
 
       - name: Build debug APK
         working-directory: seat-app
