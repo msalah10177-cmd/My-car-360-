@@ -573,31 +573,33 @@ html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock {
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-side { display: contents; }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock .hud-dock-button {
   min-width: 0;
-  width: min(40px, 100%);
-  height: 40px;
+  width: min(52px, 100%);
+  height: 46px;
   padding: 7px;
-  border-radius: 11px;
+  border-radius: 13px;
 }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-button svg { width: 22px; height: 22px; color: inherit; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-button svg { width: 30px; height: 30px; color: inherit; }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-mode-button span { display: none; }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   justify-items: center;
   align-items: center;
 }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-buttons { display: contents; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-mute { grid-area: 1 / 1 / 2 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-down { grid-area: 1 / 3 / 2 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-level { grid-area: 1 / 5 / 2 / span 2; font-size: 15px; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-up { grid-area: 1 / 7 / 2 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-mode-container { grid-area: 1 / 9 / 2 / span 2; width: 100%; display: flex; justify-content: center; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-apps-button { grid-area: 1 / 11 / 2 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume [aria-label="Open CarPlay"] { grid-area: 2 / 2 / 3 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume [aria-label="Ambient light"] { grid-area: 2 / 4 / 3 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-info-button { grid-area: 2 / 6 / 3 / span 2; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-quick { grid-area: 2 / 8 / 3 / span 2; width: 100%; justify-content: center; }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-settings-button { grid-area: 2 / 10 / 3 / span 2; }
+/* The apps button sits in the middle, directly under the range readout. */
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-apps-button { grid-area: 1 / 3; width: min(72px, 100%); height: 52px; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-apps-button svg { width: 36px; height: 36px; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-mute { grid-area: 2 / 1; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-down { grid-area: 2 / 2; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-level { grid-area: 2 / 3; font-size: 18px; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-volume-up { grid-area: 2 / 4; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-mode-container { grid-area: 2 / 5; width: 100%; display: flex; justify-content: center; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume [aria-label="Open CarPlay"] { grid-area: 3 / 1; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume [aria-label="Ambient light"] { grid-area: 3 / 2; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-info-button { grid-area: 3 / 3; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-quick { grid-area: 3 / 4; width: 100%; justify-content: center; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-dock-volume .hud-settings-button { grid-area: 3 / 5; }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-surface-night .hud-dock-button {
   background: rgba(15, 17, 24, .8);
   color: #fff;
@@ -623,9 +625,14 @@ html[data-aero-pane]:not([data-aero-pane="home"]) .hud-clock-content {
   gap: 2px;
   overflow: hidden;
 }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-date-value { font-size: clamp(8px, 2.4vw, 13px); }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-clock-value { font-size: clamp(11px, 3.2vw, 16px); }
-html[data-aero-pane]:not([data-aero-pane="home"]) .hud-greeting { font-size: clamp(7px, 1.8vw, 10px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-date-value { font-size: clamp(7px, 2vw, 11px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-clock-value { font-size: clamp(10px, 2.8vw, 14px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-greeting { font-size: clamp(6px, 1.6vw, 9px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-widget-label { font-size: clamp(6px, 1.6vw, 9px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-weather-value { font-size: clamp(8px, 2.2vw, 12px); }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-widget { overflow: hidden; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-widget > * { min-width: 0; overflow: hidden; }
+html[data-aero-pane]:not([data-aero-pane="home"]) .hud-weather-value svg { width: 14px; height: 14px; }
 html[data-aero-pane]:not([data-aero-pane="home"]) .hud-theme-toggle {
   width: 26px;
   height: 26px;

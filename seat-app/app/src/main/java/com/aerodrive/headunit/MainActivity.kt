@@ -60,10 +60,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -298,6 +296,7 @@ class MainActivity : ComponentActivity() {
         "Sky blue" to Color.rgb(40, 140, 255), "Violet" to Color.rgb(130, 60, 255)
     )
     private var ambientPreview: AmbientInteriorView? = null
+    private var ambientBackdrop: ImageView? = null
     private var ambientDayMode = false
     private var ambientWarningChannel: Int? = null
     private var ambientPanelCleanup: (() -> Unit)? = null
@@ -730,6 +729,7 @@ class MainActivity : ComponentActivity() {
                 drawerColor = parsedColor
                 drawerWallpaper = safeWallpaper
                 drawerDayMode = day
+                applyAmbientWallpaper()
                 if (activePane == Pane.DRAWER) showAppDrawer()
             }
         }
@@ -1217,6 +1217,10 @@ class MainActivity : ComponentActivity() {
             updatePreview()
         }
         updatePreview()
+        val backdrop = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        ambientBackdrop = backdrop
+        applyAmbientWallpaper()
+        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val colorTrack = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
@@ -1434,6 +1438,8 @@ class MainActivity : ComponentActivity() {
         }
         val panel = FrameLayout(this).apply {
             background = glassBackground(4)
+            // Denser than the buttons so white text stays readable over the light day wallpaper.
+            (background as GradientDrawable).colors = intArrayOf(0xCC3A4557.toInt(), 0xE0121D2B.toInt())
             clipChildren = true
             addView(controls, FrameLayout.LayoutParams(-1, -2))
         }
@@ -1575,6 +1581,7 @@ class MainActivity : ComponentActivity() {
             preferences.unregisterOnSharedPreferenceChangeListener(brightnessPreferenceListener)
             ambientDiagnosticView = null
             ambientPreview = null
+            ambientBackdrop = null
         }
         root.alpha = 0f
         appLayout.addView(root, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
@@ -2420,11 +2427,23 @@ class MainActivity : ComponentActivity() {
         ).filter { it.activityInfo != null && it.activityInfo.packageName != packageName }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
-        val grid = GridLayout(this).apply {
-            columnCount = ((appLayout.width * RIGHT_PANE_FRACTION / dp(120)).toInt()).coerceIn(2, 5)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+        val dots = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        fun showDot(page: Int) {
+            for (i in 0 until dots.childCount) dots.getChildAt(i).alpha = if (i == page) 1f else .35f
         }
-        apps.forEach { info ->
+        val pageCount = (apps.size + AppPagerView.PAGE_SIZE - 1) / AppPagerView.PAGE_SIZE
+        if (pageCount > 1) repeat(pageCount) {
+            dots.addView(View(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (drawerDayMode) Color.BLACK else Color.WHITE)
+                }
+            }, LinearLayout.LayoutParams(dp(8), dp(8)).apply { setMargins(dp(4), 0, dp(4), 0) })
+        }
+        showDot(0)
+        val pager = AppPagerView(this, apps.size, { index, cellWidth, cellHeight ->
+            val info = apps[index]
+            val iconSize = minOf(cellWidth - dp(16), cellHeight - dp(52), dp(120)).coerceAtLeast(dp(40))
             val pkg = info.activityInfo.packageName
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2440,44 +2459,58 @@ class MainActivity : ComponentActivity() {
             }
             cell.addView(ImageView(this).apply {
                 setImageDrawable(info.loadIcon(packageManager))
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+                val inset = iconSize / 10
+                setPadding(inset, inset, inset, inset)
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(if (drawerDayMode) 0xAAFFFFFF.toInt() else 0x66202A38)
                     setStroke(dp(1), if (drawerDayMode) 0xAAFFFFFF.toInt() else 0x88FFFFFF.toInt())
                 }
-            }, LinearLayout.LayoutParams(dp(52), dp(52)))
+            }, LinearLayout.LayoutParams(iconSize, iconSize))
             cell.addView(TextView(this).apply {
                 text = info.loadLabel(packageManager)
                 setTextColor(if (drawerDayMode) Color.BLACK else Color.WHITE)
+                textSize = 14f
                 gravity = Gravity.CENTER
-                maxLines = 2
+                maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(-1, dp(40)))
-            grid.addView(cell, GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(112)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            })
-        }
+            }, LinearLayout.LayoutParams(-1, dp(32)))
+            cell
+        }, ::showDot)
         val drawer = FrameLayout(this).apply {
             setBackgroundColor(drawerColor)
-            if (drawerWallpaper.isNotEmpty()) {
-                try {
-                    val image = assets.open("www${drawerWallpaper}").use { Drawable.createFromStream(it, null) }
-                    addView(ImageView(this@MainActivity).apply {
-                        scaleType = ImageView.ScaleType.CENTER_CROP
-                        setImageDrawable(image)
-                    }, FrameLayout.LayoutParams(-1, -1))
-                } catch (error: java.io.IOException) {
-                    Log.e("AeroDrive", "Could not load drawer wallpaper $drawerWallpaper", error)
-                    Toast.makeText(this@MainActivity, "Drawer wallpaper unavailable", Toast.LENGTH_SHORT).show()
-                }
+            loadThemeWallpaper()?.let { image ->
+                addView(ImageView(this@MainActivity).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageDrawable(image)
+                }, FrameLayout.LayoutParams(-1, -1))
             }
-            addView(ScrollView(this@MainActivity).apply { addView(grid) }, FrameLayout.LayoutParams(-1, -1))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(8), 0, 0)
+                addView(pager, LinearLayout.LayoutParams(-1, 0, 1f))
+                addView(dots, LinearLayout.LayoutParams(-1, dp(24)))
+            }, FrameLayout.LayoutParams(-1, -1))
         }
         appDrawer = drawer
         appLayout.addView(drawer, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
+    }
+
+    private fun loadThemeWallpaper(): Drawable? {
+        if (drawerWallpaper.isEmpty()) return null
+        return try {
+            assets.open("www${drawerWallpaper}").use { Drawable.createFromStream(it, null) }
+        } catch (error: java.io.IOException) {
+            Log.e("AeroDrive", "Could not load wallpaper $drawerWallpaper", error)
+            Toast.makeText(this, "Wallpaper unavailable", Toast.LENGTH_SHORT).show()
+            null
+        }
+    }
+
+    private fun applyAmbientWallpaper() {
+        val backdrop = ambientBackdrop ?: return
+        backdrop.setBackgroundColor(drawerColor)
+        backdrop.setImageDrawable(loadThemeWallpaper())
     }
 
     private fun setDashboardRightMargin(margin: Int) {

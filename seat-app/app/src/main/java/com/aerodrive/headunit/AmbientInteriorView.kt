@@ -5,10 +5,12 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -17,12 +19,12 @@ import android.view.View
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
-    // Upward extensions of the wallpapers for tall panes: 1024 px wide, 600 px above the base and 74 px over it.
-    private val nightSky by lazy { context.assets.open("ambient-sky.webp").use { BitmapFactory.decodeStream(it) } }
-    private val daySky by lazy { context.assets.open("ambient-sky-day.webp").use { BitmapFactory.decodeStream(it) } }
     private val floor by lazy { context.assets.open("ambient-floor.webp").use { BitmapFactory.decodeStream(it) } }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val topFill = Paint()
+    // Fades the top and bottom of the artwork into the wallpaper behind this view.
+    private val fadePaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+    private var fadeTop = Float.NaN
+    private var fadeBottom = Float.NaN
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -146,23 +148,25 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         val bounds = lightingBounds()
         val base = if (dayMode) dayBase else nightBase
         paint.alpha = 255
+        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
         canvas.drawBitmap(base, null, bounds, paint)
         val scale = bounds.width() / 1024f
-        // With a thinner bar the extension's mirror would be off screen while it covers the original one.
-        if (bounds.top > 120f * scale) {
-            val sky = if (dayMode) daySky else nightSky
-            val skyTop = bounds.top - 600f * scale
-            if (skyTop > 0f) {
-                topFill.color = sky.getPixel(sky.width / 2, 0)
-                canvas.drawRect(bounds.left, 0f, bounds.right, skyTop + 1f, topFill)
-            }
-            canvas.drawBitmap(sky, null, RectF(bounds.left, skyTop, bounds.right, bounds.top + 74f * scale), paint)
-        }
-        // Seats and floor continue below the wallpaper in the split pane; same artwork day and night.
+        var artBottom = bounds.bottom
+        // Seats and floor continue below the artwork in the split pane; same image day and night.
         if (height - bounds.bottom > 1f) {
             val floorTop = bounds.top + 526f * scale
-            canvas.drawBitmap(floor, null, RectF(bounds.left, floorTop, bounds.right, floorTop + 300f * scale), paint)
+            artBottom = floorTop + 300f * scale
+            canvas.drawBitmap(floor, null, RectF(bounds.left, floorTop, bounds.right, artBottom), paint)
         }
+        if (fadeTop != bounds.top || fadeBottom != artBottom) {
+            fadeTop = bounds.top
+            fadeBottom = artBottom
+            fadePaint.shader = LinearGradient(0f, fadeTop, 0f, fadeBottom,
+                intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT),
+                floatArrayOf(0f, .24f, .88f, 1f), Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadePaint)
+        canvas.restoreToCount(layer)
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
         canvas.scale(bounds.width() / base.width, bounds.height() / base.height)

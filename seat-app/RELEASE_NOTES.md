@@ -1,3 +1,12 @@
+# SEAT v1.0.146 (test build)
+
+- Bigger icons in the split button bar, with a larger app drawer button in the middle under the fuel range.
+- The app drawer is a 3×3 grid with large icons that fills the right pane; swipe to change pages.
+- The ambient light screen uses the same wallpaper (or colour) as SEAT, day and night.
+- Smaller date, weather and clock text in split view so they do not overlap.
+
+**Not tested on the head unit.** The drawer and ambient screen changes are native and were only compiled, not run.
+
 # SEAT v1.0.145 (test build)
 
 - Camera auto reverse is enabled automatically when camera permission is granted; the test toggle is removed.

@@ -101,7 +101,7 @@ assert.strictEqual(rangeShell.props.children[0], rangeElement, "range stays avai
 assert(!hudCss.includes('html[data-aero-full-screen="false"] .hud-shortcut-row'), "legacy launcher split bar is removed");
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
 assert.match(hudCss, /data-aero-pane[^{}]+\.hud-controls-shell\s*\{[^}]*flex-direction:\s*column;[^}]*gap:\s*6px/s, "split range and dock share a compact column");
-assert.match(hudCss, /data-aero-pane[^{}]+\.hud-dock-volume\s*\{[^}]*grid-template-columns:\s*repeat\(12,/s, "split controls use a shared alignment grid");
+assert.match(hudCss, /data-aero-pane[^{}]+\.hud-dock-volume\s*\{[^}]*grid-template-columns:\s*repeat\(5,/s, "split controls use a shared alignment grid");
 const infoButton = dockItems(dock)[3];
 const settingsButton = dockItems(dock)[5];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
