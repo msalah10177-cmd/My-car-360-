@@ -1,3 +1,10 @@
+# SEAT v1.0.143 (test build)
+
+- Apps opened from the SEAT app drawer now run in the right 63% pane, like CarPlay, with SEAT kept at 37%. The camera uses the same pane, and camera auto reverse keeps working because SEAT stays on screen.
+- New generated seats-and-floor artwork fills the bottom of the ambient light wallpaper in the split pane, day and night.
+
+**Not tested on the head unit.** Some factory or third-party apps may refuse the split pane or still open full screen. Apps started outside the SEAT drawer are not affected.
+
 # SEAT v1.0.142 (test build)
 
 - Camera auto reverse from the previous test build is included. In reverse, raw sensor text is removed from the camera, the dashboard shows only its top widgets, and the parking view has been reframed.

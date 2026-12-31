@@ -84,12 +84,12 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
         return false
     }
 
-    fun launch(packageName: String) {
-        val displayId = display?.display?.displayId ?: return
+    fun launch(packageName: String): Boolean {
+        val displayId = display?.display?.displayId ?: return false
         val intent = activity.packageManager.getLaunchIntentForPackage(packageName)
         if (intent == null) {
-            Log.e("AeroDrive", "CarLink is not installed: $packageName")
-            return
+            Log.e("AeroDrive", "App is not installed: $packageName")
+            return false
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
@@ -103,8 +103,10 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
                 activity.startActivity(intent, options)
             } catch (retryError: RuntimeException) {
                 Log.e("AeroDrive", "CarLink display launch failed", retryError)
+                return false
             }
         }
+        return true
     }
 
     @SuppressLint("PrivateApi")

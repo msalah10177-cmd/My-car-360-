@@ -20,6 +20,7 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     // Upward extensions of the wallpapers for tall panes: 1024 px wide, 600 px above the base and 74 px over it.
     private val nightSky by lazy { context.assets.open("ambient-sky.webp").use { BitmapFactory.decodeStream(it) } }
     private val daySky by lazy { context.assets.open("ambient-sky-day.webp").use { BitmapFactory.decodeStream(it) } }
+    private val floor by lazy { context.assets.open("ambient-floor.webp").use { BitmapFactory.decodeStream(it) } }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val topFill = Paint()
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -156,6 +157,11 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 canvas.drawRect(bounds.left, 0f, bounds.right, skyTop + 1f, topFill)
             }
             canvas.drawBitmap(sky, null, RectF(bounds.left, skyTop, bounds.right, bounds.top + 74f * scale), paint)
+        }
+        // Seats and floor continue below the wallpaper in the split pane; same artwork day and night.
+        if (height - bounds.bottom > 1f) {
+            val floorTop = bounds.top + 526f * scale
+            canvas.drawBitmap(floor, null, RectF(bounds.left, floorTop, bounds.right, floorTop + 300f * scale), paint)
         }
         canvas.save()
         canvas.translate(bounds.left, bounds.top)

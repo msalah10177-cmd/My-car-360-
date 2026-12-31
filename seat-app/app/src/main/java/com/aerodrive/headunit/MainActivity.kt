@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private var paneBeforeReverse = Pane.HOME
     private var broughtForwardForReverse = false
     private var appWidget: AppWidgetPanel? = null
+    private var paneApp = CARLINK_PACKAGE
     private var activePane = Pane.HOME
     private var appDrawer: View? = null
     private var drawerColor = Color.BLACK
@@ -2263,7 +2264,7 @@ class MainActivity : ComponentActivity() {
             rearRadar = null
             if (activePane == Pane.CAMERA) {
                 when (paneBeforeReverse) {
-                    Pane.CARLINK -> showCarLink()
+                    Pane.CARLINK -> showPaneApp(paneApp)
                     Pane.AMBIENT -> {
                         showHomePane()
                         showAmbientLightControls()
@@ -2370,10 +2371,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showCarLink() {
+        showPaneApp(CARLINK_PACKAGE)
+    }
+
+    // Any app runs in the right pane, on the same virtual display as CarPlay.
+    private fun showPaneApp(packageName: String): Boolean {
+        paneApp = packageName
         setPane(Pane.CARLINK)
         val panel = ensureCarLinkPanel()
         layoutAppWidget()
-        if (panel.prepare((appLayout.width * RIGHT_PANE_FRACTION).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
+        return panel.prepare((appLayout.width * RIGHT_PANE_FRACTION).toInt(), appLayout.height) &&
+            panel.launch(packageName)
     }
 
     private fun showHomePane() = setPane(Pane.HOME)
@@ -2450,21 +2458,9 @@ class MainActivity : ComponentActivity() {
                 setPadding(dp(4), dp(6), dp(4), dp(6))
                 contentDescription = info.loadLabel(packageManager)
                 setOnClickListener {
-                    if (pkg == CARLINK_PACKAGE) {
-                        showCarLink()
-                    } else {
-                        val intent = packageManager.getLaunchIntentForPackage(pkg)
-                        if (intent == null) {
-                            Toast.makeText(this@MainActivity, "App is no longer available", Toast.LENGTH_SHORT).show()
-                        } else {
-                            try {
-                                showHomePane()
-                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            } catch (error: RuntimeException) {
-                                Log.e("AeroDrive", "Could not open $pkg", error)
-                                Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                    if (!showPaneApp(pkg)) {
+                        showHomePane()
+                        Toast.makeText(this@MainActivity, "Could not open app in split view", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
