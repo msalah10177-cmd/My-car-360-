@@ -100,6 +100,8 @@ const rangeShell = hudWithRange.props.children.find(child => child && child.prop
 assert.strictEqual(rangeShell.props.children[0], rangeElement, "range stays available beside the dock");
 assert(!hudCss.includes('html[data-aero-full-screen="false"] .hud-shortcut-row'), "legacy launcher split bar is removed");
 assert.match(hudCss, /\.hud-range\s*\{[^}]*left:\s*50%;[^}]*bottom:\s*calc\(72px/s);
+assert.match(hudCss, /data-aero-pane[^{}]+\.hud-controls-shell\s*\{[^}]*flex-direction:\s*column;[^}]*gap:\s*6px/s, "split range and dock share a compact column");
+assert.match(hudCss, /data-aero-pane[^{}]+\.hud-dock-volume\s*\{[^}]*grid-template-columns:\s*repeat\(12,/s, "split controls use a shared alignment grid");
 const infoButton = dockItems(dock)[3];
 const settingsButton = dockItems(dock)[5];
 const event = { stopPropagation() {}, preventDefault() {}, button: 0 };
@@ -117,6 +119,9 @@ settingsButton.props.onClick(event);
 assert.strictEqual(settings, 1);
 
 const nativeActivity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
+assert(!source.includes("openCameraAutoReverse"), "camera test toggle is removed");
+assert(!nativeActivity.includes("getBoolean(CAMERA_AUTO_REVERSE"), "old disabled preference cannot prevent automatic camera watch");
+assert.match(nativeActivity, /appLayout\.post\s*\{\s*if \(activityStarted\) startCameraWatch\(\)/, "camera watch starts with the activity");
 const homeBridge = nativeActivity.slice(nativeActivity.indexOf("fun openHomeScreen()"), nativeActivity.indexOf("fun openAppPicker()"));
 assert(homeBridge.includes("Intent.ACTION_MAIN") && homeBridge.includes("Intent.CATEGORY_HOME"), "native shortcut must launch the Android home intent");
 

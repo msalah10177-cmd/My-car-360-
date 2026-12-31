@@ -97,6 +97,8 @@ const rendererContext = {
   scene: {},
   camera: {},
   performance: { now: () => 100 },
+  parkingSnapshotReady: false,
+  parkingSavedView: null,
   stopRenderLoop: () => { stops++; },
   startRenderLoop: () => { starts++; },
   createRenderSuspensionController: (_, callback) => { rendererCallback = callback; }

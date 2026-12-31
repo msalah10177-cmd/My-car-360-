@@ -40,9 +40,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private val detector = CameraSignalDetector()
     private val sample = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(64 * 36)
-    private val history = ArrayDeque<String>()
-    private var lastSignal = false
-    private var latestReading = "not sampled yet"
 
     private val watcher = object : Runnable {
         override fun run() {
@@ -59,13 +56,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 detail = CameraSignalDetector.detail(pixels)
             }
             val signal = detector.update(fresh, detail)
-            latestReading = "frames ${if (fresh) "yes" else "no"}, detail ${detail.toInt()}, " +
-                "picture ${if (signal) "YES" else "NO"}"
-            if (signal != lastSignal) {
-                lastSignal = signal
-                history.addLast(latestReading)
-                if (history.size > 6) history.removeFirst()
-            }
             listener(signal)
             handler.postDelayed(this, SAMPLE_MS)
         }
@@ -124,8 +114,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         isClickable = !concealed
         if (!concealed) bringToFront()
     }
-
-    fun signalReport(): String = "Now: $latestReading\nChanges:\n${history.joinToString("\n").ifEmpty { "none" }}"
 
     fun start() {
         val wasStopped = !wanted

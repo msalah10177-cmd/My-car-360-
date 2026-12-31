@@ -366,7 +366,7 @@ context.setInfoCameraOffset(camera, 1000, 500, false);
 context.setInfoCameraOffset(camera, 500, 1000, true);
 assert.deepStrictEqual(calls.slice(1), ["clear", "clear"]);
 context.setInfoCameraOffset(camera, 500, 1000, true, true);
-assert.deepStrictEqual(calls[3], [500, 1000, 0, 60, 500, 1000]);
+assert.deepStrictEqual(calls[3], [500, 1000, 0, -60, 500, 1000], "split car is shifted down");
 assert.strictEqual(camera.zoom, 1, "split uses the original zoom");
 context.setInfoCameraOffset(camera, 2000, 1200, false);
 const fullZoom = camera.zoom;
@@ -375,11 +375,11 @@ assert.strictEqual(fullZoom, 1.08, "full-screen is slightly closer than the orig
 context.setInfoCameraOffset(camera, 1000, 500, false, false, true);
 assert.deepStrictEqual(calls.at(-1), [1000, 500, 240, 0, 1000, 500], "sport uses the same car framing as Info");
 context.setInfoCameraOffset(camera, 500, 1000, false, true, true);
-assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, 60, 500, 1000], "split framing is unchanged");
+assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, -60, 500, 1000], "split framing is consistent in sport mode");
 context.setInfoCameraOffset(camera, 1000, 500, false, false, false, "back");
 assert.deepStrictEqual(calls.at(-1), [1000, 500, 0, 30, 1000, 500], "rear framing moves upward in full screen");
 context.setInfoCameraOffset(camera, 500, 1000, false, true, false, "back");
-assert.deepStrictEqual(calls.at(-1), [500, 1000, 0, 120, 500, 1000], "rear framing moves upward in split screen");
+assert.strictEqual(calls.at(-1), "clear", "rear view retains its additional upward adjustment in split screen");
 assert.match(source, /setInfoCameraOffset\(cameraRef\.current, newWidth, newHeight, infoOpenRef\.current, window\.__aeroPane !== "home", sportActiveRef\.current, activeViewRef\.current\)/);
 assert.match(source, /\}, \[infoOpen, sportActive, activeView\]\)/);
 

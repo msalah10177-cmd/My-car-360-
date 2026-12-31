@@ -259,6 +259,48 @@ context.parkingSavedView = {};
 context.roadEnvRef = ref({ update() { throw new Error("road animation must not run while parking"); } });
 context.runFrame(1030);
 assert.strictEqual(scheduled, 120, "an idle parking view does not schedule another frame");
+
+const parkingStart = source.indexOf("\t\tcaptureParkingSnapshot = () => {");
+const parkingEnd = source.indexOf('\n\t\twindow.addEventListener("aerodrive:parking", handleParking);', parkingStart);
+assert(parkingStart >= 0 && parkingEnd > parkingStart);
+let snapshotRenders = 0;
+let snapshotCopies = 0;
+let sensorUpdates = 0;
+let stopped = 0;
+const point = () => ({ copy() { return this; }, clone() { return point(); } });
+const parkingContext = {
+  parkingSavedView: null, parkingSnapshotReady: false, parkingSnapshotModel: null, parkingOverlayCamera: null,
+  captureParkingSnapshot: null, isDisposed: false, isSuspendedRef: ref(false),
+  currentModelGroupRef: ref({ position: {}, rotation: {} }),
+  isTransitioningRef: ref(false),
+  targetModelPosXRef: ref(0), targetModelRotationYRef: ref(0),
+  targetCameraPosRef: ref(point()), targetLookAtRef: ref(point()),
+  camera: { position: point(), lookAt() {}, updateMatrixWorld() {}, clone() { return {}; } },
+  controls: { target: point(), enabled: true },
+  parkingGuide: { group: { position: {} }, update() {}, updateOverlay() { sensorUpdates++; } },
+  parkingSnapshot: { style: {}, getContext: () => ({ drawImage() { snapshotCopies++; } }) },
+  parkingOverlay: { style: {} },
+  renderer: { domElement: { width: 300, height: 600, style: {} }, render() { snapshotRenders++; } },
+  scene: {}, window: { __aeroParking: { active: true, sensors: [1, 2, 3, 4] } },
+  applyParkingView() {}, stopRenderLoop() { stopped++; }, startRenderLoop() {}, console
+};
+vm.createContext(parkingContext);
+vm.runInContext(source.slice(parkingStart, parkingEnd) + "\nglobalThis.handle = handleParking;", parkingContext);
+parkingContext.handle();
+assert.strictEqual(snapshotRenders, 1, "reverse captures one 3D frame");
+assert.strictEqual(snapshotCopies, 1);
+assert.strictEqual(stopped, 1);
+assert.strictEqual(parkingContext.controls.enabled, false);
+parkingContext.window.__aeroParking.sensors = [4, 3, 2, 1];
+parkingContext.handle();
+assert.strictEqual(snapshotRenders, 1, "sensor changes update the overlay without redrawing the 3D scene");
+assert(sensorUpdates >= 2);
+parkingContext.window.__aeroParking.active = false;
+parkingContext.handle();
+assert.strictEqual(parkingContext.controls.enabled, true);
+assert.strictEqual(parkingContext.parkingSnapshot.style.display, "none");
+assert.strictEqual(parkingContext.renderer.domElement.style.visibility, "visible");
+
 const effectStart = source.indexOf("\t(0, import_react.useEffect)(() => {\n\t\tconst curSpeedKmh =");
 const effectEnd = source.indexOf("\n\t(0, import_react.useEffect)(() => {", effectStart + 10);
 assert(effectStart >= 0 && effectEnd > effectStart);
@@ -312,7 +354,7 @@ vm.runInContext(source.slice(effectsStart, effectsEnd), effectContext);
 assert.strictEqual(queuedFrames, 1, "simultaneous graphics, background, grid and day changes share one frame");
 assert.strictEqual(effectContext.gridHelperRef.current.visible, true);
 assert.match(source, /rendererRef\.current\.setSize\(newWidth, newHeight\);\s*startRenderLoop\(\)/, "resize schedules a frame");
-assert.match(source, /renderer\.domElement\.style\.visibility = "visible";[\s\S]*?lastTime = resumeNow;\s*startRenderLoop\(\)/, "resume schedules a frame");
+assert.match(source, /lastTime = resumeNow;[\s\S]*?else startRenderLoop\(\)/, "resume schedules a frame outside snapshot mode");
 
 const wheelStart = source.indexOf("\tlet wheelAngle = 0;", source.indexOf("function createWheelSpinController("));
 const wheelEnd = source.indexOf("\n}\nvar FRONT_DRL_ONLY_RE", wheelStart);

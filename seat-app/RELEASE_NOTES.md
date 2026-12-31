@@ -1,3 +1,12 @@
+# SEAT v1.0.144 (test build)
+
+- Camera auto reverse is enabled automatically when camera permission is granted; the test toggle is removed.
+- Lowers the 3D car in split view, places the fuel range just above the dock, and aligns the dock controls in two rows with day and night button styling.
+- In reverse the car is captured as a still image while the parking sensor indicators continue to update, reducing 3D rendering work.
+- Keeps the current 3D viewing angle when switching between split and full screen, zooming out only when needed to fit the car.
+
+**Test while parked.** Keep Local Reverse off for camera auto reverse. The camera-picture detector can mistake dark or noisy images for a signal change, and cannot work when SEAT is not visible or the camera is unavailable. Do not rely on it for safety. If camera permission is denied, the app uses the FYT reverse signal instead. This version has not yet been tested on the head unit.
+
 # SEAT v1.0.143 (test build)
 
 - Apps opened from the SEAT app drawer now run in the right 63% pane, like CarPlay, with SEAT kept at 37%. The camera uses the same pane, and camera auto reverse keeps working because SEAT stays on screen.

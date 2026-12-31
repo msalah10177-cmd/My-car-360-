@@ -56,4 +56,80 @@ for (const aspect of [16 / 9, 0.65]) {
   assert(projectedGroundCenter("showroom", aspect) > 0.66, "restore old 3D framing");
   assert(projectedGroundCenter("road", aspect) > 0.72, "restore old Road framing");
 }
+const resizeStart = source.indexOf("\t\tconst handleResize = () => {");
+const resizeEnd = source.indexOf('\n\t\twindow.addEventListener("resize", handleResize);', resizeStart);
+assert(resizeStart >= 0 && resizeEnd > resizeStart);
+const cameraPosition = new Vector(2, 4, 9);
+const cameraTarget = new Vector(1, 2, 3);
+const resizeContext = {
+  container: { clientWidth: 350, clientHeight: 700 },
+  rendererRef: { current: { setSize() {} } },
+  cameraRef: { current: { aspect: 1, position: cameraPosition, updateProjectionMatrix() {} } },
+  camera: { position: cameraPosition }, controls: { target: cameraTarget },
+  infoOpenRef: { current: false }, sportActiveRef: { current: false }, activeViewRef: { current: "tilt" },
+  window: { innerWidth: 350, innerHeight: 700, __aeroPane: "carlink" },
+  lastWidth: 1000, lastHeight: 700, setInfoCameraOffset() {}, startRenderLoop() {},
+  speedRef: { current: 0 }, speedUnitRef: { current: "kmh" }, isWelcomeIntroRef: { current: false },
+  ambientSavedCamera: null, parkingSavedView: null, isTransitioningRef: { current: false },
+  fitAfterResize: false, resizeCameraFit: null, fitCameraAfterResize: () => null,
+  targetCameraPosRef: { current: new Vector() }, targetLookAtRef: { current: new Vector() },
+  currentModelGroupRef: { current: { rotation: { y: .4 } } }, targetModelRotationYRef: { current: 0 }
+};
+Vector.prototype.copy = function(other) { return this.fromArray(other.toArray()); };
+vm.createContext(resizeContext);
+vm.runInContext(source.slice(resizeStart, resizeEnd) + "\nglobalThis.resize = handleResize;", resizeContext);
+resizeContext.resize();
+assert.deepStrictEqual(resizeContext.targetCameraPosRef.current.values, [2, 4, 9], "split keeps the manual camera position and zoom");
+assert.deepStrictEqual(resizeContext.targetLookAtRef.current.values, [1, 2, 3], "split keeps the manual look target");
+assert.strictEqual(resizeContext.targetModelRotationYRef.current, .4);
+resizeContext.container.clientWidth = 1000;
+resizeContext.window.__aeroPane = "home";
+resizeContext.resize();
+assert.deepStrictEqual(resizeContext.targetCameraPosRef.current.values, [2, 4, 9], "full screen keeps the same camera position");
+
+const fitStart = source.indexOf("function fitCameraToModel(");
+const fitEnd = source.indexOf("\nfunction setInfoCameraOffset(", fitStart);
+assert(fitStart >= 0 && fitEnd > fitStart);
+class Point {
+  constructor(x, y, z) { Object.assign(this, { x, y, z }); }
+  clone() { return new Point(this.x, this.y, this.z); }
+  copy(p) { Object.assign(this, p); return this; }
+  sub(p) { this.x -= p.x; this.y -= p.y; this.z -= p.z; return this; }
+  length() { return Math.hypot(this.x, this.y, this.z); }
+  distanceTo(p) { return this.clone().sub(p).length(); }
+  normalize() { const n = this.length(); this.x /= n; this.y /= n; this.z /= n; return this; }
+  addScaledVector(p, n) { this.x += p.x * n; this.y += p.y * n; this.z += p.z * n; return this; }
+  project(camera) { const depth = camera.position.z - this.z; this.x /= depth * camera.aspect; this.y /= depth; this.z = depth > 0 ? 0 : 2; return this; }
+}
+const makeCamera = (distance, aspect) => ({
+  position: new Point(0, 0, distance), aspect, far: 200,
+  clone() { return makeCamera(this.position.z, this.aspect); },
+  lookAt() {}, updateMatrixWorld() {}
+});
+const fitContext = {
+  Vector3: Point,
+  Box3: class {
+    setFromObject(model) { this.min = model.min; this.max = model.max; return this; }
+    isEmpty() { return false; }
+  }
+};
+vm.createContext(fitContext);
+vm.runInContext(source.slice(fitStart, fitEnd), fitContext);
+const car = { min: new Point(-2, -1, -1), max: new Point(2, 1, 1), updateMatrixWorld() {} };
+const fitControls = { target: new Point(0, 0, 0), maxDistance: 35 };
+const fitCamera = makeCamera(4, .5);
+const fitted = fitContext.fitCameraAfterResize(fitCamera, fitControls, car, null);
+assert(fitted && fitCamera.position.z > 4, "a cropped narrow view zooms out");
+assert.strictEqual(fitCamera.position.x, 0, "fitting preserves viewing direction");
+fitCamera.aspect = 2;
+assert.strictEqual(fitContext.fitCameraAfterResize(fitCamera, fitControls, car, fitted), null);
+assert.strictEqual(fitCamera.position.z, 4, "returning to a wider pane restores the previous zoom");
+fitCamera.aspect = .5;
+const refitted = fitContext.fitCameraAfterResize(fitCamera, fitControls, car, null);
+fitCamera.position.z += 2;
+const manuallyChanged = fitCamera.position.z;
+fitCamera.aspect = 2;
+fitContext.fitCameraAfterResize(fitCamera, fitControls, car, refitted);
+assert.strictEqual(fitCamera.position.z, manuallyChanged, "a manual zoom is not overwritten by an older automatic fit");
+assert.strictEqual(fitContext.fitCameraToModel(fitCamera, fitControls, null), false, "missing models are ignored");
 console.log("Scene snapshot checks passed");

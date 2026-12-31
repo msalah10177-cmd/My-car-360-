@@ -112,10 +112,9 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) startCameraWatch()
+        else Toast.makeText(this, "Camera permission is needed for camera auto reverse", Toast.LENGTH_LONG).show()
         if (activePane == Pane.CAMERA && activityStarted) cameraPanel?.start()
     }
-    private val cameraAutoReverse: Boolean
-        get() = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).getBoolean(CAMERA_AUTO_REVERSE, false)
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
@@ -432,7 +431,7 @@ class MainActivity : ComponentActivity() {
 
     private val locationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Permissions granted/denied — WebView Geolocation will automatically use result */ }
+    ) { requestCameraPermissionIfNeeded() }
 
     private val blePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -746,11 +745,6 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
-        fun openCameraAutoReverse() {
-            runOnUiThread { showCameraAutoReverse() }
-        }
-
-        @JavascriptInterface
         fun closePane() {
             runOnUiThread { showHomePane() }
         }
@@ -768,13 +762,15 @@ class MainActivity : ComponentActivity() {
         reportPreviousCrash()
 
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        requestLocationPermissionsIfNeeded()
+        val locationPermissionRequested = requestLocationPermissionsIfNeeded()
 
         canbusManager = FytCanbusManager(
             this,
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
             // In camera mode the picture is the only trigger, so FYT cannot fight it.
-            { active -> if (!cameraAutoReverse) handleReverse(active) },
+            { active ->
+                if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) handleReverse(active)
+            },
             { values ->
                 rearRadar = values
                 dispatchParking()
@@ -918,6 +914,7 @@ class MainActivity : ComponentActivity() {
         })
         onBackPressedDispatcher.addCallback(this, ambientBackCallback)
         setContentView(appLayout)
+        if (!locationPermissionRequested) requestCameraPermissionIfNeeded()
         val wakeFilter = IntentFilter()
         listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON, FYT_ACC_OFF, FYT_ACC_ON).forEach(wakeFilter::addAction)
         ContextCompat.registerReceiver(this, screenWakeReceiver, wakeFilter, ContextCompat.RECEIVER_EXPORTED)
@@ -1038,7 +1035,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun requestLocationPermissionsIfNeeded() {
+    private fun requestLocationPermissionsIfNeeded(): Boolean {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
         if (fine != PackageManager.PERMISSION_GRANTED) {
             locationPermissionLauncher.launch(
@@ -1047,6 +1044,18 @@ class MainActivity : ComponentActivity() {
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+            return true
+        }
+        return false
+    }
+
+    private fun requestCameraPermissionIfNeeded() {
+        val preferences = getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE)
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED &&
+            !preferences.getBoolean(CAMERA_PERMISSION_ASKED, false)
+        ) {
+            preferences.edit().putBoolean(CAMERA_PERMISSION_ASKED, true).apply()
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
@@ -2296,40 +2305,13 @@ class MainActivity : ComponentActivity() {
 
     // Keeps the camera warm behind whatever is on screen, so its picture can act as the reverse signal.
     private fun startCameraWatch() {
-        if (!cameraAutoReverse || !activityStarted || appLayout.width <= 0 ||
+        if (!activityStarted || appLayout.width <= 0 ||
             checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
         ) return
         val panel = ensureCameraPanel()
         panel.setConcealed(activePane != Pane.CAMERA)
         panel.watchSignal { picture -> handleReverse(picture) }
         panel.start()
-    }
-
-    private fun showCameraAutoReverse() {
-        val enabled = cameraAutoReverse
-        val report = cameraPanel?.signalReport() ?: "Camera is not running"
-        AlertDialog.Builder(this)
-            .setTitle("Camera auto reverse (test): ${if (enabled) "ON" else "OFF"}")
-            .setMessage(
-                "Keep Local Reverse switch OFF. While SEAT is on screen, a camera picture opens the " +
-                    "split view and a blank screen closes it. Do not rely on it for safety.\n\n$report"
-            )
-            .setPositiveButton(if (enabled) "Turn off" else "Turn on") { _, _ -> setCameraAutoReverse(!enabled) }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
-    private fun setCameraAutoReverse(enabled: Boolean) {
-        getSharedPreferences(APP_PREFERENCES, MODE_PRIVATE).edit().putBoolean(CAMERA_AUTO_REVERSE, enabled).apply()
-        if (!enabled) {
-            cameraPanel?.watchSignal(null)
-            handleReverse(false)
-            if (activePane != Pane.CAMERA) removeCameraPanel()
-        } else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-        } else {
-            startCameraWatch()
-        }
     }
 
     private fun showCamera() {
@@ -2391,19 +2373,11 @@ class MainActivity : ComponentActivity() {
         appDrawer?.let { appLayout.removeView(it) }
         appDrawer = null
         if (pane != Pane.CAMERA) {
-            if (cameraAutoReverse) cameraPanel?.setConcealed(true) else removeCameraPanel()
+            cameraPanel?.setConcealed(true)
         }
         activePane = pane
         layoutAppWidget()
         dispatchPane()
-    }
-
-    private fun removeCameraPanel() {
-        cameraPanel?.let {
-            it.stop()
-            appLayout.removeView(it)
-        }
-        cameraPanel = null
     }
 
     private fun dispatchPane() {
@@ -2536,7 +2510,7 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val RIGHT_PANE_FRACTION = .63f
         const val APP_PREFERENCES = "aerodrive_preferences"
-        const val CAMERA_AUTO_REVERSE = "camera_auto_reverse"
+        const val CAMERA_PERMISSION_ASKED = "camera_permission_asked"
         const val LAST_CRASH = "last_crash"
         const val CARLINK_PACKAGE = "com.syu.carlink"
         const val SELECTED_BLE_ADDRESS = "selected_ble_address"

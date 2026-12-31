@@ -55320,6 +55320,17 @@ function createParkingGuide() {
 				block.material.color.setHex(value <= 0 ? 6583435 : ratio > .66 ? 2278750 : ratio > .33 ? 15381256 : 15680580);
 			});
 		},
+		updateOverlay(svg, camera) {
+			group.updateMatrixWorld(true);
+			blocks.forEach((block, index) => {
+				const points = [[-.24, -.225], [.24, -.225], [.24, .225], [-.24, .225]].map(([x, y]) => {
+					const point = block.localToWorld(new Vector3(x, y, -.06)).project(camera);
+					return `${(point.x + 1) * 50},${(1 - point.y) * 50}`;
+				});
+				svg.children[index].setAttribute("points", points.join(" "));
+				svg.children[index].setAttribute("fill", `#${block.material.color.getHexString()}`);
+			});
+		},
 		dispose() {
 			geometry.dispose();
 			blocks.forEach((block) => block.material.dispose());
@@ -55447,10 +55458,56 @@ function getTargetCameraConfig(mode, view, aspect, speedKmh = 0, outPos = _scrat
 function getTargetModelPosX(_mode, _view, _aspect = 1) {
 	return 0;
 }
+function fitCameraToModel(camera, controls, model) {
+	if (!model) return false;
+	model.updateMatrixWorld(true);
+	const bounds = new Box3().setFromObject(model);
+	if (bounds.isEmpty()) return false;
+	const direction = camera.position.clone().sub(controls.target);
+	const distance = direction.length();
+	if (!distance) return false;
+	direction.normalize();
+	const probe = camera.clone();
+	const corners = [];
+	for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) corners.push(new Vector3(x, y, z));
+	const fits = (value) => {
+		probe.position.copy(controls.target).addScaledVector(direction, value);
+		probe.lookAt(controls.target);
+		probe.updateMatrixWorld();
+		return corners.every((corner) => {
+			const point = corner.clone().project(probe);
+			return Number.isFinite(point.x) && Number.isFinite(point.y) && point.z >= -1 && point.z <= 1 && Math.abs(point.x) <= .9 && Math.abs(point.y) <= .9;
+		});
+	};
+	if (fits(distance)) return false;
+	const limit = Math.max(distance, camera.far * .9);
+	let high = distance;
+	while (high < limit && !fits(high)) high = Math.min(limit, high * 2);
+	if (!fits(high)) return false;
+	let low = distance;
+	for (let i = 0; i < 16; i++) {
+		const middle = (low + high) / 2;
+		if (fits(middle)) high = middle;
+		else low = middle;
+	}
+	camera.position.copy(controls.target).addScaledVector(direction, high);
+	controls.maxDistance = Math.max(controls.maxDistance, high);
+	return true;
+}
+function fitCameraAfterResize(camera, controls, model, previousFit) {
+	let distance = camera.position.distanceTo(controls.target);
+	if (previousFit && camera.position.distanceTo(previousFit.position) < .001 && controls.target.distanceTo(previousFit.target) < .001) {
+		distance = previousFit.distance;
+		const direction = camera.position.clone().sub(controls.target).normalize();
+		camera.position.copy(controls.target).addScaledVector(direction, distance);
+	}
+	if (!fitCameraToModel(camera, controls, model)) return null;
+	return { distance, position: camera.position.clone(), target: controls.target.clone() };
+}
 function setInfoCameraOffset(camera, width, height, infoOpen, compact = false, sportActive = false, activeView = "tilt") {
 	camera.zoom = compact ? 1 : 1.08;
 	const x = (infoOpen || sportActive && !compact) && width >= height ? width * .24 : 0;
-	const y = height * ((compact ? .06 : 0) + (activeView === "back" ? .06 : 0));
+	const y = height * ((compact ? -.06 : 0) + (activeView === "back" ? .06 : 0));
 	if (x || y) camera.setViewOffset(width, height, x, y, width, height);
 	else camera.clearViewOffset();
 	camera.updateProjectionMatrix();
@@ -55632,6 +55689,13 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let animationFrameId = 0;
 		let isLoopRunning = false;
 		let isDisposed = false;
+		let parkingSavedView = null;
+		let parkingSnapshotReady = false;
+		let parkingSnapshotModel = null;
+		let parkingOverlayCamera = null;
+		let captureParkingSnapshot = () => {};
+		let fitAfterResize = false;
+		let resizeCameraFit = null;
 		let lastTime = performance.now();
 		const WELCOME_START_Z = -14;
 		const WELCOME_DURATION = 2.25;
@@ -55643,7 +55707,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			isLoopRunning = false;
 		};
 		const startRenderLoop = () => {
-			if (isDisposed || isSuspendedRef.current || isLoopRunning) return;
+			if (isDisposed || isSuspendedRef.current || isLoopRunning || parkingSnapshotReady) return;
 			isLoopRunning = true;
 			const now = performance.now();
 			lastTime = now;
@@ -55651,6 +55715,10 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		};
 		wakeRenderLoopRef.current = () => {
 			if (isDisposed || isSuspendedRef.current) return;
+			if (parkingSavedView) {
+				if (!parkingSnapshotReady || parkingSnapshotModel !== currentModelGroupRef.current) captureParkingSnapshot();
+				return;
+			}
 			if (!isLoopRunning) startRenderLoop();
 		};
 		const controls = new OrbitControls(camera, renderer.domElement);
@@ -55719,7 +55787,15 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		window.addEventListener("aerodrive:ambient-transition", handleAmbientTransition);
 		const parkingGuide = createParkingGuide();
 		scene.add(parkingGuide.group);
-		let parkingSavedView = null;
+		const parkingSnapshot = document.createElement("canvas");
+		const parkingOverlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		parkingOverlay.setAttribute("viewBox", "0 0 100 100");
+		parkingOverlay.setAttribute("preserveAspectRatio", "none");
+		for (let i = 0; i < PARKING_SENSOR_X.length; i++) parkingOverlay.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "polygon"));
+		for (const element of [parkingSnapshot, parkingOverlay]) {
+			Object.assign(element.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", display: "none" });
+			container.appendChild(element);
+		}
 		const applyParkingView = () => {
 			targetCameraPosRef.current.set(0, 6.4, -5.6);
 			targetLookAtRef.current.set(0, .35, -1.2);
@@ -55733,6 +55809,44 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			}
 			isTransitioningRef.current = true;
 		};
+		captureParkingSnapshot = () => {
+			if (!parkingSavedView || isDisposed || isSuspendedRef.current) return;
+			applyParkingView();
+			camera.position.copy(targetCameraPosRef.current);
+			controls.target.copy(targetLookAtRef.current);
+			camera.lookAt(controls.target);
+			camera.updateMatrixWorld();
+			parkingOverlayCamera = camera.clone();
+			if (currentModelGroupRef.current) {
+				currentModelGroupRef.current.position.x = targetModelPosXRef.current;
+				currentModelGroupRef.current.rotation.y = 0;
+			}
+			parkingGuide.group.visible = false;
+			renderer.render(scene, camera);
+			const context = parkingSnapshot.getContext("2d");
+			if (!context) {
+				console.error("Could not create parking snapshot");
+				parkingSnapshot.style.display = "none";
+				parkingOverlay.style.display = "none";
+				renderer.domElement.style.visibility = "visible";
+				controls.enabled = true;
+				parkingGuide.group.visible = true;
+				startRenderLoop();
+				return;
+			}
+			parkingSnapshot.width = renderer.domElement.width;
+			parkingSnapshot.height = renderer.domElement.height;
+			context.drawImage(renderer.domElement, 0, 0);
+			parkingSnapshot.style.display = "block";
+			parkingOverlay.style.display = "block";
+			renderer.domElement.style.visibility = "hidden";
+			parkingSnapshotModel = currentModelGroupRef.current;
+			parkingSnapshotReady = true;
+			controls.enabled = false;
+			parkingGuide.group.visible = true;
+			parkingGuide.updateOverlay(parkingOverlay, parkingOverlayCamera);
+			stopRenderLoop();
+		};
 		const handleParking = () => {
 			const state = window.__aeroParking;
 			parkingGuide.group.position.x = targetModelPosXRef.current;
@@ -55743,13 +55857,20 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 						position: camera.position.clone(), target: controls.target.clone(),
 						rotation: currentModelGroupRef.current?.rotation.y ?? 0
 					};
-					applyParkingView();
+					captureParkingSnapshot();
 				}
+				if (parkingSnapshotReady) parkingGuide.updateOverlay(parkingOverlay, parkingOverlayCamera);
 			} else if (parkingSavedView) {
 				targetCameraPosRef.current.copy(parkingSavedView.position);
 				targetLookAtRef.current.copy(parkingSavedView.target);
 				targetModelRotationYRef.current = parkingSavedView.rotation;
 				parkingSavedView = null;
+				parkingSnapshotReady = false;
+				parkingOverlayCamera = null;
+				parkingSnapshot.style.display = "none";
+				parkingOverlay.style.display = "none";
+				renderer.domElement.style.visibility = "visible";
+				controls.enabled = true;
 				isTransitioningRef.current = true;
 			}
 			startRenderLoop();
@@ -55781,12 +55902,19 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				return;
 			}
 			if (ambientSavedCamera) return;
-			const newConfig = getTargetCameraConfig(appModeRef.current, activeViewRef.current, newAspect, curSpeedKmh);
-			targetCameraPosRef.current.copy(newConfig.pos);
-			targetLookAtRef.current.copy(newConfig.lookAt);
-			targetModelPosXRef.current = getTargetModelPosX(appModeRef.current, activeViewRef.current, newAspect);
-			isTransitioningRef.current = true;
-			if (parkingSavedView) applyParkingView();
+			if (parkingSavedView) {
+				parkingSnapshotReady = false;
+				captureParkingSnapshot();
+			} else {
+				fitAfterResize = true;
+			}
+			if (!parkingSavedView && !isTransitioningRef.current) {
+				resizeCameraFit = fitCameraAfterResize(camera, controls, currentModelGroupRef.current, resizeCameraFit);
+				fitAfterResize = false;
+				targetCameraPosRef.current.copy(camera.position);
+				targetLookAtRef.current.copy(controls.target);
+				if (currentModelGroupRef.current) targetModelRotationYRef.current = currentModelGroupRef.current.rotation.y;
+			}
 			startRenderLoop();
 		};
 		window.addEventListener("resize", handleResize);
@@ -55901,6 +56029,11 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 						currentModelGroupRef.current.position.x = targetModelPosXRef.current;
 					}
 					isTransitioningRef.current = false;
+					if (fitAfterResize) {
+						resizeCameraFit = fitCameraAfterResize(cameraRef.current, controlsRef.current, currentModelGroupRef.current, resizeCameraFit);
+						targetCameraPosRef.current.copy(cameraRef.current.position);
+						fitAfterResize = false;
+					}
 				}
 			}
 			if (isPointerOrbiting || currentTime < controlsActiveUntil || isTransitioningRef.current || isWelcomeIntroRef.current) {
@@ -55924,10 +56057,11 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				} catch {}
 				if (reason === "background" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
 			} else {
-				renderer.domElement.style.visibility = "visible";
+				renderer.domElement.style.visibility = parkingSnapshotReady ? "hidden" : "visible";
 				const resumeNow = performance.now();
 				lastTime = resumeNow;
-				startRenderLoop();
+				if (parkingSavedView && !parkingSnapshotReady) captureParkingSnapshot();
+				else startRenderLoop();
 			}
 		});
 		suspensionControllerRef = suspensionController;
@@ -55939,6 +56073,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		window.addEventListener("aerodrive:screen-wake", handleScreenWake);
 		renderer.domElement.addEventListener("webglcontextrestored", handleScreenWake);
 		isSuspendedRef.current = suspensionController.isSuspended();
+		if (window.__aeroParking?.active) handleParking();
 		if (!isSuspendedRef.current) startRenderLoop();
 		else renderer.domElement.style.visibility = "hidden";
 		return () => {
@@ -57328,7 +57463,7 @@ function getHudGlassDayTint(color) {
 }
 function VolumeButtons({ sound, onCommand }) {
 	const button = (direction) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-		type: "button", className: "hud-dock-button hud-volume-toggle",
+		type: "button", className: `hud-dock-button hud-volume-toggle hud-volume-${direction}`,
 		"aria-label": `Volume ${direction}`, title: sound.available ? `Volume ${direction}` : "FYT unavailable",
 		disabled: !sound.available,
 		onClick: (event) => { event.stopPropagation(); onCommand(direction); },
@@ -57356,7 +57491,7 @@ function VolumeButtons({ sound, onCommand }) {
 function MuteButton({ sound, onCommand }) {
 	const status = !sound.available ? "FYT unavailable" : sound.muted === null ? "Toggle mute (state unknown)" : sound.muted ? "Unmute" : "Mute";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-		type: "button", className: "hud-dock-button hud-volume-toggle", "aria-label": status,
+		type: "button", className: "hud-dock-button hud-volume-toggle hud-mute", "aria-label": status,
 		"aria-pressed": sound.muted === null ? void 0 : sound.muted, title: status, disabled: !sound.available,
 		onClick: (event) => { event.stopPropagation(); onCommand("mute"); },
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
@@ -57598,7 +57733,7 @@ var ClockHUD = import_react.memo(({ currentTheme, is24Hour = true, showSeconds =
 				},
 				title: "Open Settings Menu",
 				"aria-label": "Open settings",
-				className: "hud-dock-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
+				className: "hud-dock-button hud-settings-button pointer-events-auto flex items-center justify-center rounded-full transition-colors cursor-pointer active:scale-95",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Settings, { className: "w-5 h-5 sm:w-6 sm:h-6 text-cyan-400 shrink-0 stroke-[2.25]" })
 			})]
 			})]
@@ -58312,7 +58447,6 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onToggleSportEnabled, "aria-pressed": sportEnabled, className: "px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-white", children: sportEnabled ? "Sport" : "Classic" })
 										]
 									}),
-									typeof window !== "undefined" && window.AeroDriveNative?.openCameraAutoReverse && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: () => window.AeroDriveNative.openCameraAutoReverse(), className: "w-full px-2.5 py-1 rounded text-xs font-semibold bg-zinc-800 text-white", children: "Camera auto reverse" }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "grid grid-cols-2 gap-2",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
