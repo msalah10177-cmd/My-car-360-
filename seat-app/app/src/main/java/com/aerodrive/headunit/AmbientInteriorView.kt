@@ -17,7 +17,11 @@ import android.view.View
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
+    // Upward extensions of the wallpapers for tall panes: 1024 px wide, 600 px above the base and 74 px over it.
+    private val nightSky by lazy { context.assets.open("ambient-sky.webp").use { BitmapFactory.decodeStream(it) } }
+    private val daySky by lazy { context.assets.open("ambient-sky-day.webp").use { BitmapFactory.decodeStream(it) } }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val topFill = Paint()
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -130,22 +134,29 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         }
     }
 
-    fun imageBounds(): RectF {
-        val bounds = AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, false)
+    fun lightingBounds(viewWidth: Int = width, viewHeight: Int = height): RectF {
+        val bounds = AmbientPreviewLayout.bounds(viewWidth, viewHeight, nightBase.width, nightBase.height, false)
         return RectF(bounds[0], bounds[1], bounds[2], bounds[3])
-    }
-
-    fun lightingBounds(): RectF {
-        return imageBounds()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
-        val bounds = imageBounds()
+        val bounds = lightingBounds()
         val base = if (dayMode) dayBase else nightBase
         paint.alpha = 255
         canvas.drawBitmap(base, null, bounds, paint)
+        val scale = bounds.width() / 1024f
+        // With a thinner bar the extension's mirror would be off screen while it covers the original one.
+        if (bounds.top > 120f * scale) {
+            val sky = if (dayMode) daySky else nightSky
+            val skyTop = bounds.top - 600f * scale
+            if (skyTop > 0f) {
+                topFill.color = sky.getPixel(sky.width / 2, 0)
+                canvas.drawRect(bounds.left, 0f, bounds.right, skyTop + 1f, topFill)
+            }
+            canvas.drawBitmap(sky, null, RectF(bounds.left, skyTop, bounds.right, bounds.top + 74f * scale), paint)
+        }
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
         canvas.scale(bounds.width() / base.width, bounds.height() / base.height)

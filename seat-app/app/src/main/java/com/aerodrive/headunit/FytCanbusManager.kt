@@ -23,13 +23,16 @@ import java.util.concurrent.ConcurrentHashMap
 class FytCanbusManager(
     private val context: Context,
     private val onSnapshotUpdate: (jsonPayload: String) -> Unit,
-    private val onReverseUpdate: (active: Boolean) -> Unit
+    private val onReverseUpdate: (active: Boolean) -> Unit,
+    private val onRadarUpdate: (values: IntArray) -> Unit
 ) {
     companion object {
         private const val MODULE_CODE_MAIN = 0
         private const val MODULE_CODE_SOUND = 4
         private const val MODULE_CODE_CANBUS = 7
         private const val MAIN_REVERSE_CODE = 12
+        // FYT main module: rear radar left, mid-left, mid-right, right.
+        private val MAIN_REAR_RADAR_CODES = 18..21
         private const val SOUND_COMMAND_VOLUME = 0
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
@@ -124,8 +127,19 @@ class FytCanbusManager(
         }
     }
 
+    private val rearRadar = IntArray(4)
+
     private val mainCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
+            if (updateCode in MAIN_REAR_RADAR_CODES) {
+                val value = ints?.firstOrNull() ?: return
+                mainHandler.post {
+                    if (!isStarted || !isSyuBound) return@post
+                    rearRadar[updateCode - MAIN_REAR_RADAR_CODES.first] = value
+                    onRadarUpdate(rearRadar.copyOf())
+                }
+                return
+            }
             if (updateCode != MAIN_REVERSE_CODE) return
             val active = (ints?.firstOrNull() ?: return) != 0
             mainHandler.post {
@@ -230,6 +244,7 @@ class FytCanbusManager(
                         Log.w("AeroDrive", "FYT main module unavailable; reverse detection disabled")
                     } else {
                         module.register(mainCallback, MAIN_REVERSE_CODE, 1)
+                        MAIN_REAR_RADAR_CODES.forEach { module.register(mainCallback, it, 1) }
                     }
                 } catch (error: Exception) {
                     Log.w("AeroDrive", "Unable to subscribe to FYT reverse signal", error)
@@ -343,6 +358,7 @@ class FytCanbusManager(
         }
         try {
             mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
+            MAIN_REAR_RADAR_CODES.forEach { mainModule?.unregister(mainCallback, it) }
         } catch (error: Exception) {
             Log.w("AeroDrive", "Unable to unsubscribe from FYT reverse signal", error)
         }

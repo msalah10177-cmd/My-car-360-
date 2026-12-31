@@ -55014,10 +55014,6 @@ function createRenderSuspensionController(targetElement, onChange) {
 	let currentSuspendedState = false;
 	let currentReason = "active";
 	const computeState = () => {
-		if (window.__aeroReverseActive === true) return {
-			suspended: true,
-			reason: "reverse"
-		};
 		if (window.__aeroSceneActive === false) return {
 			suspended: true,
 			reason: "background"
@@ -55044,7 +55040,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 		if (suspended !== currentSuspendedState || reason !== currentReason) {
 			currentSuspendedState = suspended;
 			currentReason = reason;
-			syncBodyClass(currentSuspendedState && reason !== "reverse" && reason !== "background");
+			syncBodyClass(currentSuspendedState && reason !== "background");
 			onChange(currentSuspendedState, currentReason);
 		}
 	};
@@ -55150,7 +55146,7 @@ function createRenderSuspensionController(targetElement, onChange) {
 	const initialState = computeState();
 	currentSuspendedState = initialState.suspended;
 	currentReason = initialState.reason;
-	syncBodyClass(currentSuspendedState && currentReason !== "reverse" && currentReason !== "background");
+	syncBodyClass(currentSuspendedState && currentReason !== "background");
 	return {
 		isSuspended: () => currentSuspendedState,
 		getReason: () => currentReason,
@@ -55297,6 +55293,38 @@ function applyModelQualitySettings(root, quality) {
 			else updateMat(child.material);
 		}
 	});
+}
+var PARKING_SENSOR_X = [.78, .26, -.26, -.78];
+// Wall behind the car: one block per rear sensor (RL, RML, RMR, RR), closer and redder as the reading drops.
+function createParkingGuide() {
+	const group = new Group();
+	group.visible = false;
+	const geometry = new BoxGeometry(.48, .45, .12);
+	const blocks = PARKING_SENSOR_X.map((x) => {
+		const block = new Mesh(geometry, new MeshBasicMaterial({ color: 6583435, toneMapped: false }));
+		block.position.set(x, .23, -3.5);
+		group.add(block);
+		return block;
+	});
+	let max = 4;
+	return {
+		group,
+		update(state) {
+			group.visible = state?.active === true;
+			blocks.forEach((block, index) => {
+				const value = state?.sensors?.[index] ?? 0;
+				max = Math.max(max, value);
+				// 0 is treated as "nothing detected".
+				const ratio = value > 0 ? value / max : 1;
+				block.position.z = -(2.1 + ratio * 1.4);
+				block.material.color.setHex(value <= 0 ? 6583435 : ratio > .66 ? 2278750 : ratio > .33 ? 15381256 : 15680580);
+			});
+		},
+		dispose() {
+			geometry.dispose();
+			blocks.forEach((block) => block.material.dispose());
+		}
+	};
 }
 var _scratchPos = new Vector3();
 var _scratchLookAt = new Vector3();
@@ -55689,6 +55717,39 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			startRenderLoop();
 		};
 		window.addEventListener("aerodrive:ambient-transition", handleAmbientTransition);
+		const parkingGuide = createParkingGuide();
+		scene.add(parkingGuide.group);
+		let parkingSavedView = null;
+		const applyParkingView = () => {
+			targetCameraPosRef.current.set(0, 6.4, -5.6);
+			targetLookAtRef.current.set(0, 0, -1.2);
+			targetModelRotationYRef.current = 0;
+			isWelcomeIntroRef.current = false;
+			if (currentModelGroupRef.current) currentModelGroupRef.current.position.z = 0;
+			isTransitioningRef.current = true;
+		};
+		const handleParking = () => {
+			const state = window.__aeroParking;
+			parkingGuide.group.position.x = targetModelPosXRef.current;
+			parkingGuide.update(state);
+			if (state?.active === true) {
+				if (!parkingSavedView) {
+					parkingSavedView = {
+						position: camera.position.clone(), target: controls.target.clone(),
+						rotation: currentModelGroupRef.current?.rotation.y ?? 0
+					};
+					applyParkingView();
+				}
+			} else if (parkingSavedView) {
+				targetCameraPosRef.current.copy(parkingSavedView.position);
+				targetLookAtRef.current.copy(parkingSavedView.target);
+				targetModelRotationYRef.current = parkingSavedView.rotation;
+				parkingSavedView = null;
+				isTransitioningRef.current = true;
+			}
+			startRenderLoop();
+		};
+		window.addEventListener("aerodrive:parking", handleParking);
 		let lastWidth = width;
 		let lastHeight = height;
 		const handleResize = () => {
@@ -55720,6 +55781,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			targetLookAtRef.current.copy(newConfig.lookAt);
 			targetModelPosXRef.current = getTargetModelPosX(appModeRef.current, activeViewRef.current, newAspect);
 			isTransitioningRef.current = true;
+			if (parkingSavedView) applyParkingView();
 			startRenderLoop();
 		};
 		window.addEventListener("resize", handleResize);
@@ -55802,7 +55864,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 					}
 				} else {
 					if (wheelControllerRef.current) wheelControllerRef.current.update(0, delta, 0);
-					if (currentModelGroupRef.current && autoRotateRef.current && !ambientSavedCamera && !hasOpenDoor(doorStatesRef.current) && !isTransitioningRef.current) {
+					if (currentModelGroupRef.current && autoRotateRef.current && !ambientSavedCamera && !parkingSavedView && !hasOpenDoor(doorStatesRef.current) && !isTransitioningRef.current) {
 						hasActiveAnimation = true;
 						const rotSpeed = rotationSpeedRef.current * rotationDirRef.current * .55 * delta;
 						currentModelGroupRef.current.rotation.y += rotSpeed;
@@ -55855,7 +55917,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				try {
 					renderer.getContext().flush();
 				} catch {}
-				if (reason === "reverse" || reason === "background" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
+				if (reason === "background" || reason === "occluded") renderer.domElement.style.visibility = "hidden";
 			} else {
 				renderer.domElement.style.visibility = "visible";
 				const resumeNow = performance.now();
@@ -55884,6 +55946,8 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			suspensionController.dispose();
 			window.removeEventListener("resize", handleResize);
 			window.removeEventListener("aerodrive:ambient-transition", handleAmbientTransition);
+			window.removeEventListener("aerodrive:parking", handleParking);
+			parkingGuide.dispose();
 			controls.dispose();
 			wheelControllerRef.current = null;
 			if (carLightsControllerRef.current) {
@@ -58397,7 +58461,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 	})] });
 });
 // src/components/QuickViewBar.tsx
-function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, children }) {
+function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControlsVisible, glassColor, onActivate, onStorageError, initialTop, initialLeft, children }) {
 	const [position, setPosition] = (0, import_react.useState)(() => {
 		try {
 			const saved = window.localStorage.getItem(storageKey);
@@ -58418,11 +58482,12 @@ function FloatingShortcut({ storageKey, label, name, side, isDayMode, isControls
 		transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`
 	} : {
 		[side]: `max(8px, env(safe-area-inset-${side}, 0px))`,
+		...(initialLeft ? { left: initialLeft } : {}),
 		...(initialTop ? { top: initialTop } : { bottom: isControlsVisible ? "calc(min(26vh, 175px) + 6.5rem + env(safe-area-inset-bottom, 0px))" : "var(--hud-shortcut-bottom, calc(68px + env(safe-area-inset-bottom, 0px)))" })
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 		type: "button", title: `${label} (drag to move)`, "aria-label": label,
-		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut`,
+		className: `hud-surface ${isDayMode ? "hud-surface-day" : "hud-surface-night"} hud-floating-shortcut${name ? "" : " hud-floating-logo"}`,
 		style: { position: "fixed", zIndex: 50, touchAction: "none", "--hud-glass-night": getHudGlassTint(glassColor), "--hud-glass-day": getHudGlassDayTint(glassColor), "--hud-glass-highlight": getHudGlassHighlight(glassColor), ...pointStyle },
 		onPointerDown: (event) => {
 			if (event.button !== 0) return;
@@ -58603,7 +58668,7 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				}),
 				pane !== "carlink" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-						storageKey: "seat_return_widget_position", label: "Open CarPlay", name: "CarPlay", side: "left", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+						storageKey: "seat_carplay_row_position", label: "Open CarPlay", name: "CarPlay", side: "left", initialTop: "calc(max(8px, env(safe-area-inset-top, 0px)) + var(--hud-widget-height, 60px) + 14px)", initialLeft: pane === "home" ? void 0 : "80px", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 						onActivate: onReturnHome,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 							viewBox: "0 0 24 24", fill: "none", stroke: "#34d399", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", width: 24, height: 24, "aria-hidden": true,
@@ -58613,12 +58678,20 @@ var QuickViewBar = import_react.memo(({ activeView, onSelectView, appMode, autoR
 					})
 				}),
 				pane !== "home" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_fullscreen_button_position", label: "Return to full screen", name: "Full screen", side: "right", initialTop: "40vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					storageKey: "seat_fullscreen_logo_position", label: "Return to full screen", side: "left", initialTop: "calc(max(8px, env(safe-area-inset-top, 0px)) + var(--hud-widget-height, 60px) + 14px)", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.closePane(),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": true, children: "⛶" })
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, {
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", { src: "/assets/seat-logo.svg", alt: "", draggable: false, style: { width: 30, height: 26, filter: isDayMode ? "brightness(0.15)" : "none" } }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+								viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M4 12h16m-6-6 6 6-6 6" })
+							})
+						]
+					})
 				}),
 				pane !== "camera" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FloatingShortcut, {
-					storageKey: "seat_camera_button_position", label: "Open camera", name: "Camera", side: "left", initialTop: "65vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
+					storageKey: "seat_camera_button_position", label: "Open camera", name: "Camera", side: "left", initialTop: pane === "home" ? "65vh" : "48vh", isDayMode, isControlsVisible, glassColor: activeColorValue, onStorageError,
 					onActivate: () => window.AeroDriveNative.openCamera(),
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 						viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", className: "h-6 w-6", "aria-hidden": true,

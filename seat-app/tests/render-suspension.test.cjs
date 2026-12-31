@@ -42,32 +42,20 @@ assert.strictEqual(controller.isSuspended(), false);
 assert(listeners.has("aerodrive:screen-wake"));
 context.window.__aeroReverseActive = true;
 update();
-listeners.get("aerodrive:screen-wake")();
-assert.strictEqual(controller.getReason(), "reverse");
-assert.strictEqual(bodySuspended, false);
+assert.strictEqual(controller.isSuspended(), false, "the car and parking wall keep rendering during reverse");
 context.window.__aeroSceneActive = false;
 update();
-context.window.__aeroReverseActive = false;
-update();
+listeners.get("aerodrive:screen-wake")();
 assert.strictEqual(controller.getReason(), "background");
 assert.strictEqual(bodySuspended, false);
 context.window.__aeroSceneActive = true;
 update();
 assert.strictEqual(controller.isSuspended(), false);
-assert.deepStrictEqual(changes, [[true, "reverse"], [true, "background"], [false, "active"]]);
+assert.deepStrictEqual(changes, [[true, "background"], [false, "active"]]);
 controller.dispose();
 assert.strictEqual(listeners.has("aerodrive:scene-activity"), false);
 assert.strictEqual(listeners.has("aerodrive:screen-wake"), false);
 
-context.window.__aeroReverseActive = true;
-const initiallyReversing = context.createRenderSuspensionController(
-  { clientWidth: 800, clientHeight: 480 }, () => {}
-);
-assert.strictEqual(initiallyReversing.getReason(), "reverse");
-assert.strictEqual(bodySuspended, false);
-initiallyReversing.dispose();
-
-context.window.__aeroReverseActive = false;
 context.window.innerWidth = 800;
 context.window.innerHeight = 480;
 let observeIntersection;
@@ -87,9 +75,6 @@ assert.strictEqual(wakeController.getReason(), "occluded");
 listeners.get("aerodrive:screen-wake")();
 assert.strictEqual(wakeController.getReason(), "active", "wake rechecks stale intersection state");
 assert.deepStrictEqual(wakeChanges, [[true, "occluded"], [false, "active"]]);
-context.window.__aeroReverseActive = true;
-listeners.get("aerodrive:screen-wake")();
-assert.strictEqual(wakeController.getReason(), "reverse", "wake must not bypass reverse suspension");
 wakeController.dispose();
 assert(!source.includes('reason: "gpu_contention"'), "slow frames must not suspend an otherwise visible scene");
 
@@ -118,7 +103,7 @@ const rendererContext = {
 };
 vm.createContext(rendererContext);
 vm.runInContext(source.slice(callbackStart, callbackEnd), rendererContext);
-rendererCallback(true, "reverse");
+rendererCallback(true, "background");
 assert.strictEqual(canvas.style.visibility, "hidden");
 assert.strictEqual(rendererContext.isSuspendedRef.current, true);
 assert.strictEqual(stops, 1);

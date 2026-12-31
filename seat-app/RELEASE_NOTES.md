@@ -1,3 +1,13 @@
+# SEAT v1.0.138 (test build)
+
+- Reverse opens camera 2 in the right 60%, rotated upright and filled. The previous layout returns afterwards.
+- Rear parking sensor readout and a wall behind the 3D car.
+- Ambient split view: controls cover the bottom black bar, and generated sky fills the top (day and night).
+- Full screen is now a SEAT logo with arrow, with CarPlay beside it.
+- Split 40%: bigger button bar, volume on its own row, and no overlapping widgets.
+
+**Not tested on the head unit.** Keep the factory camera app off. Please check camera orientation/mirroring, and send a photo of the sensor numbers when near and far (the scale is assumed).
+
 # SEAT v1.0.137 (test build)
 
 - Fixes the crash when pressing CarPlay: removed the forced fullscreen launch option added in v1.0.135.

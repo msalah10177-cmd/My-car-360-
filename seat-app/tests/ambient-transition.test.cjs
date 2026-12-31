@@ -6,7 +6,7 @@ const assert = require("assert");
 const source = fs.readFileSync(path.join(__dirname, "../app/src/main/assets/www/assets/index-seat-v160.js"), "utf8");
 const activity = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/MainActivity.kt"), "utf8");
 const interior = fs.readFileSync(path.join(__dirname, "../app/src/main/java/com/aerodrive/headunit/AmbientInteriorView.kt"), "utf8");
-assert(interior.includes("AmbientPreviewLayout.bounds(width, height, nightBase.width, nightBase.height, false)") &&
+assert(interior.includes("AmbientPreviewLayout.bounds(viewWidth, viewHeight, nightBase.width, nightBase.height, false)") &&
   interior.includes("if (dayMode) dayBase else nightBase") &&
   interior.includes("canvas.drawBitmap(base, null, bounds, paint)") &&
   interior.includes("canvas.scale(bounds.width() / base.width, bounds.height() / base.height)"),
@@ -61,8 +61,9 @@ assert(activity.includes("listOf(powerToggle, autoBrightness, matchSwitch, wallp
   activity.includes("controls.addView(actionsColumn"), "toggles use a full-width horizontal row");
 assert(activity.includes('Triple(1, .40f, .62f), Triple(1, .60f, .62f)') &&
   activity.includes("selectZone(zonePositions[index].first)") &&
-  activity.includes("root.height - panelBottom - panelHeight - dp(40)"), "zone selectors remain above the raised bar and both floor selectors control zone 2");
+  activity.includes("root.height - panelParams.bottomMargin - panelParams.height - dp(40)"), "zone selectors remain above the raised bar and both floor selectors control zone 2");
 assert(activity.includes("AmbientPreviewLayout.bottomInset(height, dp(8), dp(56))") &&
+  activity.includes("val fillBar = !isFull && bar >= dp(96)") &&
   activity.includes("AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (isFull) 200 else 160))") &&
   activity.includes("AmbientPreviewLayout.contentScale(panelHeight, contentHeight)") &&
   activity.includes("this.height = contentHeight") &&

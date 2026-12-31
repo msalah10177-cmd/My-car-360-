@@ -96,6 +96,9 @@ class MainActivity : ComponentActivity() {
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
+    private var rearRadar: IntArray? = null
+    private var paneBeforeReverse = Pane.HOME
+    private var broughtForwardForReverse = false
     private var appWidget: AppWidgetPanel? = null
     private var activePane = Pane.HOME
     private var appDrawer: View? = null
@@ -120,7 +123,8 @@ class MainActivity : ComponentActivity() {
                         maybeStartAmbientWarning()
                     }
                     scheduleAmbientRestore()
-                    if (activityStarted) showHomePane()
+                    // A wake during reverse must not close the camera.
+                    if (activityStarted && !reverseActive) showHomePane()
                 }
             }
         }
@@ -736,12 +740,10 @@ class MainActivity : ComponentActivity() {
         canbusManager = FytCanbusManager(
             this,
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
-            { active ->
-                reverseActive = active
-                // Free the camera so the factory reverse screen can use it.
-                if (active && activePane == Pane.CAMERA) showHomePane()
-                if (active) stopAmbientWarning() else maybeStartAmbientWarning()
-                dispatchSceneActive()
+            { active -> handleReverse(active) },
+            { values ->
+                rearRadar = values
+                dispatchParking()
             }
         )
 
@@ -816,6 +818,7 @@ class MainActivity : ComponentActivity() {
                     dispatchSceneActive()
                     dispatchWindowMode()
                     dispatchPane()
+                    dispatchParking()
                     dispatchCanbusSnapshot(canbusManager.buildJsonSnapshot())
                     dispatchAmbientWallpaper()
                 }
@@ -938,7 +941,7 @@ class MainActivity : ComponentActivity() {
     private fun dispatchSceneActive() {
         if (!isWebReady) return
         webView.evaluateJavascript(
-            "window.__aeroSceneActive = $sceneActive; window.__aeroReverseActive = $reverseActive; window.dispatchEvent(new Event('aerodrive:scene-activity'));",
+            "window.__aeroSceneActive = $sceneActive; window.dispatchEvent(new Event('aerodrive:scene-activity'));",
             null
         )
     }
@@ -1414,9 +1417,8 @@ class MainActivity : ComponentActivity() {
                 val x = bounds.left + bounds.width() * xFraction
                 val y = bounds.top + bounds.height() * yFraction
                 button.x = (x - dp(20)).coerceIn(0f, (root.width - dp(40)).coerceAtLeast(0).toFloat())
-                val panelBottom = AmbientPreviewLayout.bottomInset(root.height, dp(8), dp(56))
-                val panelHeight = AmbientPreviewLayout.panelHeight(root.height - panelBottom + dp(8), dp(8), dp(if (root.width > root.height * 1.4f) 200 else 160))
-                val maxY = (root.height - panelBottom - panelHeight - dp(40)).coerceAtLeast(0)
+                val panelParams = panel.layoutParams as FrameLayout.LayoutParams
+                val maxY = (root.height - panelParams.bottomMargin - panelParams.height - dp(40)).coerceAtLeast(0)
                 button.y = (y - dp(20)).coerceIn(0f, maxY.toFloat())
                 button.backgroundTintList = null
                 button.background = GradientDrawable().apply {
@@ -1469,8 +1471,13 @@ class MainActivity : ComponentActivity() {
                 colorSlider.layoutParams = (colorSlider.layoutParams as LinearLayout.LayoutParams).apply {
                     this.height = dp(if (isFull) 36 else 24)
                 }
-                val panelHeight = AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (isFull) 200 else 160))
-                val panelWidth = (width - dp(16)).coerceAtLeast(0)
+                // In the split pane the controls fill the whole black bar under the artwork.
+                val bar = height - kotlin.math.ceil(preview.lightingBounds(width, height).bottom).toInt()
+                val fillBar = !isFull && bar >= dp(96)
+                val panelMargin = if (fillBar) 0 else dp(8)
+                val panelHeight = if (fillBar) bar else
+                    AmbientPreviewLayout.panelHeight(height - panelBottom + dp(8), dp(8), dp(if (isFull) 200 else 160))
+                val panelWidth = (width - 2 * panelMargin).coerceAtLeast(0)
                 for (i in 0 until toggles.childCount) {
                     val child = toggles.getChildAt(i)
                     child.layoutParams = (child.layoutParams as LinearLayout.LayoutParams).apply { this.height = dp(if (isFull) 50 else 40) }
@@ -1504,8 +1511,11 @@ class MainActivity : ComponentActivity() {
                 panel.layoutParams = (panel.layoutParams as FrameLayout.LayoutParams).apply {
                     this.width = panelWidth
                     this.height = panelHeight
-                    bottomMargin = panelBottom
+                    leftMargin = panelMargin
+                    rightMargin = panelMargin
+                    bottomMargin = if (fillBar) 0 else panelBottom
                 }
+                controls.translationY = if (fillBar) ((panelHeight - contentHeight * scale) / 2f).coerceAtLeast(0f) else 0f
                 ambientEditRevision++
             }
             if (root.width > 0 && root.height > 0) {
@@ -2197,14 +2207,61 @@ class MainActivity : ComponentActivity() {
         appWidget = it
     }
 
+    // Reverse shows the camera in the right pane, then puts back whatever was there before.
+    private fun handleReverse(active: Boolean) {
+        if (active == reverseActive) return
+        reverseActive = active
+        if (active) {
+            stopAmbientWarning()
+            paneBeforeReverse = activePane
+            broughtForwardForReverse = !activityStarted
+            if (broughtForwardForReverse) {
+                startActivity(
+                    Intent(this, MainActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
+                )
+            }
+            showCamera()
+        } else {
+            rearRadar = null
+            if (activePane == Pane.CAMERA) {
+                when (paneBeforeReverse) {
+                    Pane.CARLINK -> showCarLink()
+                    Pane.AMBIENT -> {
+                        showHomePane()
+                        showAmbientLightControls()
+                    }
+                    Pane.DRAWER -> showAppDrawer()
+                    Pane.CAMERA, Pane.HOME -> showHomePane()
+                }
+            }
+            if (broughtForwardForReverse) moveTaskToBack(true)
+            broughtForwardForReverse = false
+            maybeStartAmbientWarning()
+        }
+        dispatchParking()
+    }
+
+    private fun dispatchParking() {
+        if (reverseActive) cameraPanel?.showSensors(rearRadar)
+        if (!isWebReady) return
+        val values = rearRadar?.joinToString(",") ?: ""
+        webView.evaluateJavascript(
+            "window.__aeroParking = {active: $reverseActive, sensors: [$values]}; window.dispatchEvent(new Event('aerodrive:parking'));",
+            null
+        )
+    }
+
     private fun showCamera() {
-        if (reverseActive) return
         setPane(Pane.CAMERA)
         val panel = cameraPanel ?: CameraPanel(this).also {
             appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
             cameraPanel = it
         }
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            panel.showSensors(rearRadar)
             panel.start()
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
