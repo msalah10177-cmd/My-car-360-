@@ -77,6 +77,8 @@ import java.util.ArrayDeque
 import java.util.Calendar
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
 
@@ -96,6 +98,7 @@ class MainActivity : ComponentActivity() {
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
+    @Volatile private var lastFytReverse: Boolean? = null
     private var rearRadar: IntArray? = null
     private var paneBeforeReverse = Pane.HOME
     private var broughtForwardForReverse = false
@@ -718,6 +721,11 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun openReverseDiagnostic() {
+            runOnUiThread { showReverseDiagnostic() }
+        }
+
+        @JavascriptInterface
         fun closePane() {
             runOnUiThread { showHomePane() }
         }
@@ -740,7 +748,10 @@ class MainActivity : ComponentActivity() {
         canbusManager = FytCanbusManager(
             this,
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
-            { active -> handleReverse(active) },
+            { active ->
+                lastFytReverse = active
+                handleReverse(active)
+            },
             { values ->
                 rearRadar = values
                 dispatchParking()
@@ -2205,6 +2216,79 @@ class MainActivity : ComponentActivity() {
         it.visibility = View.INVISIBLE
         appLayout.addView(it, 1, FrameLayout.LayoutParams(0, -1, Gravity.END))
         appWidget = it
+    }
+
+    private fun showReverseDiagnostic() {
+        val instructions = "Read-only 20-second test. With Local Reverse switch OFF, " +
+            "secure the stationary vehicle and have a helper start the test. " +
+            "Select reverse, then select park or neutral. Do not drive or use the screen while moving. " +
+            "Photograph the result. This test does not change camera settings."
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Reverse signal test")
+            .setMessage(instructions)
+            .setPositiveButton("Start", null)
+            .setNegativeButton("Close", null)
+            .create()
+        val open = AtomicBoolean(true)
+        dialog.setOnDismissListener { open.set(false) }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                dialog.setMessage("Recording for 20 seconds. Keep the vehicle stationary.")
+                Thread {
+                    val changes = mutableListOf<String>()
+                    var previous: String? = null
+                    val started = SystemClock.elapsedRealtime()
+                    for (second in 0..20) {
+                        if (!open.get()) return@Thread
+                        val mcu = readMcuReverseProperty()
+                        val fyt = if (canbusManager.isSyuBound) {
+                            lastFytReverse?.let { if (it) "on" else "off" } ?: "waiting"
+                        } else "disconnected"
+                        val state = "MCU=$mcu, FYT last=$fyt"
+                        if (state != previous) {
+                            changes.add("${(SystemClock.elapsedRealtime() - started) / 1000}s: $state")
+                            previous = state
+                        }
+                        if (second < 20) Thread.sleep(1000)
+                    }
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed && dialog.isShowing) {
+                            dialog.setMessage(
+                                "Local Reverse switch OFF. Photograph this result:\n\n" +
+                                    changes.joinToString("\n") +
+                                    "\n\nMCU is an unverified signal, not a gear indicator."
+                            )
+                            dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun readMcuReverseProperty(): String {
+        return try {
+            val process = ProcessBuilder("/system/bin/getprop", "sys.fyt.mcu_reverse").start()
+            if (!process.waitFor(1, TimeUnit.SECONDS)) {
+                process.destroy()
+                Log.w("AeroDrive", "MCU reverse property read timed out")
+                "unavailable (timeout)"
+            } else if (process.exitValue() != 0) {
+                Log.w("AeroDrive", "MCU reverse property read failed: ${process.exitValue()}")
+                "unavailable (read failed)"
+            } else {
+                when (val value = process.inputStream.bufferedReader().use { it.readText().trim() }) {
+                    "0", "1" -> value
+                    "" -> "unavailable (empty)"
+                    else -> "unexpected: $value"
+                }
+            }
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to read MCU reverse property", error)
+            "unavailable (error)"
+        }
     }
 
     // Reverse shows the camera in the right pane, then puts back whatever was there before.

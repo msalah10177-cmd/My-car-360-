@@ -1,5 +1,7 @@
 # SEAT — Native Android Headunit App
 
+**Reverse signal test (diagnostic build):** In Settings > Headunit, tap **Reverse signal test**. With Local Reverse switch OFF and the vehicle securely stationary, have a helper start the recording, select reverse and then return to park or neutral. Photograph the result. The test only reads the FYT state and an unverified MCU property; it does not change settings or prevent the factory camera from opening. An empty or inaccessible property is reported as unavailable. Do not rely on the result as a gear indicator.
+
 This is the complete, self-contained **Native Android APK** project for **SEAT** (including the offline 3D web bundle, Draco and Basis/ETC1S decoders, wallpapers, and native FYT `com.syu.ms` CANBus support).
 
 This directory is the release source. The root `AeroDrive-3D-Native-APK-Project.zip` is a legacy archive and is not used to build releases.

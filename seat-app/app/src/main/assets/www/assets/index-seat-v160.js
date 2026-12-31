@@ -58275,6 +58275,12 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
+							typeof window !== "undefined" && typeof window.AeroDriveNative?.openReverseDiagnostic === "function" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => window.AeroDriveNative.openReverseDiagnostic(),
+								className: "w-full p-2 rounded-xl bg-zinc-900/80 border border-white/10 text-xs text-white",
+								children: "Reverse signal test"
+							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
