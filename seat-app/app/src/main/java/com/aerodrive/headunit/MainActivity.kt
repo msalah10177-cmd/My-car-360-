@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
                         maybeStartAmbientWarning()
                     }
                     scheduleAmbientRestore()
+                    if (!reverseActive) cameraPanel?.restart()
                     // A wake during reverse must not close the camera.
                     if (activityStarted && !reverseActive) showHomePane()
                 }

@@ -1,3 +1,11 @@
+# SEAT v1.0.148 (test build)
+
+- In split view the 3D car is centred between the speed widget and the fuel range, so the dock no longer covers it (3D and road modes). It zooms out if needed.
+- In reverse the car and parking sensor blocks are centred on the left side.
+- After a long sleep the camera is reopened on wake, and again if it stops delivering frames, without toggling the switch.
+
+**Not tested on the head unit.** Framing was checked in a browser; the camera fix was only compiled.
+
 # SEAT v1.0.147 (test build)
 
 - On the ambient light screen, SEAT's wallpaper (or colour) now shows only through the windshield and side windows. The car interior looks as it did before.

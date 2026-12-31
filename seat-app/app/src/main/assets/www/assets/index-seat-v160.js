@@ -55694,6 +55694,67 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 		let parkingSnapshotModel = null;
 		let parkingOverlayCamera = null;
 		let captureParkingSnapshot = () => {};
+		let splitFrame = null;
+		let splitFrameKey = "";
+		const splitFrameBounds = new Map();
+		// Split view: centre the car between the top widgets and the range/dock, zooming out if it does not fit.
+		const frameSplitModel = () => {
+			const model = currentModelGroupRef.current;
+			const pane = window.__aeroPane;
+			if (!pane || pane === "home" || !model || ambientSavedCamera) return;
+			const width = container.clientWidth, height = container.clientHeight;
+			const origin = container.getBoundingClientRect().top;
+			const rects = (selector) => [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()).filter((rect) => rect.height > 0);
+			const top = Math.max(0, ...rects(".hud-widget, .hud-speed").map((rect) => rect.bottom - origin)) + 8;
+			const bottom = Math.min(height, ...rects(".hud-range, .hud-dock").map((rect) => rect.top - origin)) - 8;
+			if (width < 4 || bottom - top < 80) return;
+			const position = isWelcomeIntroRef.current ? welcomeTargetCamPosRef.current : targetCameraPosRef.current;
+			const target = isWelcomeIntroRef.current ? welcomeTargetLookAtRef.current : targetLookAtRef.current;
+			const laneX = targetModelPosXRef.current;
+			const key = [model.uuid, width, height, top, bottom, laneX, !!parkingSavedView, ...position.toArray(), ...target.toArray()].join();
+			if (key !== splitFrameKey) {
+				let bounds = splitFrameBounds.get(model.uuid);
+				if (!bounds) {
+					// Measured unrotated so auto-rotation does not make the framing pulse.
+					const savedPosition = model.position.clone(), savedRotation = model.rotation.clone();
+					model.position.set(0, 0, 0);
+					model.rotation.set(0, 0, 0);
+					model.updateMatrixWorld(true);
+					bounds = new Box3().setFromObject(model);
+					model.position.copy(savedPosition);
+					model.rotation.copy(savedRotation);
+					model.updateMatrixWorld(true);
+					if (bounds.isEmpty()) return;
+					splitFrameBounds.set(model.uuid, bounds);
+				}
+				const probe = camera.clone();
+				probe.clearViewOffset();
+				probe.zoom = 1;
+				probe.position.copy(position);
+				probe.lookAt(target);
+				probe.updateMatrixWorld();
+				probe.updateProjectionMatrix();
+				const points = [];
+				for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) points.push(new Vector3(x + laneX, y, z));
+				// Reverse also has to show the farthest parking sensor blocks behind the car.
+				if (parkingSavedView) points.push(new Vector3(laneX - 1.2, .55, -3.55), new Vector3(laneX + 1.2, .55, -3.55));
+				let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+				for (const point of points) {
+					point.project(probe);
+					if (!(point.z >= -1 && point.z <= 1)) return;
+					minX = Math.min(minX, (point.x + 1) * width / 2);
+					maxX = Math.max(maxX, (point.x + 1) * width / 2);
+					minY = Math.min(minY, (1 - point.y) * height / 2);
+					maxY = Math.max(maxY, (1 - point.y) * height / 2);
+				}
+				const zoom = Math.min(1, (bottom - top) / (maxY - minY), width * .94 / (maxX - minX));
+				const centre = height / 2 + ((minY + maxY) / 2 - height / 2) * zoom;
+				splitFrame = { zoom, x: ((minX + maxX) / 2 - width / 2) * zoom, y: centre - (top + bottom) / 2 };
+				splitFrameKey = key;
+			}
+			camera.zoom = splitFrame.zoom;
+			camera.setViewOffset(width, height, splitFrame.x, splitFrame.y, width, height);
+		};
 		let fitAfterResize = false;
 		let resizeCameraFit = null;
 		let lastTime = performance.now();
@@ -55816,11 +55877,12 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			controls.target.copy(targetLookAtRef.current);
 			camera.lookAt(controls.target);
 			camera.updateMatrixWorld();
-			parkingOverlayCamera = camera.clone();
 			if (currentModelGroupRef.current) {
 				currentModelGroupRef.current.position.x = targetModelPosXRef.current;
 				currentModelGroupRef.current.rotation.y = 0;
 			}
+			frameSplitModel();
+			parkingOverlayCamera = camera.clone();
 			parkingGuide.group.visible = false;
 			renderer.render(scene, camera);
 			const context = parkingSnapshot.getContext("2d");
@@ -56040,6 +56102,7 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 				hasActiveAnimation = true;
 				controls.update();
 			}
+			frameSplitModel();
 			renderer.render(scene, camera);
 			if (!isSuspendedRef.current && hasActiveAnimation) animationFrameId = requestAnimationFrame(animate);
 			else {
@@ -56254,8 +56317,18 @@ var ThreeCanvas = import_react.memo(({ currentTheme, customColorHex, autoRotate,
 			wakeRenderLoopRef.current?.();
 		};
 		update();
-		window.addEventListener("aerodrive:pane", update);
-		return () => window.removeEventListener("aerodrive:pane", update);
+		// The dock is laid out after the pane changes, so render once more to frame the car against it.
+		let settle = 0;
+		const handlePane = () => {
+			update();
+			clearTimeout(settle);
+			settle = setTimeout(() => wakeRenderLoopRef.current?.(), 500);
+		};
+		window.addEventListener("aerodrive:pane", handlePane);
+		return () => {
+			clearTimeout(settle);
+			window.removeEventListener("aerodrive:pane", handlePane);
+		};
 	}, [infoOpen, sportActive, activeView]);
 	(0, import_react.useEffect)(() => {
 		if (!cameraRef.current) return;

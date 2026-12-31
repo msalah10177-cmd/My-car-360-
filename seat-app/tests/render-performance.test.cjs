@@ -232,6 +232,7 @@ const context = {
   controlsRef: ref(null),
   renderer: { render() { renders++; } },
   scene: {},
+  frameSplitModel() {},
   camera: {},
   performance: { now: () => 0 },
   showFpsRef: ref(false),
@@ -282,7 +283,7 @@ const parkingContext = {
   parkingOverlay: { style: {} },
   renderer: { domElement: { width: 300, height: 600, style: {} }, render() { snapshotRenders++; } },
   scene: {}, window: { __aeroParking: { active: true, sensors: [1, 2, 3, 4] } },
-  applyParkingView() {}, stopRenderLoop() { stopped++; }, startRenderLoop() {}, console
+  applyParkingView() {}, frameSplitModel() {}, stopRenderLoop() { stopped++; }, startRenderLoop() {}, console
 };
 vm.createContext(parkingContext);
 vm.runInContext(source.slice(parkingStart, parkingEnd) + "\nglobalThis.handle = handleParking;", parkingContext);
