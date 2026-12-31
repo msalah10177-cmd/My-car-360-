@@ -2323,15 +2323,9 @@ class MainActivity : ComponentActivity() {
                         } else {
                             try {
                                 showHomePane()
-                                startActivity(
-                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    fullscreenLaunchOptions(Display.DEFAULT_DISPLAY)
-                                )
-                            } catch (error: ActivityNotFoundException) {
+                                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (error: RuntimeException) {
                                 Log.e("AeroDrive", "Could not open $pkg", error)
-                                Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
-                            } catch (error: SecurityException) {
-                                Log.e("AeroDrive", "App launch denied: $pkg", error)
                                 Toast.makeText(this@MainActivity, "Could not open app", Toast.LENGTH_SHORT).show()
                             }
                         }

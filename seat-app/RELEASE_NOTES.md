@@ -1,3 +1,11 @@
+# SEAT v1.0.137 (test build)
+
+- Fixes the crash when pressing CarPlay: removed the forced fullscreen launch option added in v1.0.135.
+- The CarLink display itself is now set to fullscreen. If that launch fails, SEAT retries as a window instead of crashing.
+- Restart the head unit after installing.
+
+**Not tested on the head unit.** The crash did not reproduce on an emulator. The CarLink title bar may still appear.
+
 # SEAT v1.0.136 (test build)
 
 - Crash fix attempt: removed the hidden CarLink background feed and the automatic CarLink start after launch/wake. CarLink starts when you press CarPlay.
