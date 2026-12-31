@@ -221,6 +221,7 @@ const context = {
   carLightsControllerRef: ref(null),
   carMaintenanceControllerRef: ref(null),
   appModeRef: ref("showroom"),
+  parkingSavedView: null,
   wheelControllerRef: ref(null),
   currentModelGroupRef: ref(null),
   isTransitioningRef: ref(false),
@@ -252,6 +253,12 @@ context.isSuspendedRef.current = true;
 context.runFrame(1020);
 assert.strictEqual(renders, 121, "suspended scenes must not render");
 assert.strictEqual(scheduled, 120);
+context.isSuspendedRef.current = false;
+context.appModeRef.current = "road";
+context.parkingSavedView = {};
+context.roadEnvRef = ref({ update() { throw new Error("road animation must not run while parking"); } });
+context.runFrame(1030);
+assert.strictEqual(scheduled, 120, "an idle parking view does not schedule another frame");
 const effectStart = source.indexOf("\t(0, import_react.useEffect)(() => {\n\t\tconst curSpeedKmh =");
 const effectEnd = source.indexOf("\n\t(0, import_react.useEffect)(() => {", effectStart + 10);
 assert(effectStart >= 0 && effectEnd > effectStart);

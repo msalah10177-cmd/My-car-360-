@@ -1,3 +1,12 @@
+# SEAT v1.0.142 (test build)
+
+- Camera auto reverse from the previous test build is included. In reverse, raw sensor text is removed from the camera, the dashboard shows only its top widgets, and the parking view has been reframed.
+- CarPlay, camera, ambient controls and app drawer use a 37/63 split. CarPlay and ambient shortcuts move to the split dock; volume appears between its buttons. The manual camera widget is removed.
+- Sport mode is available in full screen only; the daytime needle is dark. The app drawer follows the selected wallpaper or color.
+- Road animation pauses while parking; sensor updates still redraw the parking guide. Existing ambient wallpaper extensions are reused rather than newly generated.
+
+**Not tested on the head unit.** Check layout, performance, parking sensors and camera framing while safely parked. Camera auto reverse can misread dark or noisy pictures; do not rely on it for safety. Keep Local Reverse off for camera auto reverse.
+
 # SEAT v1.0.138 (test build)
 
 - Reverse opens camera 2 in the right 60%, rotated upright and filled. The previous layout returns afterwards.

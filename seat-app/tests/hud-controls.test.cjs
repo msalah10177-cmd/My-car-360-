@@ -70,7 +70,7 @@ assert(!source.slice(source.indexOf("var ClockHUD ="), end).includes("useVehicle
 const shell = hud.props.children.find(child => child && child.props.className?.includes("hud-controls-shell"));
 const dock = shell.props.children[1];
 assert(dock);
-const dockItems = bar => [...bar.props.children[0].props.children, ...bar.props.children[2].props.children];
+const dockItems = bar => [...bar.props.children[0].props.children, ...bar.props.children[bar.props.children.length - 1].props.children];
 assert.strictEqual(dockItems(dock).length, 6);
 assert.strictEqual(dockItems(dock)[0], quickViews);
 const nativeHud = context.ClockHUD({
@@ -174,7 +174,7 @@ assert.strictEqual(context.serviceAlertState(vehicleZero), true);
 assert(source.includes('useDismissedAnimation("seat_cleared_oil_alarm_v1", false)'), "cleared oil alarm persists until explicitly restored");
 assert.match(source, /if \(!nativeCanbus\.isNativeApk\) \{\s*manualService\.recordGpsSpeed\(speed, timestamp\);\s*return;/, "native oil distance must not use GPS");
 assert(source.includes("serviceRemainingKm: serviceReading?.km ?? null") && source.includes("vehicleService: nativeCanbus.isNativeApk"), "settings must display the vehicle reading or unavailable");
-const shortcutIcon = source.slice(source.indexOf('storageKey: "seat_carplay_row_position"'), source.indexOf('// src/utils/storage.ts'));
+const shortcutIcon = source.slice(source.indexOf('storageKey: "seat_carplay_bottom_position"'), source.indexOf('// src/utils/storage.ts'));
 assert(shortcutIcon.includes('label: "Open CarPlay"') && shortcutIcon.includes('fill: "#34d399", stroke: "none"'), "CarPlay shortcut uses the green play icon");
 assert(!source.includes('seat_fullscreen_widget_size') && !source.includes('onSelectWidgetSize'), "previous widget size preference no longer changes the layout");
 const fixedSizes = hudCss.match(/html\[data-aero-full-screen="true"\] \{([^}]*)\}/s)[1];

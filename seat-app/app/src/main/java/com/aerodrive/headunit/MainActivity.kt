@@ -28,6 +28,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.hardware.display.DisplayManager
@@ -102,6 +103,9 @@ class MainActivity : ComponentActivity() {
     private var appWidget: AppWidgetPanel? = null
     private var activePane = Pane.HOME
     private var appDrawer: View? = null
+    private var drawerColor = Color.BLACK
+    private var drawerWallpaper = ""
+    private var drawerDayMode = false
     private var cameraPanel: CameraPanel? = null
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -709,6 +713,24 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 ambientDayMode = day
                 ambientPreview?.setDayMode(day)
+            }
+        }
+
+        @JavascriptInterface
+        fun updateDrawerTheme(color: String, wallpaper: String, day: Boolean) {
+            runOnUiThread {
+                val parsedColor = try {
+                    Color.parseColor(color)
+                } catch (error: IllegalArgumentException) {
+                    Log.w("AeroDrive", "Invalid drawer color: $color", error)
+                    return@runOnUiThread
+                }
+                val safeWallpaper = wallpaper.takeIf { it.matches(Regex("/wallpapers/ios27/Wallpaper[A-Za-z]+-(Dark|Light)\\.jpg")) } ?: ""
+                if (drawerColor == parsedColor && drawerWallpaper == safeWallpaper && drawerDayMode == day) return@runOnUiThread
+                drawerColor = parsedColor
+                drawerWallpaper = safeWallpaper
+                drawerDayMode = day
+                if (activePane == Pane.DRAWER) showAppDrawer()
             }
         }
 
@@ -1545,7 +1567,7 @@ class MainActivity : ComponentActivity() {
             ambientPreview = null
         }
         root.alpha = 0f
-        appLayout.addView(root, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
+        appLayout.addView(root, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
         ambientBackCallback.isEnabled = true
         animateAmbientPanel(1f)
     }
@@ -2258,7 +2280,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispatchParking() {
-        if (reverseActive) cameraPanel?.showSensors(rearRadar)
         if (!isWebReady) return
         val values = rearRadar?.joinToString(",") ?: ""
         webView.evaluateJavascript(
@@ -2268,7 +2289,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun ensureCameraPanel(): CameraPanel = cameraPanel ?: CameraPanel(this).also {
-        appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
+        appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
         cameraPanel = it
     }
 
@@ -2315,7 +2336,6 @@ class MainActivity : ComponentActivity() {
         val panel = ensureCameraPanel()
         panel.setConcealed(false)
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-            panel.showSensors(rearRadar)
             panel.start()
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -2353,7 +2373,7 @@ class MainActivity : ComponentActivity() {
         setPane(Pane.CARLINK)
         val panel = ensureCarLinkPanel()
         layoutAppWidget()
-        if (panel.prepare((appLayout.width * .6f).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
+        if (panel.prepare((appLayout.width * RIGHT_PANE_FRACTION).toInt(), appLayout.height)) panel.launch(CARLINK_PACKAGE)
     }
 
     private fun showHomePane() = setPane(Pane.HOME)
@@ -2389,7 +2409,7 @@ class MainActivity : ComponentActivity() {
 
     private fun layoutAppWidget() {
         if (!::appLayout.isInitialized) return
-        val width = if (activePane == Pane.HOME) 0 else (appLayout.width * .6f).toInt()
+        val width = if (activePane == Pane.HOME) 0 else (appLayout.width * RIGHT_PANE_FRACTION).toInt()
         appWidget?.let { panel ->
             panel.visibility = if (activePane == Pane.CARLINK) View.VISIBLE else View.INVISIBLE
             val params = panel.layoutParams as FrameLayout.LayoutParams
@@ -2419,7 +2439,7 @@ class MainActivity : ComponentActivity() {
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase(Locale.ROOT) }
         val grid = GridLayout(this).apply {
-            columnCount = ((appLayout.width * .6f / dp(120)).toInt()).coerceIn(2, 5)
+            columnCount = ((appLayout.width * RIGHT_PANE_FRACTION / dp(120)).toInt()).coerceIn(2, 5)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
         apps.forEach { info ->
@@ -2448,27 +2468,46 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            cell.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)) },
-                LinearLayout.LayoutParams(dp(48), dp(48)))
+            cell.addView(ImageView(this).apply {
+                setImageDrawable(info.loadIcon(packageManager))
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (drawerDayMode) 0xAAFFFFFF.toInt() else 0x66202A38)
+                    setStroke(dp(1), if (drawerDayMode) 0xAAFFFFFF.toInt() else 0x88FFFFFF.toInt())
+                }
+            }, LinearLayout.LayoutParams(dp(52), dp(52)))
             cell.addView(TextView(this).apply {
                 text = info.loadLabel(packageManager)
-                setTextColor(Color.WHITE)
+                setTextColor(if (drawerDayMode) Color.BLACK else Color.WHITE)
                 gravity = Gravity.CENTER
                 maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(-1, dp(40)))
             grid.addView(cell, GridLayout.LayoutParams().apply {
                 width = 0
-                height = dp(108)
+                height = dp(112)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
             })
         }
-        val drawer = ScrollView(this).apply {
-            setBackgroundColor(0xFF171A20.toInt())
-            addView(grid)
+        val drawer = FrameLayout(this).apply {
+            setBackgroundColor(drawerColor)
+            if (drawerWallpaper.isNotEmpty()) {
+                try {
+                    val image = assets.open("www${drawerWallpaper}").use { Drawable.createFromStream(it, null) }
+                    addView(ImageView(this@MainActivity).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageDrawable(image)
+                    }, FrameLayout.LayoutParams(-1, -1))
+                } catch (error: java.io.IOException) {
+                    Log.e("AeroDrive", "Could not load drawer wallpaper $drawerWallpaper", error)
+                    Toast.makeText(this@MainActivity, "Drawer wallpaper unavailable", Toast.LENGTH_SHORT).show()
+                }
+            }
+            addView(ScrollView(this@MainActivity).apply { addView(grid) }, FrameLayout.LayoutParams(-1, -1))
         }
         appDrawer = drawer
-        appLayout.addView(drawer, FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END))
+        appLayout.addView(drawer, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
     }
 
     private fun setDashboardRightMargin(margin: Int) {
@@ -2499,6 +2538,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val RIGHT_PANE_FRACTION = .63f
         const val APP_PREFERENCES = "aerodrive_preferences"
         const val CAMERA_AUTO_REVERSE = "camera_auto_reverse"
         const val LAST_CRASH = "last_crash"

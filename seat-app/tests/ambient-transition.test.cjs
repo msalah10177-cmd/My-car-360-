@@ -83,8 +83,8 @@ const layoutHandler = activity.slice(layoutStart, layoutEnd);
 assert(layoutHandler.includes("ambientEditRevision++") &&
   !layoutHandler.includes("syncPreviewFromPreferences()") && !layoutHandler.includes("brightness.progress ="),
   "resizing preserves in-progress edits and invalidates older controller responses");
-assert(activity.includes("FrameLayout.LayoutParams((appLayout.width * .6f).toInt(), -1, Gravity.END)"),
-  "ambient controls occupy the right pane");
+assert(activity.includes("FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END)") &&
+  activity.includes("const val RIGHT_PANE_FRACTION = .63f"), "ambient controls occupy the 63% right pane");
 assert(activity.includes("powerToggle.setOnCheckedChangeListener") && activity.includes("sendAmbientPower(checked)"), "power is a single toggle");
 assert(activity.includes('enqueueAmbientCommand("0A01")') && activity.includes("ambientPreviewStatusRevision == ambientEditRevision"), "controller preview refresh rejects responses after local edits");
 assert(activity.includes("SystemClock.elapsedRealtime() - it >= 5000L") &&

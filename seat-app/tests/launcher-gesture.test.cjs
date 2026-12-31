@@ -56,8 +56,11 @@ assert.strictEqual(shortcuts[1], false, "CarPlay shortcut is hidden while open")
 shortcuts[2].props.onActivate();
 assert.strictEqual(closed, 1, "full screen closes the pane");
 assert.strictEqual(render("ambient")[0], false, "ambient shortcut is hidden while open");
-assert.strictEqual(render("home")[3].props.label, "Open camera");
-assert.strictEqual(render("camera")[3], false, "camera shortcut is hidden while open");
+assert.strictEqual(render("home").length, 3, "manual camera shortcut is removed");
+assert.strictEqual(render("camera")[2], false, "camera view has no full-screen shortcut");
+assert.strictEqual(render("carlink")[0], false, "ambient shortcut moves to the dock in split view");
+assert(source.includes('className: "hud-dock-button hud-split-shortcut", title: "Open CarPlay"'));
+assert(source.includes('className: "hud-dock-button hud-split-shortcut", title: "Ambient light"'));
 assert(source.includes("window.AeroDriveNative.openAppWidget()"), "dock opens the app drawer");
 assert(!source.includes("installModelDoubleTap"), "GLB double-tap action must be removed");
 assert(activity.includes("runOnUiThread { showCarLink() }") && activity.includes('const val CARLINK_PACKAGE = "com.syu.carlink"'));

@@ -28,7 +28,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private val handler = Handler(Looper.getMainLooper())
     private val preview = TextureView(activity)
     private val status = TextView(activity)
-    private val sensors = TextView(activity)
     private var device: CameraDevice? = null
     private var surface: Surface? = null
     private var wanted = false
@@ -79,9 +78,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         status.setTextColor(Color.WHITE)
         status.gravity = Gravity.CENTER
         addView(status, LayoutParams(-1, -1))
-        sensors.setTextColor(Color.WHITE)
-        sensors.setShadowLayer(4f, 0f, 1f, Color.BLACK)
-        addView(sensors, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         preview.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                 rotateUpright()
@@ -111,11 +107,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
             setRotate(-90f, w / 2, h / 2)
             postScale(w / h, h / w, w / 2, h / 2)
         })
-    }
-
-    /** Raw rear radar values (RL, RML, RMR, RR), shown so their scale can be checked in the car. */
-    fun showSensors(values: IntArray?) {
-        sensors.text = if (values == null) "Rear sensors: no data" else "Rear sensors: ${values.joinToString("  ")}"
     }
 
     /** Reports, several times a second, whether the camera is sending a picture. */
