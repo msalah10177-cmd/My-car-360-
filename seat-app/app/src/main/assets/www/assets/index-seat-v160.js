@@ -58297,7 +58297,7 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: onToggleSportEnabled, "aria-pressed": sportEnabled, className: "px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-white", children: sportEnabled ? "Sport" : "Classic" })
 										]
 									}),
-									window.AeroDriveNative?.openCameraAutoReverse && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: () => window.AeroDriveNative.openCameraAutoReverse(), className: "w-full px-2.5 py-1 rounded text-xs font-semibold bg-zinc-800 text-white", children: "Camera auto reverse" }),
+									typeof window !== "undefined" && window.AeroDriveNative?.openCameraAutoReverse && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { type: "button", onClick: () => window.AeroDriveNative.openCameraAutoReverse(), className: "w-full px-2.5 py-1 rounded text-xs font-semibold bg-zinc-800 text-white", children: "Camera auto reverse" }),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "grid grid-cols-2 gap-2",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
