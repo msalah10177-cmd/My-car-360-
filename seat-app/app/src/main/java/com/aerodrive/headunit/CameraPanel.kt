@@ -220,7 +220,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         if (current != generation) return
         close()
         status.text = "Camera unavailable ($reason)"
-        latestReading = "camera unavailable ($reason)"
     }
 
     private companion object {

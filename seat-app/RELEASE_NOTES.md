@@ -1,4 +1,4 @@
-# SEAT v1.0.144 (test build)
+# SEAT v1.0.145 (test build)
 
 - Camera auto reverse is enabled automatically when camera permission is granted; the test toggle is removed.
 - Lowers the 3D car in split view, places the fuel range just above the dock, and aligns the dock controls in two rows with day and night button styling.
