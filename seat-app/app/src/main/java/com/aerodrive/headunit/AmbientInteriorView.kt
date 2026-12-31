@@ -14,17 +14,23 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.view.View
+import kotlin.math.ceil
 
 class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int) : View(context) {
     private val nightBase = context.assets.open("ambient-base.png").use { BitmapFactory.decodeStream(it) }
     private val dayBase by lazy { context.assets.open("ambient-base-day.png").use { BitmapFactory.decodeStream(it) } }
+    // Upward extensions of the wallpapers for tall panes: 1024 px wide, 600 px above the base and 74 px over it.
+    private val nightSky by lazy { context.assets.open("ambient-sky.webp").use { BitmapFactory.decodeStream(it) } }
+    private val daySky by lazy { context.assets.open("ambient-sky-day.webp").use { BitmapFactory.decodeStream(it) } }
     private val floor by lazy { context.assets.open("ambient-floor.webp").use { BitmapFactory.decodeStream(it) } }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    // Fades the top and bottom of the artwork into the wallpaper behind this view.
-    private val fadePaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-    private var fadeTop = Float.NaN
-    private var fadeBottom = Float.NaN
+    private val fadePaint = Paint().apply {
+        shader = LinearGradient(0f, 0f, 0f, 1f, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP)
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    private val topFill = Paint()
     private val lightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -67,6 +73,16 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
     private var breathingFactor = 1f
     private var dayMode = false
     private var warningChannel: Int? = null
+    private var wallpaper: Drawable? = null
+    private var wallpaperColor = Color.BLACK
+
+    // Seen through the windshield and side windows, which are transparent in the artwork.
+    fun setWallpaper(image: Drawable?, color: Int) {
+        wallpaper = image
+        wallpaperColor = color
+        invalidate()
+    }
+
     fun setDayMode(day: Boolean) {
         if (dayMode == day) return
         dayMode = day
@@ -148,25 +164,40 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
         val bounds = lightingBounds()
         val base = if (dayMode) dayBase else nightBase
         paint.alpha = 255
-        val layer = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        canvas.drawBitmap(base, null, bounds, paint)
         val scale = bounds.width() / 1024f
-        var artBottom = bounds.bottom
-        // Seats and floor continue below the artwork in the split pane; same image day and night.
+        // With a thinner bar the extension's mirror would be off screen, so the original one stays.
+        val extended = bounds.top > 120f * scale
+        val skyTop = bounds.top - 600f * scale
+        val glassTop = if (extended) skyTop + 390f * scale else bounds.top
+        drawWallpaper(canvas, RectF(bounds.left, glassTop, bounds.right, bounds.top + bounds.height() * .34f))
+        // Crossfade the top of the artwork into the extension, and hide the second mirror behind its glass.
+        val layer = canvas.save()
+        if (extended) {
+            canvas.saveLayer(bounds, null)
+            val unit = bounds.width() / base.width
+            canvas.clipOutRect(bounds.left + 690f * unit, bounds.top,
+                bounds.left + 1010f * unit, bounds.top + 115f * unit)
+        }
+        canvas.drawBitmap(base, null, bounds, paint)
+        if (extended) {
+            canvas.translate(bounds.left, bounds.top + 30f * scale)
+            canvas.scale(bounds.width(), 44f * scale)
+            canvas.drawRect(0f, -1f, 1f, 1f, fadePaint)
+        }
+        canvas.restoreToCount(layer)
+        if (extended) {
+            val sky = if (dayMode) daySky else nightSky
+            if (skyTop > 0f) {
+                topFill.color = sky.getPixel(sky.width / 2, 0)
+                canvas.drawRect(bounds.left, 0f, bounds.right, skyTop + 1f, topFill)
+            }
+            canvas.drawBitmap(sky, null, RectF(bounds.left, skyTop, bounds.right, bounds.top + 74f * scale), paint)
+        }
+        // Seats and floor continue below the wallpaper in the split pane; same artwork day and night.
         if (height - bounds.bottom > 1f) {
             val floorTop = bounds.top + 526f * scale
-            artBottom = floorTop + 300f * scale
-            canvas.drawBitmap(floor, null, RectF(bounds.left, floorTop, bounds.right, artBottom), paint)
+            canvas.drawBitmap(floor, null, RectF(bounds.left, floorTop, bounds.right, floorTop + 300f * scale), paint)
         }
-        if (fadeTop != bounds.top || fadeBottom != artBottom) {
-            fadeTop = bounds.top
-            fadeBottom = artBottom
-            fadePaint.shader = LinearGradient(0f, fadeTop, 0f, fadeBottom,
-                intArrayOf(Color.TRANSPARENT, Color.BLACK, Color.BLACK, Color.TRANSPARENT),
-                floatArrayOf(0f, .24f, .88f, 1f), Shader.TileMode.CLAMP)
-        }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadePaint)
-        canvas.restoreToCount(layer)
         canvas.save()
         canvas.translate(bounds.left, bounds.top)
         canvas.scale(bounds.width() / base.width, bounds.height() / base.height)
@@ -200,6 +231,20 @@ class AmbientInteriorView(context: Context, initialColor: Int, initialLevel: Int
                 drawFootwellWash(canvas, 1130f, 545f, 330f, 110f)
                 canvas.restore()
             }
+        }
+        canvas.restore()
+    }
+
+    private fun drawWallpaper(canvas: Canvas, area: RectF) {
+        canvas.save()
+        canvas.clipRect(area)
+        canvas.drawColor(wallpaperColor)
+        wallpaper?.let { image ->
+            val crop = AmbientPreviewLayout.bounds(area.width().toInt(), area.height().toInt(),
+                image.intrinsicWidth, image.intrinsicHeight, true)
+            image.setBounds((area.left + crop[0]).toInt(), (area.top + crop[1]).toInt(),
+                ceil(area.left + crop[2]).toInt(), ceil(area.top + crop[3]).toInt())
+            image.draw(canvas)
         }
         canvas.restore()
     }

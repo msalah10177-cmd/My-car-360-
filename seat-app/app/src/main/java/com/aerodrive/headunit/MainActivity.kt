@@ -296,7 +296,6 @@ class MainActivity : ComponentActivity() {
         "Sky blue" to Color.rgb(40, 140, 255), "Violet" to Color.rgb(130, 60, 255)
     )
     private var ambientPreview: AmbientInteriorView? = null
-    private var ambientBackdrop: ImageView? = null
     private var ambientDayMode = false
     private var ambientWarningChannel: Int? = null
     private var ambientPanelCleanup: (() -> Unit)? = null
@@ -729,7 +728,7 @@ class MainActivity : ComponentActivity() {
                 drawerColor = parsedColor
                 drawerWallpaper = safeWallpaper
                 drawerDayMode = day
-                applyAmbientWallpaper()
+                ambientPreview?.setWallpaper(loadThemeWallpaper(), drawerColor)
                 if (activePane == Pane.DRAWER) showAppDrawer()
             }
         }
@@ -1217,10 +1216,7 @@ class MainActivity : ComponentActivity() {
             updatePreview()
         }
         updatePreview()
-        val backdrop = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        ambientBackdrop = backdrop
-        applyAmbientWallpaper()
-        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        preview.setWallpaper(loadThemeWallpaper(), drawerColor)
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val colorTrack = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
@@ -1438,8 +1434,6 @@ class MainActivity : ComponentActivity() {
         }
         val panel = FrameLayout(this).apply {
             background = glassBackground(4)
-            // Denser than the buttons so white text stays readable over the light day wallpaper.
-            (background as GradientDrawable).colors = intArrayOf(0xCC3A4557.toInt(), 0xE0121D2B.toInt())
             clipChildren = true
             addView(controls, FrameLayout.LayoutParams(-1, -2))
         }
@@ -1581,7 +1575,6 @@ class MainActivity : ComponentActivity() {
             preferences.unregisterOnSharedPreferenceChangeListener(brightnessPreferenceListener)
             ambientDiagnosticView = null
             ambientPreview = null
-            ambientBackdrop = null
         }
         root.alpha = 0f
         appLayout.addView(root, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
@@ -2505,12 +2498,6 @@ class MainActivity : ComponentActivity() {
             Toast.makeText(this, "Wallpaper unavailable", Toast.LENGTH_SHORT).show()
             null
         }
-    }
-
-    private fun applyAmbientWallpaper() {
-        val backdrop = ambientBackdrop ?: return
-        backdrop.setBackgroundColor(drawerColor)
-        backdrop.setImageDrawable(loadThemeWallpaper())
     }
 
     private fun setDashboardRightMargin(margin: Int) {

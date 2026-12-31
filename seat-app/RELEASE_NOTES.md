@@ -1,3 +1,9 @@
+# SEAT v1.0.147 (test build)
+
+- On the ambient light screen, SEAT's wallpaper (or colour) now shows only through the windshield and side windows. The car interior looks as it did before.
+
+**Not tested on the head unit.**
+
 # SEAT v1.0.146 (test build)
 
 - Bigger icons in the split button bar, with a larger app drawer button in the middle under the fuel range.
