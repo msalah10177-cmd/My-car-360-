@@ -73,12 +73,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Calendar
+import java.util.Collections
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : ComponentActivity() {
 
@@ -2222,7 +2226,8 @@ class MainActivity : ComponentActivity() {
         val instructions = "Read-only 20-second test. With Local Reverse switch OFF, " +
             "secure the stationary vehicle and have a helper start the test. " +
             "Select reverse, then select park or neutral. Do not drive or use the screen while moving. " +
-            "Photograph the result. This test does not change camera settings."
+            "Photograph the result. The test reads FYT reverse events from the system log; " +
+            "it does not change camera settings."
         val dialog = AlertDialog.Builder(this)
             .setTitle("Reverse signal test")
             .setMessage(instructions)
@@ -2239,6 +2244,7 @@ class MainActivity : ComponentActivity() {
                     val changes = mutableListOf<String>()
                     var previous: String? = null
                     val started = SystemClock.elapsedRealtime()
+                    val logStart = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
                     for (second in 0..20) {
                         if (!open.get()) return@Thread
                         val mcu = readMcuReverseProperty()
@@ -2252,12 +2258,14 @@ class MainActivity : ComponentActivity() {
                         }
                         if (second < 20) Thread.sleep(1000)
                     }
+                    val rawEvents = readReverseEvents(logStart)
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed && dialog.isShowing) {
                             dialog.setMessage(
                                 "Local Reverse switch OFF. Photograph this result:\n\n" +
                                     changes.joinToString("\n") +
-                                    "\n\nMCU is an unverified signal, not a gear indicator."
+                                    "\n\n$rawEvents" +
+                                    "\n\nSignals are unverified, not gear indicators."
                             )
                             dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
                         }
@@ -2266,6 +2274,55 @@ class MainActivity : ComponentActivity() {
             }
         }
         dialog.show()
+    }
+
+    private fun readReverseEvents(start: String): String {
+        if (checkSelfPermission(Manifest.permission.READ_LOGS) != PackageManager.PERMISSION_GRANTED) {
+            return "Raw events: unavailable (READ_LOGS not granted)"
+        }
+        return try {
+            val process = ProcessBuilder(
+                "/system/bin/logcat", "-b", "main", "-d", "-v", "brief",
+                "-T", start, "-s", "chip:E"
+            ).redirectErrorStream(true).start()
+            val events = Collections.synchronizedList(mutableListOf<String>())
+            val readError = AtomicReference<Exception?>(null)
+            val reader = Thread {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach { line ->
+                            val state = ReverseEventParser.parse(line)
+                            if (state != null && events.size < 30) events.add(state)
+                        }
+                    }
+                } catch (error: java.io.IOException) {
+                    readError.set(error)
+                }
+            }
+            reader.isDaemon = true
+            reader.start()
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroy()
+                Log.w("AeroDrive", "Reverse event log read timed out")
+                "Raw events: unavailable (log read timed out)"
+            } else {
+                reader.join(1000)
+                if (reader.isAlive || process.exitValue() != 0 || readError.get() != null) {
+                    Log.w("AeroDrive", "Reverse event log read failed: ${process.exitValue()}")
+                    "Raw events: unavailable (log read failed)"
+                } else {
+                    val captured = synchronized(events) { events.toList() }
+                    if (captured.isEmpty()) {
+                        "Raw events: none observed (log access or event delivery unverified)"
+                    } else {
+                        "Raw events: ${captured.joinToString(" → ")}"
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "Unable to read reverse event log", error)
+            "Raw events: unavailable (log error)"
+        }
     }
 
     private fun readMcuReverseProperty(): String {

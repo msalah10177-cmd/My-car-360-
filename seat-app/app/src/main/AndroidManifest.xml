@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The opt-in diagnostic reads only FYT reverse event lines from the system log. -->
+    <uses-permission android:name="android.permission.READ_LOGS" />
     <!-- Bring SEAT forward when reverse is selected; granted to platform-signed builds. -->
     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
