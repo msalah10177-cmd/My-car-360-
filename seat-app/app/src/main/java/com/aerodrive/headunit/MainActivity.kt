@@ -770,6 +770,7 @@ class MainActivity : ComponentActivity() {
             // In camera mode the picture is the only trigger, so FYT cannot fight it.
             { active ->
                 if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) handleReverse(active)
+                else if (active) cameraPanel?.onReverseSignal()
             },
             { values ->
                 rearRadar = values

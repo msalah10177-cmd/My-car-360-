@@ -36,6 +36,9 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private var opening = false
     private var lastFrameAt = 0L
     private var lastOpenAt = 0L
+    private var wokeAt = SystemClock.elapsedRealtime()
+    private var picture = false
+    private val reopenIfBlank = Runnable { if (wanted && !picture) open() }
     private var signalListener: ((Boolean) -> Unit)? = null
     private val detector = CameraSignalDetector()
     private val sample = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
@@ -46,11 +49,10 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
             val listener = signalListener ?: return
             if (!wanted) return
             val now = SystemClock.elapsedRealtime()
-            // Reopen after another app or the driver dropped the camera. After a long sleep the driver can
-            // also leave it "open" without ever sending frames, or never answer the open request.
-            val dropped = device == null && !opening && now - lastOpenAt > RETRY_MS
-            val stalled = (device != null || opening) && now - maxOf(lastFrameAt, lastOpenAt) > STALL_MS
-            if (dropped || stalled) open()
+            if (CameraSignalDetector.shouldReopen(
+                    device != null, opening, picture, now - lastOpenAt, now - lastFrameAt, now - wokeAt
+                )
+            ) open()
             val fresh = device != null && now - lastFrameAt < STALE_MS
             var detail = 0.0
             if (fresh && preview.isAvailable) {
@@ -58,8 +60,8 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 sample.getPixels(pixels, 0, sample.width, 0, 0, sample.width, sample.height)
                 detail = CameraSignalDetector.detail(pixels)
             }
-            val signal = detector.update(fresh, detail)
-            listener(signal)
+            picture = detector.update(fresh, detail)
+            listener(picture)
             handler.postDelayed(this, SAMPLE_MS)
         }
     }
@@ -121,6 +123,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     fun start() {
         val wasStopped = !wanted
         wanted = true
+        if (wasStopped) wokeAt = SystemClock.elapsedRealtime()
         if (device == null && !opening) open()
         // Restarting a running watcher would forget the picture it has just detected.
         if (wasStopped) restartWatcher()
@@ -128,11 +131,20 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
 
     /** Closes and reopens a running camera, like switching it off and on. */
     fun restart() {
+        wokeAt = SystemClock.elapsedRealtime()
         if (wanted) open()
+    }
+
+    /** The car reports reverse: give the head unit a moment, then reopen if there is still no picture. */
+    fun onReverseSignal() {
+        handler.removeCallbacks(reopenIfBlank)
+        handler.postDelayed(reopenIfBlank, REVERSE_SETTLE_MS)
     }
 
     fun stop() {
         wanted = false
+        picture = false
+        handler.removeCallbacks(reopenIfBlank)
         handler.removeCallbacks(watcher)
         close()
     }
@@ -140,6 +152,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private fun restartWatcher() {
         handler.removeCallbacks(watcher)
         detector.reset()
+        picture = false
         if (wanted && signalListener != null) handler.postDelayed(watcher, SAMPLE_MS)
     }
 
@@ -233,7 +246,6 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private companion object {
         const val SAMPLE_MS = 350L
         const val STALE_MS = 1_000L
-        const val RETRY_MS = 3_000L
-        const val STALL_MS = 8_000L
+        const val REVERSE_SETTLE_MS = 1_500L
     }
 }

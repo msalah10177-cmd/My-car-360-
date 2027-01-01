@@ -7,8 +7,25 @@ final class CameraSignalDetector {
     static final int SAMPLES_ON = 2;
     static final int SAMPLES_OFF = 4;
 
+    static final long RETRY_MS = 3_000;
+    static final long STALL_MS = 8_000;
+    static final long WAKE_WINDOW_MS = 120_000;
+    static final long BLANK_AFTER_WAKE_MS = 6_000;
+    static final long BLANK_MS = 30_000;
+
     private boolean signal;
     private int streak;
+
+    /**
+     * Whether the camera should be closed and opened again. After a long sleep the driver can drop the
+     * camera, stop sending frames, or keep sending blank ones until it is reopened.
+     */
+    static boolean shouldReopen(boolean open, boolean opening, boolean picture,
+                                long sinceOpen, long sinceFrame, long sinceWake) {
+        if (!open && !opening) return sinceOpen > RETRY_MS;
+        if (Math.min(sinceOpen, sinceFrame) > STALL_MS) return true;
+        return !picture && sinceOpen > (sinceWake < WAKE_WINDOW_MS ? BLANK_AFTER_WAKE_MS : BLANK_MS);
+    }
 
     /** Standard deviation of brightness across the sampled ARGB pixels. */
     static double detail(int[] pixels) {

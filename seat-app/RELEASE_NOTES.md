@@ -1,3 +1,10 @@
+# SEAT v1.0.149 (test build)
+
+- A camera that is open but shows a blank picture after sleep is now closed and reopened: every 6 seconds for the first 2 minutes after wake, then every 30 seconds.
+- If the head unit also reports reverse and there is still no picture, the camera is reopened after 1.5 seconds.
+
+**Not tested on the head unit.**
+
 # SEAT v1.0.148 (test build)
 
 - In split view the 3D car is centred between the speed widget and the fuel range, so the dock no longer covers it (3D and road modes). It zooms out if needed.
