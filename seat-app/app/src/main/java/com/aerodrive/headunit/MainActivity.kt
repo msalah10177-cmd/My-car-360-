@@ -704,6 +704,18 @@ class MainActivity : ComponentActivity() {
         }
 
         @JavascriptInterface
+        fun showReverseLog() {
+            runOnUiThread {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Reverse camera log (newest first). Please photograph this.")
+                    .setMessage(ReverseLog.text().ifEmpty { "Nothing recorded yet" })
+                    .setPositiveButton("Close", null)
+                    .setNegativeButton("Clear") { _, _ -> ReverseLog.clear() }
+                    .show()
+            }
+        }
+
+        @JavascriptInterface
         fun activateWindowShortcut() {
             runOnUiThread { showCarLink() }
         }

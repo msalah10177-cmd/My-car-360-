@@ -33,6 +33,9 @@ class FytCanbusManager(
         private const val MAIN_REVERSE_CODE = 12
         // FYT main module: rear radar left, mid-left, mid-right, right.
         private val MAIN_REAR_RADAR_CODES = 18..21
+        // Recorded in ReverseLog; parking distances change too often to be useful there.
+        private val MAIN_RADAR_DISPLAY_CODES = 13..21
+        private val MAIN_LOG_CODES = (0..119).filter { it != MAIN_REVERSE_CODE && it !in MAIN_RADAR_DISPLAY_CODES }
         private const val SOUND_COMMAND_VOLUME = 0
         private const val SOUND_UPDATE_VOLUME = 2
         private const val SOUND_UPDATE_MUTE = 3
@@ -248,6 +251,13 @@ class FytCanbusManager(
                     } else {
                         module.register(mainCallback, MAIN_REVERSE_CODE, 1)
                         MAIN_REAR_RADAR_CODES.forEach { module.register(mainCallback, it, 1) }
+                        MAIN_LOG_CODES.forEach {
+                            try {
+                                module.register(mainCallback, it, 1)
+                            } catch (error: Exception) {
+                                Log.w("AeroDrive", "Unable to watch FYT main code $it", error)
+                            }
+                        }
                     }
                 } catch (error: Exception) {
                     Log.w("AeroDrive", "Unable to subscribe to FYT reverse signal", error)
@@ -362,6 +372,7 @@ class FytCanbusManager(
         try {
             mainModule?.unregister(mainCallback, MAIN_REVERSE_CODE)
             MAIN_REAR_RADAR_CODES.forEach { mainModule?.unregister(mainCallback, it) }
+            MAIN_LOG_CODES.forEach { mainModule?.unregister(mainCallback, it) }
         } catch (error: Exception) {
             Log.w("AeroDrive", "Unable to unsubscribe from FYT reverse signal", error)
         }
