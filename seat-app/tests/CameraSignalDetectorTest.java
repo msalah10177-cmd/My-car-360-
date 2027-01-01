@@ -28,6 +28,16 @@ public class CameraSignalDetectorTest {
                 "a working picture is never reopened");
         check(CameraSignalDetector.shouldReopen(true, false, true, 60_000, 9_000, asleepLongAgo),
                 "a stalled camera is reopened");
+        for (int saved : new int[] {0, 1, 6, CameraSignalDetector.MAX_CHANNEL}) {
+            java.util.Set<Integer> tried = new java.util.HashSet<>();
+            for (int attempt = 0; attempt < CameraSignalDetector.MAX_CHANNEL; attempt++) {
+                int channel = CameraSignalDetector.probeChannel(saved, attempt);
+                check(channel > 0 && channel <= CameraSignalDetector.MAX_CHANNEL && tried.add(channel),
+                        "every channel is tried once");
+                if (saved > 0 && attempt == 0) check(channel == saved, "the working channel is tried first");
+            }
+            check(CameraSignalDetector.probeChannel(saved, CameraSignalDetector.MAX_CHANNEL) == 0, "probing ends");
+        }
         System.out.println("Camera signal detector checks passed");
     }
 

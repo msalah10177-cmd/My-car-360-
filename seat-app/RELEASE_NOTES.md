@@ -1,3 +1,11 @@
+# SEAT v1.0.151 (test build)
+
+- After wake, if the camera picture is blank, SEAT now asks the head unit for the camera's video channel, the same command the factory Right Camera app uses. It tries channels 1–12, about 5 seconds each, and remembers the one that shows a picture. Nothing is sent while the picture works.
+
+To test: keep the reverse manual switch off, sleep long, wake, and wait 1–2 minutes in SEAT. Then photograph Settings → Headunit → Reverse camera log.
+
+**Not tested on the head unit.** The screen or video source may behave oddly while channels are being tried.
+
 # SEAT v1.0.150 (test build)
 
 This build does **not** fix the camera after sleep yet. It records what happens, for the next fix.

@@ -2313,7 +2313,9 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun ensureCameraPanel(): CameraPanel = cameraPanel ?: CameraPanel(this).also {
+    private fun ensureCameraPanel(): CameraPanel = cameraPanel ?: CameraPanel(this) { channel, on ->
+        canbusManager.requestVideoChannel(channel, on)
+    }.also {
         appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
         cameraPanel = it
     }

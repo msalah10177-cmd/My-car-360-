@@ -13,8 +13,25 @@ final class CameraSignalDetector {
     static final long BLANK_AFTER_WAKE_MS = 6_000;
     static final long BLANK_MS = 30_000;
 
+    static final long PROBE_DELAY_MS = 3_000;
+    static final long PROBE_MS = 5_000;
+    static final int MAX_CHANNEL = 12;
+
     private boolean signal;
     private int streak;
+
+    /**
+     * The video channel to try on the given attempt: the one that worked before, then all the others.
+     * Returns 0 when there are none left. The rear camera's channel differs between head units.
+     */
+    static int probeChannel(int saved, int attempt) {
+        if (saved > 0) {
+            if (attempt == 0) return saved;
+            int channel = attempt < saved ? attempt : attempt + 1;
+            return channel <= MAX_CHANNEL ? channel : 0;
+        }
+        return attempt < MAX_CHANNEL ? attempt + 1 : 0;
+    }
 
     /**
      * Whether the camera should be closed and opened again. After a long sleep the driver can drop the

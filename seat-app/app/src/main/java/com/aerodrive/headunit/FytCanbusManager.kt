@@ -31,6 +31,7 @@ class FytCanbusManager(
         private const val MODULE_CODE_SOUND = 4
         private const val MODULE_CODE_CANBUS = 7
         private const val MAIN_REVERSE_CODE = 12
+        private const val MAIN_VIDEO_CHANNEL_COMMAND = 22
         // FYT main module: rear radar left, mid-left, mid-right, right.
         private val MAIN_REAR_RADAR_CODES = 18..21
         // Recorded in ReverseLog; parking distances change too often to be useful there.
@@ -164,6 +165,19 @@ class FytCanbusManager(
                 else -> return
             }
             scheduleDispatch()
+        }
+    }
+
+    /** Asks the head unit to route video [channel] to the camera, or releases it (main command 22). */
+    fun requestVideoChannel(channel: Int, on: Boolean): Boolean {
+        val module = mainModule
+        if (!isSyuBound || module == null) return false
+        return try {
+            module.cmd(MAIN_VIDEO_CHANNEL_COMMAND, intArrayOf(channel, if (on) channel else 0), null, null)
+            true
+        } catch (error: Exception) {
+            Log.w("AeroDrive", "FYT video channel command failed", error)
+            false
         }
     }
 

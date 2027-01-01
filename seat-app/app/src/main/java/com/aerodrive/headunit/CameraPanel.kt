@@ -3,6 +3,7 @@ package com.aerodrive.headunit
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -23,7 +24,16 @@ import android.widget.FrameLayout
 import android.widget.TextView
 
 @SuppressLint("ViewConstructor", "SetTextI18n")
-class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
+class CameraPanel(
+    private val activity: Activity,
+    private val videoChannel: (Int, Boolean) -> Boolean
+) : FrameLayout(activity) {
+    private val preferences = activity.getSharedPreferences("camera", Context.MODE_PRIVATE)
+    // Set on wake until a picture appears, while video channels are being tried.
+    private var probing = false
+    private var attempt = 0
+    private var requested = 0
+    private var probedAt = 0L
     private val manager = activity.getSystemService(CameraManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val preview = TextureView(activity)
@@ -62,6 +72,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 detail = CameraSignalDetector.detail(pixels)
             }
             picture = detector.update(fresh, detail)
+            probe(now)
             val state = "open=${device != null} frames=$fresh picture=$picture"
             if (state != loggedState) {
                 loggedState = state
@@ -129,7 +140,10 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     fun start() {
         val wasStopped = !wanted
         wanted = true
-        if (wasStopped) wokeAt = SystemClock.elapsedRealtime()
+        if (wasStopped) {
+            wokeAt = SystemClock.elapsedRealtime()
+            armProbe()
+        }
         if (device == null && !opening) open()
         // Restarting a running watcher would forget the picture it has just detected.
         if (wasStopped) restartWatcher()
@@ -138,7 +152,50 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     /** Closes and reopens a running camera, like switching it off and on. */
     fun restart() {
         wokeAt = SystemClock.elapsedRealtime()
-        if (wanted) open()
+        if (!wanted) return
+        armProbe()
+        open()
+        // Forget the picture seen before sleep.
+        restartWatcher()
+    }
+
+    private fun armProbe() {
+        if (probing) return
+        probing = true
+        attempt = 0
+    }
+
+    // Only after waking with a blank picture: ask the head unit for the camera's video channel.
+    private fun probe(now: Long) {
+        if (!probing) return
+        if (picture) {
+            probing = false
+            if (requested > 0) {
+                preferences.edit().putInt(CHANNEL_KEY, requested).apply()
+                ReverseLog.camera("picture on video channel $requested")
+            }
+            return
+        }
+        if (now - wokeAt < CameraSignalDetector.PROBE_DELAY_MS || now - probedAt < CameraSignalDetector.PROBE_MS) return
+        val next = CameraSignalDetector.probeChannel(preferences.getInt(CHANNEL_KEY, 0), attempt)
+        if (next == 0) {
+            probing = false
+            releaseChannel()
+            ReverseLog.camera("no video channel gave a picture")
+            return
+        }
+        releaseChannel()
+        if (!videoChannel(next, true)) return
+        requested = next
+        attempt++
+        probedAt = now
+        ReverseLog.camera("requested video channel $next")
+        open()
+    }
+
+    private fun releaseChannel() {
+        if (requested > 0) videoChannel(requested, false)
+        requested = 0
     }
 
     /** The car reports reverse: give the head unit a moment, then reopen if there is still no picture. */
@@ -152,6 +209,8 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         picture = false
         handler.removeCallbacks(reopenIfBlank)
         handler.removeCallbacks(watcher)
+        probing = false
+        releaseChannel()
         close()
     }
 
@@ -252,6 +311,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     }
 
     private companion object {
+        const val CHANNEL_KEY = "videoChannel"
         const val SAMPLE_MS = 350L
         const val STALE_MS = 1_000L
         const val REVERSE_SETTLE_MS = 1_500L
