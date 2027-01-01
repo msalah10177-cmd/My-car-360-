@@ -11,7 +11,6 @@ final class CameraSignalDetector {
     static final long STALL_MS = 8_000;
     static final long WAKE_WINDOW_MS = 120_000;
     static final long BLANK_AFTER_WAKE_MS = 6_000;
-    static final long BLANK_MS = 60_000;
 
     static final long PROBE_DELAY_MS = 3_000;
     static final long PROBE_MS = 5_000;
@@ -46,7 +45,8 @@ final class CameraSignalDetector {
                                 long sinceOpen, long sinceFrame, long sinceWake) {
         if (!open && !opening) return sinceOpen > RETRY_MS;
         if (Math.min(sinceOpen, sinceFrame) > STALL_MS) return true;
-        return !picture && sinceOpen > (sinceWake < WAKE_WINDOW_MS ? BLANK_AFTER_WAKE_MS : BLANK_MS);
+        // Blank is normal outside reverse, and reopening blocks the UI thread, so only do it just after wake.
+        return !picture && sinceWake < WAKE_WINDOW_MS && sinceOpen > BLANK_AFTER_WAKE_MS;
     }
 
     /** Standard deviation of brightness across the sampled ARGB pixels. */
