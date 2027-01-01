@@ -94,49 +94,6 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
                 display?.surface = holder.surface
             }
 
-            fun setWallpaper(color: Int, wallpaper: Drawable?) {
-                waitingScreen.setBackgroundColor(color)
-                waitingWallpaper.setImageDrawable(wallpaper)
-            }
-
-            fun monitorCarLink(enabled: Boolean) {
-                if (monitoring == enabled) return
-                monitoring = enabled
-                monitorGeneration++
-                handler.removeCallbacks(checkLink)
-                if (enabled) handler.post(checkLink) else waitingScreen.visibility = View.GONE
-            }
-
-            private fun readLinkType(): Int {
-                return try {
-                    val process = ProcessBuilder("/system/bin/getprop", "sys.carlink.type").start()
-                    if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                        process.destroy()
-                        Log.w("AeroDrive", "CarLink status command timed out")
-                        -1
-                    } else {
-                        val value = process.inputStream.bufferedReader().use { it.readText().trim() }
-                        val type = value.toIntOrNull()
-                        if (process.exitValue() != 0 || type == null || type !in 0..2) {
-                            Log.w("AeroDrive", "CarLink status unavailable: $value")
-                            -1
-                        } else {
-                            type
-                        }
-                    }
-                } catch (error: java.io.IOException) {
-                    Log.w("AeroDrive", "Cannot read CarLink status", error)
-                    -1
-                } catch (error: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    Log.w("AeroDrive", "CarLink status check interrupted", error)
-                    -1
-                } catch (error: SecurityException) {
-                    Log.w("AeroDrive", "CarLink status access denied", error)
-                    -1
-                }
-            }
-
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                 visibleSurface = true
                 display?.surface = holder.surface
@@ -151,6 +108,49 @@ class AppWidgetPanel(private val activity: Activity) : FrameLayout(activity) {
             view.parent.requestDisallowInterceptTouchEvent(true)
             forwardTouch(event)
             true
+        }
+    }
+
+    fun setWallpaper(color: Int, wallpaper: Drawable?) {
+        waitingScreen.setBackgroundColor(color)
+        waitingWallpaper.setImageDrawable(wallpaper)
+    }
+
+    fun monitorCarLink(enabled: Boolean) {
+        if (monitoring == enabled) return
+        monitoring = enabled
+        monitorGeneration++
+        handler.removeCallbacks(checkLink)
+        if (enabled) handler.post(checkLink) else waitingScreen.visibility = View.GONE
+    }
+
+    private fun readLinkType(): Int {
+        return try {
+            val process = ProcessBuilder("/system/bin/getprop", "sys.carlink.type").start()
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroy()
+                Log.w("AeroDrive", "CarLink status command timed out")
+                -1
+            } else {
+                val value = process.inputStream.bufferedReader().use { it.readText().trim() }
+                val type = value.toIntOrNull()
+                if (process.exitValue() != 0 || type == null || type !in 0..2) {
+                    Log.w("AeroDrive", "CarLink status unavailable: $value")
+                    -1
+                } else {
+                    type
+                }
+            }
+        } catch (error: java.io.IOException) {
+            Log.w("AeroDrive", "Cannot read CarLink status", error)
+            -1
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+            Log.w("AeroDrive", "CarLink status check interrupted", error)
+            -1
+        } catch (error: SecurityException) {
+            Log.w("AeroDrive", "CarLink status access denied", error)
+            -1
         }
     }
 
