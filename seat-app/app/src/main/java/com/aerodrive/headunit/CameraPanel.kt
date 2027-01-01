@@ -49,8 +49,10 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
             val listener = signalListener ?: return
             if (!wanted) return
             val now = SystemClock.elapsedRealtime()
-            // Reopen after another app or the driver dropped the camera.
-            if (device == null && !opening && now - lastOpenAt > RETRY_MS) open()
+            // Reopen after another app or the driver dropped the camera, or it silently went dead.
+            if (CameraSignalDetector.needsReopen(device != null || opening, now - lastOpenAt, now - lastFrameAt)) {
+                open()
+            }
             val fresh = device != null && now - lastFrameAt < STALE_MS
             var detail = 0.0
             if (fresh && preview.isAvailable) {
@@ -133,6 +135,11 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
         if (device == null && !opening) open()
         // Restarting a running watcher would forget the picture it has just detected.
         if (wasStopped) restartWatcher()
+    }
+
+    /** Opens a running camera afresh: after sleep the old connection may never show a picture. */
+    fun restart() {
+        if (wanted) open()
     }
 
     fun stop() {
@@ -238,6 +245,5 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private companion object {
         const val SAMPLE_MS = 350L
         const val STALE_MS = 1_000L
-        const val RETRY_MS = 3_000L
     }
 }

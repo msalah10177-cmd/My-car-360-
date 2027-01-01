@@ -1,3 +1,9 @@
+# SEAT v1.0.144 (test build)
+
+- Camera auto reverse: the camera is reopened when the head unit wakes, again 8 seconds later, and whenever it stops delivering frames.
+
+**Not tested on the head unit.** If the factory system does not feed the video input while Local Reverse is off, SEAT cannot recover the picture. After a sleep, select R and check the **Now:** line in the camera auto reverse dialog.
+
 # SEAT v1.0.143 (test build)
 
 - Apps opened from the SEAT app drawer now run in the right 63% pane, like CarPlay, with SEAT kept at 37%. The camera uses the same pane, and camera auto reverse keeps working because SEAT stays on screen.

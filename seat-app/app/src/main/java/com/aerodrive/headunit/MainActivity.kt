@@ -134,7 +134,13 @@ class MainActivity : ComponentActivity() {
                     }
                     scheduleAmbientRestore()
                     // A wake during reverse must not close the camera.
-                    if (activityStarted && !reverseActive) showHomePane()
+                    if (activityStarted && !reverseActive) {
+                        showHomePane()
+                        cameraPanel?.restart()
+                        // The video input can be ready later than the screen, so try once more.
+                        wakeHandler.removeCallbacks(restartCameraAfterWake)
+                        wakeHandler.postDelayed(restartCameraAfterWake, CAMERA_WAKE_RETRY_MS)
+                    }
                 }
             }
         }
@@ -142,6 +148,7 @@ class MainActivity : ComponentActivity() {
     private var screenWasOff = false
     private val wakeHandler = Handler(Looper.getMainLooper())
     private var wakeRecoveryStep = 0
+    private val restartCameraAfterWake = Runnable { if (!reverseActive) cameraPanel?.restart() }
     @Volatile
     private var wakeFramePending = false
     private val hideBarsAfterWake = Runnable {
@@ -2563,6 +2570,7 @@ class MainActivity : ComponentActivity() {
         const val WAKE_PROBE_DELAY_MS = 1_500L
         const val WAKE_SURFACE_DELAY_MS = 1_500L
         const val WAKE_SURFACE_GAP_MS = 250L
+        const val CAMERA_WAKE_RETRY_MS = 8_000L
         const val WAKE_FRAME_TIMEOUT_MS = 6_000L
         const val FYT_ACC_ON = "com.fyt.boot.ACCON"
         const val FYT_ACC_OFF = "com.fyt.boot.ACCOFF"

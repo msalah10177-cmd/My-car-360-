@@ -17,6 +17,10 @@ public class CameraSignalDetectorTest {
         detector.update(true, 40);
         for (int i = 0; i < CameraSignalDetector.SAMPLES_OFF; i++) detector.update(false, 40);
         check(!detector.update(false, 40), "a frozen frame closes the camera");
+        check(!CameraSignalDetector.needsReopen(true, 60_000, 100), "a live camera stays open");
+        check(!CameraSignalDetector.needsReopen(true, 1_000, 60_000), "a new connection gets time to start");
+        check(CameraSignalDetector.needsReopen(true, 60_000, 60_000), "a silent camera is reopened");
+        check(CameraSignalDetector.needsReopen(false, 4_000, 60_000), "a closed camera is retried");
         System.out.println("Camera signal detector checks passed");
     }
 

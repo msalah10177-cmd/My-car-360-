@@ -6,6 +6,13 @@ final class CameraSignalDetector {
     static final double MIN_DETAIL = 12;
     static final int SAMPLES_ON = 2;
     static final int SAMPLES_OFF = 4;
+    static final long RETRY_MS = 3_000;
+    static final long FROZEN_MS = 5_000;
+
+    /** A camera that looks open but has delivered no frame for a while is as good as closed. */
+    static boolean needsReopen(boolean open, long sinceOpenMs, long sinceFrameMs) {
+        return open ? Math.min(sinceOpenMs, sinceFrameMs) > FROZEN_MS : sinceOpenMs > RETRY_MS;
+    }
 
     private boolean signal;
     private int streak;
