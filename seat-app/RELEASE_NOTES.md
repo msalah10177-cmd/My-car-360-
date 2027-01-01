@@ -1,3 +1,9 @@
+# SEAT v1.0.154 (test build)
+
+- The camera wake-up (trying video channels 1–12) now runs after every wake, and at app launch, if there is no picture. The five-minute sleep requirement is removed. Each run makes one pass, about a minute, and stops early when a picture appears.
+
+**Not tested on the head unit.** Channel requests may interrupt other video sources, and the repeated camera reopening during a pass may cause short stutters.
+
 # SEAT v1.0.153 (test build)
 
 - Automatic camera detection remains enabled at all speeds. Camera sampling runs less often, and the preview prefers up to 720p when supported to reduce processing load.

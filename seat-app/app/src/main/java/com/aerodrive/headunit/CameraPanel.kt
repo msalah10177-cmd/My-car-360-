@@ -29,8 +29,8 @@ class CameraPanel(
     private val videoChannel: (Int, Boolean) -> Boolean
 ) : FrameLayout(activity) {
     private val preferences = activity.getSharedPreferences("camera", Context.MODE_PRIVATE)
-    // Set on wake until a picture appears, while video channels are being tried.
-    private var probing = false
+    // Set on launch and wake until a picture appears, while video channels are being tried.
+    private var probing = true
     private var attempt = 0
     private var requested = 0
     private var probedAt = 0L
@@ -165,7 +165,7 @@ class CameraPanel(
         attempt = 0
     }
 
-    // Only after waking with a blank picture: ask the head unit for the camera's video channel.
+    // Only after launch or wake with a blank picture: ask the head unit for the camera's video channel.
     private fun probe(now: Long) {
         if (!probing) return
         if (vehicleReversing) return

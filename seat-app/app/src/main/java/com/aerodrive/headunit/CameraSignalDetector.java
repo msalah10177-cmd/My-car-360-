@@ -15,14 +15,9 @@ final class CameraSignalDetector {
     static final long PROBE_DELAY_MS = 3_000;
     static final long PROBE_MS = 5_000;
     static final int MAX_CHANNEL = 12;
-    static final long LONG_SLEEP_MS = 300_000;
 
     private boolean signal;
     private int streak;
-
-    static boolean longSleep(long durationMs) {
-        return durationMs >= LONG_SLEEP_MS;
-    }
 
     /**
      * The video channel to try on the given attempt: the one that worked before, then all the others.

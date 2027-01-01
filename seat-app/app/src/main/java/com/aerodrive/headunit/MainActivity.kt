@@ -116,28 +116,23 @@ class MainActivity : ComponentActivity() {
     }
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
-    private var screenOffAt: Long? = null
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             ReverseLog.system(intent.action.orEmpty().substringAfterLast('.'))
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
-                    if (screenOffAt == null) screenOffAt = SystemClock.elapsedRealtime()
                     screenWasOff = true
                     cancelWakeCheck()
                     stopAmbientWarning()
                 }
                 Intent.ACTION_SCREEN_ON, FYT_ACC_ON -> {
-                    val offAt = screenOffAt
-                    screenOffAt = null
-                    val longSleep = offAt != null && CameraSignalDetector.longSleep(SystemClock.elapsedRealtime() - offAt)
                     if (activityStarted) recoverFromWake()
                     else if (getSystemService(PowerManager::class.java).isInteractive) {
                         screenWasOff = false
                         maybeStartAmbientWarning()
                     }
                     scheduleAmbientRestore()
-                    if (!reverseActive) cameraPanel?.restart(recoverVideo = longSleep)
+                    if (!reverseActive) cameraPanel?.restart(recoverVideo = true)
                     // A wake during reverse must not close the camera.
                     if (activityStarted && !reverseActive) showHomePane()
                 }
