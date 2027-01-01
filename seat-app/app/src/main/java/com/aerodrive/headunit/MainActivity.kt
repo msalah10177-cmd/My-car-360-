@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
     private var sceneActive = false
     private var activityStarted = false
     private var reverseActive = false
+    private var vehicleReversing = false
     private var rearRadar: IntArray? = null
     private var paneBeforeReverse = Pane.HOME
     private var broughtForwardForReverse = false
@@ -115,23 +116,28 @@ class MainActivity : ComponentActivity() {
     }
     private val bleDevices = linkedMapOf<String, BleDeviceEntry>()
     private val bleMainHandler = Handler(Looper.getMainLooper())
+    private var screenOffAt: Long? = null
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             ReverseLog.system(intent.action.orEmpty().substringAfterLast('.'))
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
+                    if (screenOffAt == null) screenOffAt = SystemClock.elapsedRealtime()
                     screenWasOff = true
                     cancelWakeCheck()
                     stopAmbientWarning()
                 }
                 Intent.ACTION_SCREEN_ON, FYT_ACC_ON -> {
+                    val offAt = screenOffAt
+                    screenOffAt = null
+                    val longSleep = offAt != null && CameraSignalDetector.longSleep(SystemClock.elapsedRealtime() - offAt)
                     if (activityStarted) recoverFromWake()
                     else if (getSystemService(PowerManager::class.java).isInteractive) {
                         screenWasOff = false
                         maybeStartAmbientWarning()
                     }
                     scheduleAmbientRestore()
-                    if (!reverseActive) cameraPanel?.restart()
+                    if (!reverseActive) cameraPanel?.restart(recoverVideo = longSleep)
                     // A wake during reverse must not close the camera.
                     if (activityStarted && !reverseActive) showHomePane()
                 }
@@ -743,6 +749,7 @@ class MainActivity : ComponentActivity() {
                 drawerWallpaper = safeWallpaper
                 drawerDayMode = day
                 ambientPreview?.setWallpaper(loadThemeWallpaper(), drawerColor)
+                appWidget?.setWallpaper(drawerColor, loadThemeWallpaper())
                 if (activePane == Pane.DRAWER) showAppDrawer()
             }
         }
@@ -782,6 +789,8 @@ class MainActivity : ComponentActivity() {
             { jsonPayload -> dispatchCanbusSnapshot(jsonPayload) },
             // In camera mode the picture is the only trigger, so FYT cannot fight it.
             { active ->
+                vehicleReversing = active
+                cameraPanel?.setVehicleReversing(active)
                 if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) handleReverse(active)
                 else if (active) cameraPanel?.onReverseSignal()
             },
@@ -951,6 +960,7 @@ class MainActivity : ComponentActivity() {
         activityStarted = true
         setSceneActive(true)
         cameraPanel?.start()
+        layoutAppWidget()
         // Posted so the layout has a width before the hidden preview is added.
         appLayout.post { if (activityStarted) startCameraWatch() }
     }
@@ -972,6 +982,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         activityStarted = false
+        layoutAppWidget()
         cameraPanel?.stop()
         cancelWakeCheck()
         setSceneActive(false)
@@ -2263,6 +2274,7 @@ class MainActivity : ComponentActivity() {
 
     private fun ensureCarLinkPanel(): AppWidgetPanel = appWidget ?: AppWidgetPanel(this).also {
         it.visibility = View.INVISIBLE
+        it.setWallpaper(drawerColor, loadThemeWallpaper())
         appLayout.addView(it, 1, FrameLayout.LayoutParams(0, -1, Gravity.END))
         appWidget = it
     }
@@ -2316,6 +2328,7 @@ class MainActivity : ComponentActivity() {
     private fun ensureCameraPanel(): CameraPanel = cameraPanel ?: CameraPanel(this) { channel, on ->
         canbusManager.requestVideoChannel(channel, on)
     }.also {
+        it.setVehicleReversing(vehicleReversing)
         appLayout.addView(it, FrameLayout.LayoutParams((appLayout.width * RIGHT_PANE_FRACTION).toInt(), -1, Gravity.END))
         cameraPanel = it
     }
@@ -2411,6 +2424,7 @@ class MainActivity : ComponentActivity() {
         val width = if (activePane == Pane.HOME) 0 else (appLayout.width * RIGHT_PANE_FRACTION).toInt()
         appWidget?.let { panel ->
             panel.visibility = if (activePane == Pane.CARLINK) View.VISIBLE else View.INVISIBLE
+            panel.monitorCarLink(activityStarted && activePane == Pane.CARLINK && paneApp == CARLINK_PACKAGE)
             val params = panel.layoutParams as FrameLayout.LayoutParams
             if (width > 0 && params.width != width) {
                 params.width = width

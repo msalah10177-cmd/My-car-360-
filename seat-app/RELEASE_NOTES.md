@@ -1,3 +1,10 @@
+# SEAT v1.0.152 (test build)
+
+- CarLink's waiting screen is covered with the selected SEAT wallpaper, SEAT logo and "Connect your phone". Use **Open CarLink settings** to reveal CarLink and access its pairing and settings controls. When the head unit reports CarPlay or Android Auto, the phone display is shown automatically.
+- Video channel recovery is attempted only after the screen or ACC has been off for at least five minutes and the camera picture is blank. It pauses while the head unit reports reverse.
+
+**Experimental; not tested on the head unit.** CarLink status may be unavailable or inaccurate, in which case the original CarLink screen remains visible or the button can reveal it. Camera channel requests may interrupt other video sources or select the wrong image; do not rely on automatic camera detection for safety. Test while parked.
+
 # SEAT v1.0.151 (test build)
 
 - After wake, if the camera picture is blank, SEAT now asks the head unit for the camera's video channel, the same command the factory Right Camera app uses. It tries channels 1–12, about 5 seconds each, and remembers the one that shows a picture. Nothing is sent while the picture works.

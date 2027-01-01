@@ -41,6 +41,7 @@ class CameraPanel(
     private var device: CameraDevice? = null
     private var surface: Surface? = null
     private var wanted = false
+    private var vehicleReversing = false
     private var generation = 0
 
     private var opening = false
@@ -142,7 +143,6 @@ class CameraPanel(
         wanted = true
         if (wasStopped) {
             wokeAt = SystemClock.elapsedRealtime()
-            armProbe()
         }
         if (device == null && !opening) open()
         // Restarting a running watcher would forget the picture it has just detected.
@@ -150,10 +150,10 @@ class CameraPanel(
     }
 
     /** Closes and reopens a running camera, like switching it off and on. */
-    fun restart() {
+    fun restart(recoverVideo: Boolean = false) {
         wokeAt = SystemClock.elapsedRealtime()
+        if (recoverVideo) armProbe()
         if (!wanted) return
-        armProbe()
         open()
         // Forget the picture seen before sleep.
         restartWatcher()
@@ -168,6 +168,7 @@ class CameraPanel(
     // Only after waking with a blank picture: ask the head unit for the camera's video channel.
     private fun probe(now: Long) {
         if (!probing) return
+        if (vehicleReversing) return
         if (picture) {
             probing = false
             if (requested > 0) {
@@ -204,6 +205,10 @@ class CameraPanel(
         handler.postDelayed(reopenIfBlank, REVERSE_SETTLE_MS)
     }
 
+    fun setVehicleReversing(reversing: Boolean) {
+        vehicleReversing = reversing
+    }
+
     fun stop() {
         wanted = false
         picture = false
@@ -234,6 +239,7 @@ class CameraPanel(
     private fun open() {
         close()
         lastOpenAt = SystemClock.elapsedRealtime()
+        lastFrameAt = 0L
         if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             status.text = "Camera permission is needed"
             return
