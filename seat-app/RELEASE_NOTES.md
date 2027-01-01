@@ -1,3 +1,14 @@
+# SEAT v1.0.150 (test build)
+
+This build does **not** fix the camera after sleep yet. It records what happens, for the next fix.
+
+- New button: Settings → Headunit → **Reverse camera log**.
+
+After a long sleep, when the camera fails:
+1. Open the log, press **Clear**.
+2. In factory settings, turn "reverse manual switch" on, wait 5 seconds, turn it off.
+3. Return to SEAT, open the log and photograph all of it.
+
 # SEAT v1.0.149 (test build)
 
 - A camera that is open but shows a blank picture after sleep is now closed and reopened: every 6 seconds for the first 2 minutes after wake, then every 30 seconds.

@@ -117,6 +117,7 @@ class MainActivity : ComponentActivity() {
     private val bleMainHandler = Handler(Looper.getMainLooper())
     private val screenWakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            ReverseLog.system(intent.action.orEmpty().substringAfterLast('.'))
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF, FYT_ACC_OFF -> {
                     screenWasOff = true

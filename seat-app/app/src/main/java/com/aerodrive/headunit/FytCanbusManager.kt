@@ -131,6 +131,9 @@ class FytCanbusManager(
 
     private val mainCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
+            if (updateCode !in MAIN_RADAR_DISPLAY_CODES) {
+                ReverseLog.main(updateCode, ints?.joinToString(",") ?: "")
+            }
             if (updateCode in MAIN_REAR_RADAR_CODES) {
                 val value = ints?.firstOrNull() ?: return
                 mainHandler.post {

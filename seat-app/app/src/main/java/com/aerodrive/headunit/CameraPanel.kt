@@ -38,6 +38,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
     private var lastOpenAt = 0L
     private var wokeAt = SystemClock.elapsedRealtime()
     private var picture = false
+    private var loggedState = ""
     private val reopenIfBlank = Runnable { if (wanted && !picture) open() }
     private var signalListener: ((Boolean) -> Unit)? = null
     private val detector = CameraSignalDetector()
@@ -61,6 +62,11 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
                 detail = CameraSignalDetector.detail(pixels)
             }
             picture = detector.update(fresh, detail)
+            val state = "open=${device != null} frames=$fresh picture=$picture"
+            if (state != loggedState) {
+                loggedState = state
+                ReverseLog.camera("$state detail=${detail.toInt()}")
+            }
             listener(picture)
             handler.postDelayed(this, SAMPLE_MS)
         }
@@ -184,6 +190,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
             // Only the second camera is wired on this head unit.
             val id = ids.getOrElse(1) { ids[0] }
             status.text = ""
+            ReverseLog.camera("opening camera $id of ${ids.joinToString()}")
             val size = manager.getCameraCharacteristics(id)
                 .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?.getOutputSizes(SurfaceTexture::class.java)
@@ -238,6 +245,7 @@ class CameraPanel(private val activity: Activity) : FrameLayout(activity) {
 
     private fun fail(current: Int, reason: String) {
         Log.e("AeroDrive", "Camera unavailable: $reason")
+        ReverseLog.camera("failed: $reason")
         if (current != generation) return
         close()
         status.text = "Camera unavailable ($reason)"

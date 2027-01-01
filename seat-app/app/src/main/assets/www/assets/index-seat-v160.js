@@ -58498,6 +58498,12 @@ var ControlOverlay = import_react.memo(({ isVisible, onToggleVisibility, current
 					activeTab === "settings" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2.5",
 						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => window.AeroDriveNative?.showReverseLog?.(),
+								className: "w-full p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 text-xs font-bold text-white cursor-pointer",
+								children: "Reverse camera log"
+							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-2.5 rounded-xl bg-zinc-900/80 border border-white/10 space-y-2",
 								children: [
