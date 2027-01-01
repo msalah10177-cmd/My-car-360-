@@ -1,3 +1,11 @@
+# SEAT v1.0.153 (test build)
+
+- Automatic camera detection remains enabled at all speeds. Camera sampling runs less often, and the preview prefers up to 720p when supported to reduce processing load.
+- Outside the wake recovery window, a camera delivering blank frames is reopened at most once per minute instead of every 30 seconds; stalled cameras are still retried sooner. The first detected picture may take slightly longer to open.
+- Includes the CarLink waiting screen and experimental wake recovery from v1.0.152.
+
+**Not tested on the head unit.** These changes may reduce stutters, but the cause of the reported freeze has not been confirmed. Camera detection and channel recovery are experimental; test while parked and do not rely on them for safety.
+
 # SEAT v1.0.152 (test build)
 
 - CarLink's waiting screen is covered with the selected SEAT wallpaper, SEAT logo and "Connect your phone". Use **Open CarLink settings** to reveal CarLink and access its pairing and settings controls. When the head unit reports CarPlay or Android Auto, the phone display is shown automatically.

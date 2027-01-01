@@ -24,7 +24,9 @@ public class CameraSignalDetectorTest {
                 "blank frames after wake reopen the camera");
         check(!CameraSignalDetector.shouldReopen(true, false, false, 7_000, 0, asleepLongAgo),
                 "a blank camera is retried less often later");
-        check(CameraSignalDetector.shouldReopen(true, false, false, 31_000, 0, asleepLongAgo),
+        check(!CameraSignalDetector.shouldReopen(true, false, false, 31_000, 0, asleepLongAgo),
+                "a blank camera is not reopened too often during normal use");
+        check(CameraSignalDetector.shouldReopen(true, false, false, 61_000, 0, asleepLongAgo),
                 "a blank camera is still retried later");
         check(!CameraSignalDetector.shouldReopen(true, false, true, 60_000, 0, 10_000),
                 "a working picture is never reopened");

@@ -5,13 +5,13 @@ final class CameraSignalDetector {
     // A blank "no signal" screen is one flat colour; a real picture varies far more than this.
     static final double MIN_DETAIL = 12;
     static final int SAMPLES_ON = 2;
-    static final int SAMPLES_OFF = 4;
+    static final int SAMPLES_OFF = 3;
 
     static final long RETRY_MS = 3_000;
     static final long STALL_MS = 8_000;
     static final long WAKE_WINDOW_MS = 120_000;
     static final long BLANK_AFTER_WAKE_MS = 6_000;
-    static final long BLANK_MS = 30_000;
+    static final long BLANK_MS = 60_000;
 
     static final long PROBE_DELAY_MS = 3_000;
     static final long PROBE_MS = 5_000;

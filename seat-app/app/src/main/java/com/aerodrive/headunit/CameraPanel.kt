@@ -256,11 +256,13 @@ class CameraPanel(
             val id = ids.getOrElse(1) { ids[0] }
             status.text = ""
             ReverseLog.camera("opening camera $id of ${ids.joinToString()}")
-            val size = manager.getCameraCharacteristics(id)
+            val sizes = manager.getCameraCharacteristics(id)
                 .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?.getOutputSizes(SurfaceTexture::class.java)
-                ?.filter { it.width <= 1920 && it.height <= 1080 }
+            val size = sizes?.filter { it.width <= 1280 && it.height <= 720 }
                 ?.maxByOrNull { it.width * it.height }
+                ?: sizes?.filter { it.width <= 1920 && it.height <= 1080 }
+                    ?.maxByOrNull { it.width * it.height }
             size?.let { texture.setDefaultBufferSize(it.width, it.height) }
             val target = Surface(texture).also { surface = it }
             opening = true
@@ -318,7 +320,7 @@ class CameraPanel(
 
     private companion object {
         const val CHANNEL_KEY = "videoChannel"
-        const val SAMPLE_MS = 350L
+        const val SAMPLE_MS = 500L
         const val STALE_MS = 1_000L
         const val REVERSE_SETTLE_MS = 1_500L
     }
